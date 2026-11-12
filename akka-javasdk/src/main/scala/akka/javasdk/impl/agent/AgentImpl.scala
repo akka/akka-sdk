@@ -282,9 +282,8 @@ private[impl] object AgentImpl {
           thinkingBudgetTokens = p.thinkingBudgetTokens,
           cacheSystemMessages = p.cacheSystemMessages,
           cacheTools = p.cacheTools,
-          // FIXME pass adaptiveThinking and effort from ModelProvider.Anthropic, https://github.com/akka/akka-sdk/pull/2217
-          adaptiveThinking = false,
-          effort = "")
+          adaptiveThinking = p.adaptiveThinking,
+          effort = p.effort)
       case p: ModelProvider.GoogleAIGemini =>
         new SpiAgent.ModelProvider.GoogleAIGemini(
           p.apiKey(),
