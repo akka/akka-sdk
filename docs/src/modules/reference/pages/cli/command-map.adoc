@@ -124,7 +124,7 @@ These commands serve models and decide which model serves a request. They are an
 | xref:inference:index.adoc#serving[Serving models]
 
 | xref:reference:cli/routing.adoc[`akka optimize rulesets`, `routing-classifiers`, `use-cases`, `routing-experiments`, `routing-lock`, and `routing-previews`]
-| The rules, classifiers, and use case manifests that choose which provider serves a request, the experiments that move traffic to a candidate in steps, the lock on routing changes, and previews of a ruleset change.
+| The rules, classifiers, and use case manifests that choose which provider serves a request, the experiments that move traffic to a candidate in steps that you advance, the lock on routing changes, and previews of a ruleset change.
 | xref:inference:routing.adoc[], xref:inference:routing-experiments.adoc[]
 
 | xref:reference:cli/cost-and-traffic.adoc#_spend[`akka optimize spend`] and xref:reference:cli/cost-and-traffic.adoc#_pricing_catalog[`pricing-catalog`]
