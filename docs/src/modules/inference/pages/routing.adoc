@@ -385,6 +385,8 @@ A dry run decides the arm from the `conversation` attribute of the request file,
 
 Every exchange records the ruleset, its revision, the rule and the arm. Pass `--by route` to `akka optimize spend get` to read the spend of each arm at each revision. See xref:inference:tracking-spend.adoc#_divide_the_period[Divide the period].
 
+A xref:inference:routing-experiments.adoc[routing experiment] runs a canary rule in steps that you advance, with limits on cost and failures. While an experiment owns its rule, the gateway router refuses a hand edit of that rule.
+
 [#request-meaning]
 == Routing on request meaning
 
@@ -661,6 +663,8 @@ To promote the candidate, freeze a manifest that names the candidate for the use
 An undeploy, which leaves no manifest live, keeps the canary. The canary decides nothing until a deploy keeps it again.
 
 Every exchange that the manifest matched keeps its use case, so `akka optimize spend get --by useCase,route` shows each arm as its own `manifest` row. See xref:inference:tracking-spend.adoc#_divide_the_period[Divide the period]. A route carries no canary revision, so compare the steps of a canary by period.
+
+A xref:inference:routing-experiments.adoc[routing experiment] can run a use case canary in steps that you advance, with limits on cost and failures. While an experiment owns the canary, the gateway router refuses `canaries set` and `canaries remove` for the use case.
 
 [#routing-lock]
 == Locking routing changes
