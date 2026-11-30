@@ -662,6 +662,51 @@ An undeploy, which leaves no manifest live, keeps the canary. The canary decides
 
 Every exchange that the manifest matched keeps its use case, so `akka optimize spend get --by useCase,route` shows each arm as its own `manifest` row. See xref:inference:tracking-spend.adoc#_divide_the_period[Divide the period]. A route carries no canary revision, so compare the steps of a canary by period.
 
+[#routing-lock]
+== Locking routing changes
+
+The routing lock stops changes to where traffic goes while you investigate a problem. It is one lock for the whole gateway router, not one for each ruleset or use case. It stops changes and does not stop traffic: the gateway router keeps routing with the rulesets and the manifest in force.
+
+To lock routing, with the reason that the lock records:
+
+[source, shell]
+----
+akka optimize routing-lock set --reason "checkout latency alert, investigating"
+----
+
+The reason is required. To see who locked routing, since when and why:
+
+[source, shell]
+----
+akka optimize routing-lock get
+----
+
+To lift the lock:
+
+[source, shell]
+----
+akka optimize routing-lock lift
+----
+
+While routing is locked, the gateway router refuses these changes, whoever sends them, and the refusal names who set the lock, since when and why:
+
+* Applying, retiring or reordering a ruleset, and applying or deleting a rule.
+* Registering or retiring a classifier.
+* Deploying a manifest, an undeploy, and deleting the live manifest.
+* Setting or removing a use case canary.
+* The routing experiment actions `start`, `advance`, `roll-back`, `promote` and `release`, and a roll back that a crossed limit would take.
+
+These stay allowed:
+
+* All reads, and `akka optimize rulesets test`.
+* Starting and stopping a <<preview,preview>>, which changes no traffic.
+* Labeling use cases, freezing a manifest, and deleting a manifest that is not live.
+* Writing the draft of a routing experiment, and the actions `hold` and `resume`, also a hold that a crossed limit takes.
+
+The gateway router refuses to set a lock while one is set. Anyone who may deploy a manifest or act on a routing experiment can also lift the lock, whoever set it. The lock therefore stops changes while you investigate, and does not stop a person who lifts it first. To roll back a routing experiment while routing is locked, lift the lock, roll the experiment back, and lock routing again. See xref:inference:routing-experiments.adoc[Routing experiments].
+
+A change that started before you set the lock can still finish after it.
+
 include::partial$aao-inference-notice.adoc[]
 
 == See also
