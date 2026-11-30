@@ -203,14 +203,14 @@ Unread hours:
 | Asks a classifier a question that its recording does not answer, or reuses the decision of an earlier turn, as `affinity: conversation` allows, and that decision does not stand in the run.
 
 | `body-not-recorded`
-| Was refused at its headers live, so no body was recorded, and a run lets it through.
+| Was refused at its headers live, so the recording holds no body, and a run lets it through.
 |===
 
 A preview changes no traffic, calls no classifier and stores no capture. A rule that asks a classifier gets the answer that the recorded exchange holds. The recording holds credential headers as `[REDACTED]`, so a rule that reads one can decide differently than it did live. You cannot preview a tagging ruleset.
 
 A preview reads only the exchanges that the gateway router recorded to object storage, the same recording that Akka computes spend from. When the gateway router does not record to object storage, it refuses to start a preview. `akka optimize routing-pipeline` prints `Records spend` as `yes` when it does. See xref:inference:capture-and-grading.adoc[Capture and grading] for what a recording holds. `Unread hours` names each hour with no recording, which can mean that recording was off, that the recordings expired, or that there was no traffic.
 
-A period covers the hours in which the recordings were stored, not the hours in which the exchanges started. `Shipped` gives those hours. A period whose last hour has not ended can gain exchanges later. `--to` defaults to a minute before now, and `--from` to 24 hours before `--to`. A period is at most 7 days by default, and the gateway router refuses a longer one. `--sample-percent` reads that share of the exchanges, and chooses the same exchanges in each preview of one period. To compare two drafts on the same requests, preview both over one period with the same `--sample-percent`.
+A period covers the hours in which the gateway router stored the recordings, not the hours in which the exchanges started. `Shipped` gives those hours. A period whose last hour has not ended can gain exchanges later. `--to` defaults to a minute before now, and `--from` to 24 hours before `--to`. A period is at most 7 days by default, and the gateway router refuses a longer one. `--sample-percent` reads that share of the exchanges, and chooses the same exchanges in each preview of one period. To compare two drafts on the same requests, preview both over one period with the same `--sample-percent`.
 
 `start` prints the run. To follow a run until it ends:
 
@@ -649,7 +649,7 @@ To list the canaries with their baseline, candidate, percent and revision:
 akka optimize use-cases canaries list
 ----
 
-`--percent` is from 0 to 100. More than two decimals are rounded half up. The arm is drawn for each conversation, as for a canary rule, so all requests of one conversation take the same arm while the share is unchanged. Raising the share only moves conversations to the candidate, and lowering it only moves them back. See <<_shifting_traffic_gradually,Shifting traffic gradually>> for how a request names its conversation.
+`--percent` is from 0 to 100. The gateway router rounds more than two decimals half up. It draws the arm for each conversation, as for a canary rule, so all requests of one conversation take the same arm while the share is unchanged. Raising the share only moves conversations to the candidate, and lowering it only moves them back. See <<_shifting_traffic_gradually,Shifting traffic gradually>> for how a request names its conversation.
 
 To roll back, remove the canary. The baseline then serves all requests of the use case:
 
@@ -678,7 +678,7 @@ To lock routing, with the reason that the lock records:
 akka optimize routing-lock set --reason "checkout latency alert, investigating"
 ----
 
-The reason is required. To see who locked routing, since when and why:
+`routing-lock set` requires a reason. To see who locked routing, since when and why:
 
 [source, shell]
 ----
