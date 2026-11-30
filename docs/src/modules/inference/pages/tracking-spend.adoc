@@ -648,9 +648,11 @@ TOTAL            3550       40       25      83600+  0.7850000000000000 USD  40 
 
 A refusal rate is `REFUSED` divided by `EXCHANGES`, and a failure rate is `FAILED` divided by `EXCHANGES`. A refused exchange names no served name, so no price covers it, and it also counts in `UNPRICED`.
 
+In `-o json`, each row and the total hold the two counts as `outcomes.refused` and `outcomes.failed`, beside `exchanges`. The fields `completeness.exchangesRefused` and `completeness.exchangesFailed` are a different pair: they count the exchanges that recording lost.
+
 A refused exchange reached no model, so a division by `model` puts it in the row with no model, `—`. A failed exchange whose response named no model is in that row too. A refusal rate per model therefore says nothing, and a failure rate per model leaves those exchanges out. Read a refusal rate by use case, system id, service, agent or tag. In a division by `route`, an exchange that a routing rule refused is in a `denied` row.
 
-`spend series` takes `--outcomes` too, and states the counts for every bucket. `spend compare` takes no such flag. Its `-o json` states the counts of each row for both periods, and its table does not show them.
+`spend series` takes `--outcomes` too, and states the counts for every bucket. `spend compare` takes no such flag. Its `-o json` states the counts of each row for both periods, as `period.outcomes` and `against.outcomes`, and its table does not show them.
 
 An hour that the service totalled before it counted refused and failed exchanges reads zero for both counts. Such an hour states its counts once the service computes the hour again, for example after a late exchange arrives or a publish prices traffic in it.
 
