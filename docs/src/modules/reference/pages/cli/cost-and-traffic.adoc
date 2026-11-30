@@ -40,7 +40,7 @@ These commands cover what an organization spends on inference. Every command on 
 
 == Pricing catalog
 
-`akka optimize pricing-catalog` holds model prices as input and output rates per million tokens for each served name. A published version is never edited. The aliases `pricing-catalogs`, `catalog`, and `catalogs` are accepted.
+`akka optimize pricing-catalog` holds model prices as input and output rates per million tokens for each served name, and what an hour of one device of a trainer pool costs. A published version is never edited. The aliases `pricing-catalogs`, `catalog`, and `catalogs` are accepted.
 
 [cols="2,3", options="header"]
 |===
