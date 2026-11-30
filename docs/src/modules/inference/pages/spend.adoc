@@ -73,7 +73,7 @@ A period can be divided into rows, and the rows always add up to the total:
 
 The divisions combine, for example model and use case together. A system id names the AI system that a request was sent for, in the `x-akka-system-id` header. See xref:inference:tracking-spend.adoc#systems[Attribute spend to systems]. An agent id is not unique, so a division by agent adds up the agents of one id in several services, and a division by system id, service and agent together gives one row per agent. See xref:inference:tracking-spend.adoc#service-agent[Divide spend by service and agent].
 
-Conversations are ranked by spend rather than divided, so the most expensive conversations of a period can be found. That ranking does not add up to the period total. Two periods can be compared, and a difference has a value only when both periods have one in the same currency. A period can also be read as a series of hours or days, each answered as a period of its own. The most recent exchanges can be listed one by one, each with its system id, outcome, tokens and spend.
+Conversations are ranked by spend rather than divided, so the most expensive conversations of a period can be found. That ranking does not add up to the period total. Two periods can be compared, and a difference has a value only when both periods have one in the same currency. A period can also be read as a series of hours or days, each answered as a period of its own. The most recent exchanges can be listed one by one, each with its system id, outcome, tokens and spend. Percentiles of the tokens per exchange come from histograms that the portfolio service publishes as metrics, not from spend. See xref:inference:tracking-spend.adoc#token-metrics[Read token percentiles from metrics].
 
 == Guarantees
 

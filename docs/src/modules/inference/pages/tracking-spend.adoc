@@ -864,6 +864,39 @@ An agent id is not unique, so `--agent` alone matches that id in every service a
 
 The service applies the limit after the filters, so a filter that matches a conversation finds it, also when the conversation is below the limit over all traffic. The window is at most 24 hours by default, also with filters.
 
+[#token-metrics]
+=== Read token percentiles from metrics
+
+The portfolio service publishes the tokens of each exchange as three histograms, in the unit `+{token}+`. A metrics backend computes percentiles of tokens per exchange from them, such as the 50th, 90th and 99th, over any window. Read spend from the `akka optimize spend` commands, not from these histograms.
+
+[cols="2,3", options="header"]
+|===
+| Histogram
+| What it records for each exchange
+
+| `akka.optimize.spend.model_call.tokens`
+| At most one value for each side, named by the attribute `akka.optimize.spend.token.type`. The `input` side adds input, cache read and cache write tokens. The `output` side adds output and reasoning tokens.
+
+| `akka.optimize.spend.model_call.combined_tokens`
+| At most one value, the two sides added.
+
+| `akka.optimize.spend.model_call.class_tokens`
+| At most one value for each token class, named by the attribute `akka.optimize.spend.token.class`: `input`, `cache_read`, `cache_write`, `output` or `reasoning`. The classes do not overlap, so the `input` class leaves out cache reads and cache writes.
+|===
+
+The service records a side only when the provider reported its first class: the input side when the provider reported input tokens, and the output side when it reported output tokens. It records the combined value only when it records both sides. It records a class only when the provider reported it, also when the provider reported zero.
+
+Each value carries these attributes, each only where the exchange names one:
+
+* `akka.optimize.spend.model`, the served name that the response reported.
+* `akka.optimize.gateway.use_case`, the label of the use case. Spend divides by the id of the use case, which no metric carries.
+* `akka.optimize.gateway.system_id`, the system id that the request named.
+* `akka.optimize.gateway.destination`, where the gateway router sent the exchange.
+
+A client can create series at will: it states the system id, and an upstream that echoes the model that the request asked for lets it name the model too.
+
+The service records an exchange once, when it first stores the exchange, and counts it in the hour in which the service receives it, not the hour in which it was served. A backlog after downtime lands in the hour in which the service receives it.
+
 include::partial$aao-inference-notice.adoc[]
 
 == See also
