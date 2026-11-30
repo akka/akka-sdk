@@ -143,6 +143,91 @@ akka optimize rulesets test commit-routing -f request.json
 
 Run this after every change. A rule that matches nothing is not an error, and the ruleset applies successfully either way.
 
+[#preview]
+=== Previewing a ruleset change over recorded traffic
+
+A preview shows what a draft of one ruleset would change in traffic that the gateway router already served. It reads the requests that the gateway router recorded over a period and decides each one twice: once with the rulesets in force, and once with the draft in place of the ruleset that it names. A request moves when the two outcomes differ: another destination, or a refusal in one and not in the other.
+
+Write the draft as a ruleset document, as `akka optimize rulesets apply` takes it. To preview `draft.json` in place of `commit-routing` over one day, for 10 percent of the exchanges:
+
+[source, shell]
+----
+akka optimize routing-previews start --ruleset commit-routing --draft draft.json \
+    --from 2026-11-16T09:00:00Z --to 2026-11-17T09:00:00Z --sample-percent 10 --watch
+----
+
+[source,text]
+----
+Preview    6f1c2d3e-8a9b-4c5d-9e0f-1a2b3c4d5e6f
+State      completed
+Ruleset    commit-routing
+Period     2026-11-16T09:00:00Z → 2026-11-17T09:00:00Z
+Shipped    2026-11-16T09:00:00Z → 2026-11-17T09:00:00Z
+Sample     10% of exchanges
+Started    2026-11-17T09:00:01Z by users/alice
+Ended      2026-11-17T09:02:10Z
+Hours      24 of 24
+Requests   900 read
+Unchanged  860
+
+Moves:
+  FROM                                           TO                                 REQUESTS  EXAMPLES
+  rule commit-routing commit-message → finetune  default commit-routing → frontier  31        01M7NV1W1HX2Y1CF42XVGRECS8, 01M7NV1W1KNMS8GHNA32SJMCTR, 01M7NV1W1K84J2Q7XEAVXD9SQ7
+
+Not previewable:
+  REASON                   REQUESTS
+  classifier-not-recorded  9
+
+Unread hours:
+  HOUR                  REASON
+  2026-11-16T09:00:00Z  no-artifacts
+----
+
+`Moves` counts the requests that move, by the route that a request takes now and the route that the draft gives it, with the exchange ids of the first three. A route reads as in spend, without the revision. See xref:inference:tracking-spend.adoc#_divide_the_period[Divide the period]. `Unchanged` counts the requests that do not move, also those whose rule changes and whose destination does not. `Not previewable` counts the requests that the preview could not decide, by reason. They are not errors:
+
+[cols="1,3", options="header"]
+|===
+| Reason
+| The request
+
+| `incomplete`
+| Has a recording that may have ended early.
+
+| `dropped-frames`
+| Lost part of its recording.
+
+| `unreadable`
+| Has a recording that is gone or does not parse.
+
+| `classifier-not-recorded`
+| Asks a classifier a question that its recording does not answer, or reuses the decision of an earlier turn, as `affinity: conversation` allows, and that decision does not stand in the run.
+
+| `body-not-recorded`
+| Was refused at its headers live, so no body was recorded, and a run lets it through.
+|===
+
+A preview changes no traffic, calls no classifier and stores no capture. A rule that asks a classifier gets the answer that the recorded exchange holds. The recording holds credential headers as `[REDACTED]`, so a rule that reads one can decide differently than it did live. You cannot preview a tagging ruleset.
+
+A preview reads only the exchanges that the gateway router recorded to object storage. When the gateway router does not record to object storage, it refuses to start a preview. See xref:inference:capture-and-grading.adoc[Capture and grading] for what the gateway router records. `Unread hours` names each hour with no recording, which can mean that recording was off, that the recordings expired, or that there was no traffic.
+
+A period covers the hours in which the recordings were stored, not the hours in which the exchanges started. `Shipped` gives those hours. A period whose last hour has not ended can gain exchanges later. `--to` defaults to a minute before now, and `--from` to 24 hours before `--to`. A period is at most 7 days by default, and the gateway router refuses a longer one. `--sample-percent` reads that share of the exchanges, and chooses the same exchanges in each preview of one period. To compare two drafts on the same requests, preview both over one period with the same `--sample-percent`.
+
+`start` prints the run. To follow a run until it ends:
+
+[source, shell]
+----
+akka optimize routing-previews get 6f1c2d3e-8a9b-4c5d-9e0f-1a2b3c4d5e6f --watch
+----
+
+To stop a run:
+
+[source, shell]
+----
+akka optimize routing-previews stop 6f1c2d3e-8a9b-4c5d-9e0f-1a2b3c4d5e6f
+----
+
+A stopped run keeps what it counted. The gateway router ends a run that still reads 6 hours after its start, as `failed`, and keeps what it counted. A finished preview stays readable for a day.
+
 === Changing one rule
 
 To add or replace a single rule without sending the rest of the ruleset:
