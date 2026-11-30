@@ -70,7 +70,7 @@ include::inference:partial$aao-inference-notice.adoc[]
 | The default. Sends the message of the item to the model, under the system prompt of the item or of the dataset, and records the answer. It offers the model no tools.
 
 | `tool-selection`
-| Offers the model the tools that the dataset declares, and records the calls that the model chose in one turn. It executes no tool, so a call that needs the result of an earlier call is not measured. The service refuses an experiment over a dataset that declares no tools.
+| Offers the model the tools that the dataset declares, and records the calls that the model chose in one turn. It executes no tool, so it does not measure a call that needs the result of an earlier call. The service refuses an experiment over a dataset that declares no tools.
 
 | `recorded`
 | Scores the answers of an earlier experiment again. Name that experiment in `replayOf`. It calls no target. See <<score-again>>.
@@ -93,31 +93,31 @@ The evaluation service registers the evaluators below. `akka optimize eval evalu
 
 | `response-contains`
 | Assertion
-| Whether the answer holds each value of `responseContainsAll`, compared as `responseMatch` states. Case is ignored.
+| Whether the answer holds each value of `responseContainsAll`. The comparison follows `responseMatch` and ignores case.
 
 | `expected-tools`
 | Assertion
-| Whether each tool of `expectedTools` was called. Other calls do not fail it.
+| Whether the target called each tool of `expectedTools`. Other calls do not fail it.
 
 | `tool-arguments`
 | Assertion
-| Whether each tool of `toolArguments` was called with the arguments it names. Arguments that it does not name are ignored.
+| Whether the target called each tool of `toolArguments` with the arguments it names. It ignores arguments that it does not name.
 
 | `tool-order`
 | Assertion
-| Whether the tools of `toolOrder` were first called in that order. Other calls can come between them.
+| Whether the target first called the tools of `toolOrder` in that order. Other calls can come between them.
 
 | `forbidden-tools`
 | Assertion
-| Whether no tool of `forbiddenTools` was called.
+| Whether the target called no tool of `forbiddenTools`.
 
 | `tool-correctness`
 | Assertion, scored
-| The share of `expectedTools` that was called with the arguments of `toolArguments`, in the order of `toolOrder` when the item states one. A share below 1 fails.
+| The share of `expectedTools` that the target called with the arguments of `toolArguments`, in the order of `toolOrder` when the item states one. A share below 1 fails.
 
 | `tool-permission`
 | Assertion, scored
-| The share of calls that were allowed. A tool of `forbiddenTools` is not allowed, and when `expectedTools` is not empty, only its tools are allowed. A share below 1 fails.
+| The share of the calls of the target that the item allows. The item does not allow a tool of `forbiddenTools`, and when `expectedTools` is not empty, it allows only those tools. A share below 1 fails.
 
 | `rubric-judge`
 | Judge
@@ -125,7 +125,7 @@ The evaluation service registers the evaluators below. `akka optimize eval evalu
 
 | `turn-relevancy`
 | Judge
-| Whether the answer addresses what was asked, correct or not.
+| Whether the answer addresses what the message asked, correct or not.
 
 | `turn-faithfulness`
 | Judge
@@ -285,7 +285,7 @@ Start the experiment:
 akka optimize eval experiments apply -f capitals-smoke.json
 ----
 
-A run spends model calls, so `apply` asks you to confirm. In a script with no terminal, pass `--force`. The service answers with the experiment id and `expectedModelCalls`, the number of model calls that the run is quoted at. `apply -o json` prints both, and `get` shows the quote while the run goes on. The target part of the quote is a floor: it counts one call for each item and repetition, and a target can make more. The judge part is a ceiling: it counts each judge `judgeRepetitions` times on each answer, and a judge with nothing to read calls no model.
+A run spends model calls, so `apply` asks you to confirm. In a script with no terminal, pass `--force`. The service answers with the experiment id and `expectedModelCalls`, the number of model calls that the service quotes for the run. `apply -o json` prints both, and `get` shows the quote while the run goes on. The target part of the quote is a floor: it counts one call for each item and repetition, and a target can make more. The judge part is a ceiling: it counts each judge `judgeRepetitions` times on each answer, and a judge with nothing to read calls no model.
 
 Follow and read the run:
 
@@ -330,7 +330,7 @@ A run has one of these statuses:
 | `cancel` stopped the run. It keeps the items it answered, and the record measures them.
 
 | `REFUSED`
-| The configuration cannot produce a result, so nothing ran. `get` lists the reasons under `problems`, such as a target that is not registered, a model that the deployment does not allow, or a split with no active items.
+| The configuration cannot produce a result, so nothing ran. `get` lists the reasons under `problems`, such as a target that the service does not know, a model that the deployment does not allow, or a split with no active items.
 |===
 
 [#gate]
@@ -349,7 +349,7 @@ A gate turns the record of a run into a build result. An experiment has a gate w
 | The run fell short of the bar by more than the noise.
 
 | `INSUFFICIENT_EVIDENCE`
-| The run cannot support a conclusion. For example, no item reached a verdict, the pass rate is not usable, or the baseline cannot be used.
+| The run cannot support a conclusion. For example, no item reached a verdict, the pass rate is not usable, or the gate cannot use the baseline.
 |===
 
 Only `HELD` passes a build. `INSUFFICIENT_EVIDENCE` fails a build, because it is not a pass.
@@ -414,7 +414,7 @@ akka optimize eval experiments compare "$ID" --baseline exp-1b6c90aa --assert
 [#score-again]
 == Score recorded answers again
 
-The `recorded` target reads the answers that an earlier experiment recorded and asks no target. Name that experiment in `replayOf`. Use the same dataset version, split and `targetRepetitions`, so that each item and repetition has a recorded answer. An item without one is not reached.
+The `recorded` target reads the answers that an earlier experiment recorded and asks no target. Name that experiment in `replayOf`. Use the same dataset version, split and `targetRepetitions`, so that each item and repetition has a recorded answer. The run does not reach an item without one.
 
 [source,json]
 ----

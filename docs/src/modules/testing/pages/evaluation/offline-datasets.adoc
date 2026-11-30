@@ -13,7 +13,7 @@ An offline evaluation dataset is a versioned set of test cases that an offline e
 
 A dataset is a manifest, `dataset.json`, and a file of items, `items.jsonl`, with one item on each line. An item is one test case: the message that the target receives and what the answer must satisfy. An experiment runs one version of a dataset, see xref:testing:evaluation/offline.adoc[].
 
-A version is a fixed list of items. The service computes the version from the content hashes of the items, in order. The same items give the same version, and a changed item gives a new version. A version does not change after it is created. One version is current: the version that the last upload or the last change to an item made current. `akka optimize eval datasets get` shows it.
+A version is a fixed list of items. The service computes the version from the content hashes of the items, in order. The same items give the same version, and a changed item gives a new version. A version does not change after the service creates it. One version is current: the version that the last upload or the last change to an item made current. `akka optimize eval datasets get` shows it.
 
 An offline evaluation dataset is not a training dataset in the artifact registry, which `akka optimize registry datasets` manages.
 
@@ -44,7 +44,7 @@ include::inference:partial$aao-inference-notice.adoc[]
 | Field | Meaning
 
 | `id`
-| Required. The id of the item, unique in the dataset. Runs are compared item by item on this id.
+| Required. The id of the item, unique in the dataset. The service compares runs item by item on this id.
 
 | `input.userMessage`
 | Required. The message that the target receives.
@@ -97,7 +97,7 @@ include::inference:partial$aao-inference-notice.adoc[]
 
 The service refuses an `expectedOutput` that breaks one of these rules:
 
-* An item is scored by substrings or by a rubric, not both. `responseContainsAll` and `judgeRubric` cannot be in the same item.
+* An item states substrings or a rubric to score it by, not both. `responseContainsAll` and `judgeRubric` cannot be in the same item.
 * The `expectedOutput` must score something: `responseContainsAll`, `expectedTools`, `forbiddenTools` or `judgeRubric`.
 * A tool cannot be both in `expectedTools` and in `forbiddenTools`.
 * Each tool of `toolArguments` and of `toolOrder` must be in `expectedTools`.
@@ -139,7 +139,7 @@ The manifest names and describes the dataset:
 | Optional. When present, it must equal the version that the service computes from the items, or the service refuses the import.
 
 | `systemPrompt`
-| The system prompt that the items are asked under. An item replaces it with `input.systemMessage`.
+| The system prompt that the target sends with each item. An item replaces it with `input.systemMessage`.
 
 | `rubric`
 | An `id`, a `version` from 1, and the `criteria` text. `rubric-judge` scores the items that state no right answer of their own against it: the items with no `responseContainsAll`, `expectedTools` or `forbiddenTools`.
@@ -238,7 +238,7 @@ Each change makes a new version from the current version. A change that leaves t
 
 `item set` keeps the fields of the stored item that `item get` does not show. It also keeps the stored `status` and `sourceReference` unless the file states them. When the file leaves out `expectedOutput`, the item loses its `expectedOutput`.
 
-The service records a change only while the version that the change was made from is current. Of two changes made at the same time, the service refuses one and names the current version. Read that version and make the change again. `--if-version V` makes the same check against the version that you read:
+The service records a change only while the version that you made the change from is current. Of two changes made at the same time, the service refuses one and names the current version. Read that version and make the change again. `--if-version V` makes the same check against the version that you read:
 
 [source,shell]
 ----
@@ -248,7 +248,7 @@ akka optimize eval datasets item archive capitals fact-004 --if-version va447181
 [#exchange]
 == Add a recorded exchange
 
-An item can be made from one exchange that the gateway recorded, so that a case seen in production becomes a test case.
+The command can make an item from one exchange that the gateway recorded, so that a case seen in production becomes a test case.
 
 [IMPORTANT]
 ====
@@ -267,7 +267,7 @@ The item holds the last user message and the system prompt of the request, so th
 
 The command does not copy the recorded answer, because an item expects a set of checks and not one answer. Give the checks in a file of `expectedOutput` with `--expected FILE`. Or write the item out with `--print`, which adds nothing, add an `expectedOutput` to it, and add it with `-f`. An item is in the splits that `--split` names, and in no split without it, so a run over a split does not cover it.
 
-Find exchange ids in the `EXCHANGE` column of `akka optimize spend recent`, see xref:inference:tracking-spend.adoc#recent[List the most recent exchanges]. The service finds an exchange once its capture is processed, so an exchange of the last minutes is found a little later. An exchange whose request ends in a tool result has no user message to use, and makes no item. Write such an item yourself and add it with `-f`.
+Find exchange ids in the `EXCHANGE` column of `akka optimize spend recent`, see xref:inference:tracking-spend.adoc#recent[List the most recent exchanges]. The service finds an exchange once it has processed its capture, so it finds an exchange of the last minutes a little later. An exchange whose request ends in a tool result has no user message to use, and makes no item. Write such an item yourself and add it with `-f`.
 
 [#exchanges]
 == Add several recorded exchanges
@@ -280,7 +280,7 @@ akka optimize eval datasets item add capitals --split full \
     --from-exchange 01M3Q7SVZNGDBC8QQW88PXWVX5 --from-exchange 01M3Q7VEHPJ7DGSJ7NBSFH25CZ
 ----
 
-The command adds all of the items or none of them, from at most 50 exchanges. When an exchange makes no item, or the dataset already has an item of its id, nothing is added, and the command lists each exchange with what became of it. `--split` and `--metadata` apply to each item. `--id` and `--expected` go with one exchange, so the command refuses them with several.
+The command adds all of the items or none of them, from at most 50 exchanges. When an exchange makes no item, or the dataset already has an item of its id, the command adds nothing and lists each exchange with what became of it. `--split` and `--metadata` apply to each item. `--id` and `--expected` go with one exchange, so the command refuses them with several.
 
 == Keep a dataset as files
 
