@@ -5,3 +5,5 @@
 *** xref:testing:evaluation/getting-started.adoc[Getting started]
 *** xref:testing:evaluation/gates-and-reports.adoc[Gates and reports]
 *** xref:testing:evaluation/adversarial.adoc[Adversarial tests]
+*** xref:testing:evaluation/offline.adoc[Offline evaluations]
+**** xref:testing:evaluation/offline-datasets.adoc[Offline evaluation datasets]
