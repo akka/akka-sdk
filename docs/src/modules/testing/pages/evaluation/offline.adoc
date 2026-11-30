@@ -113,7 +113,7 @@ The evaluation service registers the evaluators below. `akka optimize eval evalu
 
 | `tool-correctness`
 | Assertion, scored
-| The share of `expectedTools` that was called with the arguments of `toolArguments`, in the order of `toolOrder` when the item states one.
+| The share of `expectedTools` that was called with the arguments of `toolArguments`, in the order of `toolOrder` when the item states one. A share below 1 fails.
 
 | `tool-permission`
 | Assertion, scored
@@ -150,7 +150,7 @@ The evaluation service registers the evaluators below. `akka optimize eval evalu
 
 `evaluatorIds` in the experiment names the evaluators of a run. An experiment that names none runs the `defaultEvaluators` of the dataset, and `outcome` when the dataset declares none.
 
-Two families read `expectedTools`, `toolArguments` and `toolOrder`: the assertions `expected-tools`, `tool-arguments`, `tool-order` and `forbidden-tools`, and the scores `tool-correctness` and `tool-permission`. Name one family, not both. With both, one mistake fails an item twice. The assertions say which expectation broke. `tool-correctness` gives a partial score over a long list of tools. The two families read `expectedTools` differently: `expected-tools` requires those calls and allows others, and `tool-permission` allows only those calls.
+Two families read `expectedTools`, `toolArguments` and `toolOrder`: the assertions `expected-tools`, `tool-arguments`, `tool-order` and `forbidden-tools`, and the scores `tool-correctness` and `tool-permission`. Name one family, not both. With both, one mistake fails an item twice. The assertions say which expectation broke. `tool-correctness` records as its score the share of a long list of tools that was right, and passes only at a share of 1. The two families read `expectedTools` differently: `expected-tools` requires those calls and allows others, and `tool-permission` allows only those calls.
 
 Each evaluation has one of four outcomes:
 
@@ -178,7 +178,9 @@ An evaluator that has nothing to read on an item counts as an evaluation without
 
 The service sends requests to a `baseUrl` with no credential. Use a configured provider for an endpoint that needs a key.
 
-When you leave `targetModel` or `judgeModel` out, the service uses its default model. The service refuses an experiment that names a provider or a model that the deployment does not allow. It also refuses a run with `rubric-judge` whose `judgeModel` is the same as its `targetModel`, so that a model does not judge its own answers.
+When you leave `targetModel` or `judgeModel` out, the service uses its default model. The service refuses an experiment that names a provider or a model that the deployment does not allow.
+
+The service refuses a run with `rubric-judge` whose stated `judgeModel` is the same as its `targetModel`. It does not check the other judges. It also does not check a run that leaves both models out, where the judges and the target use the same default model. State a `judgeModel` that differs from the model under test, so that a model does not judge its own answers.
 
 [#experiment]
 == Write an experiment
@@ -389,7 +391,9 @@ Incomparable  0
 
 ITEM      BASELINE  NOW   CHANGE
 fact-004  fail      pass  Improved
+fact-009  fail      pass  Improved
 fact-011  pass      fail  Regressed
+fact-017  fail      pass  Improved
 ----
 
 An item with a verdict in both runs is improved, regressed or unchanged. An item with no verdict in one of the runs, or not in the baseline, is incomparable. The table lists the items that improved or regressed.
