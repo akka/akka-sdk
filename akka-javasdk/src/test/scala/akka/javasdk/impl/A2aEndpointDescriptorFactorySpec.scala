@@ -66,7 +66,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     })
 
   private def reply(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.Message): String =
-    textOf(claimsDescriptor.handler(context, message).futureValue)
+    textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue)
 
   "The A2A endpoint descriptor factory" should {
 
@@ -109,7 +109,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
     "give the endpoint the text and the context id of the message" in {
       val jwt = Some(claims(Map("iss" -> "https://issuer.example.com", "sub" -> "alice")))
-      val text = textOf(claimsDescriptor.handler(context(jwt), message("ctx-1")).futureValue)
+      val text = textOf(claimsDescriptor.instanceFactory(context(jwt)).sendMessage(message("ctx-1")).futureValue)
       text should include("context=ctx-1")
       text should include("text=hello")
     }
@@ -168,7 +168,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
           new Part(new DataContent(Vector(1, 2))),
           new Part(new UrlContent("https://x/f.txt"), Some("text/plain"), Some("f.txt"), Map.empty)),
         Map("skillId" -> "status"))
-      val response = descriptor.handler(context(), input).futureValue
+      val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue
       response.parts.head.content.asInstanceOf[DataContent].value shouldBe Map("answer" -> Vector(42))
       val file = response.parts(1)
       file.content.asInstanceOf[UrlContent].url shouldBe "https://x/g.txt"
@@ -180,7 +180,11 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
           new TestA2aEndpoints.RootEndpoint)
-      descriptor.handler(context(), message("ctx-1")).failed.futureValue shouldBe an[IllegalStateException]
+      descriptor
+        .instanceFactory(context())
+        .sendMessage(message("ctx-1"))
+        .failed
+        .futureValue shouldBe an[IllegalStateException]
     }
   }
 }
