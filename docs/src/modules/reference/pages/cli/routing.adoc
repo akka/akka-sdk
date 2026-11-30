@@ -210,6 +210,18 @@ The commands in this section govern the use cases a semantic router recognizes a
 | `akka optimize use-cases manifests delete TAG`
 | Tombstone a manifest.
 
+| `akka optimize use-cases manifests history`
+| Every deploy, undeploy and canary change, oldest first.
+
+| `akka optimize use-cases canaries list`
+| The canaries, and the live manifest they run on.
+
+| `akka optimize use-cases canaries set LABEL --candidate BACKEND --percent P`
+| Start or change the canary for a use case. See xref:inference:routing.adoc#use-case-canary[Shifting a use case gradually].
+
+| `akka optimize use-cases canaries remove LABEL`
+| End the canary for a use case.
+
 |===
 
 include::inference:partial$aao-inference-notice.adoc[]

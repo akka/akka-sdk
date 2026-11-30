@@ -527,7 +527,55 @@ To withdraw a manifest from use:
 akka optimize use-cases manifests delete 2026-08
 ----
 
+A deploy can end a use case canary, as <<use-case-canary>> describes. To list every deploy, undeploy and canary change, with who made it:
+
+[source, shell]
+----
+akka optimize use-cases manifests history
+----
+
 <<_getting_from_traffic_to_a_routing_policy,Getting from traffic to a routing policy>> covers the steps that produce a manifest.
+
+[#use-case-canary]
+=== Shifting a use case gradually
+
+A use case canary sends a share of the conversations that the live manifest matches to one <<_defining_use_cases,use case>> to a candidate backend. The rest go to the backend that the manifest names for the use case, the baseline. Use it to try a new backend for traffic that the manifest routes. A canary rule cannot do this, because rules run before the manifest, and traffic that a rule decides carries no use case.
+
+To send 5 percent of the conversations of the `refunds` use case to the backend `refund-slm-v2`:
+
+[source, shell]
+----
+akka optimize use-cases canaries set refunds --candidate refund-slm-v2 --percent 5
+----
+
+A change takes effect without a freeze or a deploy. To raise the share only while the canary is still at the revision you read:
+
+[source, shell]
+----
+akka optimize use-cases canaries set refunds --candidate refund-slm-v2 --percent 25 --if-revision 3
+----
+
+To list the canaries with their baseline, candidate, percent and revision:
+
+[source, shell]
+----
+akka optimize use-cases canaries list
+----
+
+`--percent` is from 0 to 100. More than two decimals are rounded half up. The arm is drawn for each conversation, as for a canary rule, so all requests of one conversation take the same arm while the share is unchanged. Raising the share only moves conversations to the candidate, and lowering it only moves them back. See <<_shifting_traffic_gradually,Shifting traffic gradually>> for how a request names its conversation.
+
+To roll back, remove the canary. The baseline then serves all requests of the use case:
+
+[source, shell]
+----
+akka optimize use-cases canaries remove refunds
+----
+
+To promote the candidate, freeze a manifest that names the candidate for the use case and deploy it. That deploy ends the canary. The gateway router refuses a deploy whose manifest lacks the use case, and a deploy that maps it to a third backend, neither the baseline nor the candidate. To deploy such a manifest, remove the canary first. Set again with the same share, the canary sends the same conversations to the candidate as before.
+
+An undeploy, which leaves no manifest live, keeps the canary. The canary decides nothing until a deploy keeps it again.
+
+Every exchange that the manifest matched keeps its use case, so `akka optimize spend get --by useCase,route` shows each arm as its own `manifest` row. See xref:inference:tracking-spend.adoc#_divide_the_period[Divide the period]. A route carries no canary revision, so compare the steps of a canary by period.
 
 include::partial$aao-inference-notice.adoc[]
 
