@@ -860,7 +860,7 @@ akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-
 
 `--use-case` takes the id of a use case, not its label. To find the id of a row, read the division with `-o json`: `useCase` holds the id and `useCaseLabel` the label.
 
-The filters combine: the command ranks an exchange when it matches every filter. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. The service refuses a filter that you state twice, and a tag key that you state twice.
+The filters combine: the command ranks an exchange when it matches every filter. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. When you repeat a flag other than `--tag`, the command sends only its last value. The service refuses a tag key that you state twice.
 
 A row is the part of its conversation that the filters match. Its exchanges, tokens, spend and unpriced counts, its system id and its tags come from the matching exchanges, and the command ranks on them. The rows behind a row of a division therefore add up to that row when the limit holds them all, and one conversation can show different figures under different filters. `COMPLETED` still describes the whole conversation: a conversation served again outside the filters reads `—`.
 
