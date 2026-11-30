@@ -16,11 +16,7 @@ An experiment runs one version of a dataset against one target with one set of e
 
 Use an offline evaluation to compare models and system prompts over the same test cases, to hold a model to a pass rate in a build, and to check a change against an earlier run item by item.
 
-An offline evaluation does not call an agent of your service. Its targets ask a model directly, or read the answers of an earlier run, and use none of the tools, guardrails or session memory of your agent. To evaluate an agent with its tools, write an evaluation in tests, see xref:testing:evaluation/index.adoc[].
-
-The evaluators of an offline evaluation are not `Evaluator` components. The evaluation service registers a fixed set of its own, see <<evaluators>>.
-
-Four kinds of evaluation appear in the documentation:
+An offline evaluation is one of these kinds of evaluation:
 
 [cols="1,2,2,2", options="header"]
 |===
@@ -46,6 +42,10 @@ Four kinds of evaluation appear in the documentation:
 | Akka Optimize training. See xref:optimize:evaluate/evaluations.adoc[].
 | A grader
 |===
+
+An offline evaluation does not call an agent of your service. Its targets ask a model directly, or read the answers of an earlier run, and use none of the tools, guardrails or session memory of your agent. To evaluate an agent with its tools, write an evaluation in tests, see xref:testing:evaluation/index.adoc[].
+
+The evaluators of an offline evaluation are not `Evaluator` components. The evaluation service registers a fixed set of its own, see <<evaluators>>.
 
 `akka optimize eval run` is in the same command group, but it does not start an offline evaluation. It runs the evaluations in tests of a Maven project with `mvn verify -Deval=true`.
 
