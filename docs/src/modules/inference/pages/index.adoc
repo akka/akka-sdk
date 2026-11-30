@@ -51,6 +51,8 @@ xref:inference:serving/getting-started.adoc[Serving your first model] is a tutor
 
 Serving decides what runs. xref:inference:routing.adoc[Routing requests to models] decides which of several providers answers a given request, from rules you declare or from the meaning of the request. A model you serve yourself is one destination a route can name. The two are independent: a served model is reachable on its own hostname whether or not any route names it.
 
+A xref:inference:routing-experiments.adoc[routing experiment] moves traffic to a candidate in steps that you advance, with limits on cost and failures and a history of who took each action.
+
 [#spend]
 == Spend
 

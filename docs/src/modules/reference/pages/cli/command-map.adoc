@@ -123,9 +123,9 @@ These commands serve models and decide which model serves a request. They are an
 | Accelerator pools and allocations, models, the endpoints that serve them, and their API keys.
 | xref:inference:index.adoc#serving[Serving models]
 
-| xref:reference:cli/routing.adoc[`akka optimize rulesets`, `routing-classifiers`, and `use-cases`]
-| The rules, classifiers, and use case manifests that choose which provider serves a request.
-| xref:inference:routing.adoc[]
+| xref:reference:cli/routing.adoc[`akka optimize rulesets`, `routing-classifiers`, `use-cases`, `routing-experiments`, `routing-lock`, `routing-previews`, and `routing-pipeline`]
+| The rules, classifiers, and use case manifests that choose which provider serves a request, the experiments that move traffic to a candidate in steps that you advance, the lock on routing changes, previews of a ruleset change, and the stages that the gateway router runs.
+| xref:inference:routing.adoc[], xref:inference:routing-experiments.adoc[]
 
 | xref:reference:cli/cost-and-traffic.adoc#_spend[`akka optimize spend`] and xref:reference:cli/cost-and-traffic.adoc#_pricing_catalog[`pricing-catalog`]
 | What an organization spends on inference, and the prices it is computed from.
