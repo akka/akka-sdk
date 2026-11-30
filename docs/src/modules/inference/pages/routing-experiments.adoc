@@ -133,7 +133,7 @@ Each action is a subcommand of `akka optimize routing-experiments` that takes th
 
 | `roll-back`
 | Running, held or rolled back
-| Deletes the rule, or removes the use case canary, so the gateway router routes the traffic as before the start.
+| Deletes the rule, or removes the use case canary, so the gateway router routes the traffic as before the start. On a rolled-back experiment, it removes the rule or canary only when a failed start or advance wrote it after the roll back, and otherwise changes nothing.
 
 | `promote`
 | Running or held
