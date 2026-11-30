@@ -888,7 +888,7 @@ The portfolio service publishes the tokens of each exchange as three histograms,
 | At most one value for each token class, named by the attribute `akka.optimize.spend.token.class`: `input`, `cache_read`, `cache_write`, `output` or `reasoning`. The classes do not overlap, so the `input` class leaves out cache reads and cache writes.
 |===
 
-The service records a side only when the provider reported its first class: the input side when the provider reported input tokens, and the output side when it reported output tokens. It records the combined value only when it records both sides. It records a class only when the provider reported it, also when the provider reported zero.
+The service records a side only when the provider reported its first class: the input side when the provider reported input tokens, and the output side when it reported output tokens. A class that the provider did not report adds nothing to its side, so a side value can be lower than the true count, and no mark says so. The service records the combined value only when it records both sides, and records a class only when the provider reported it, also when the provider reported zero.
 
 Each value carries these attributes, each only where the exchange names one:
 
