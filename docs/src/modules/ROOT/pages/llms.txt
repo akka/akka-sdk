@@ -188,7 +188,7 @@ Personas: Builders (Application Developers, AI/ML Engineers, Product Managers), 
 - [Deploying models](https://doc.akka.io/inference/serving/deploying-models.html.md): Declaring a model, tuning the engine, applying the descriptor, and removing what it created
 - [Exposing and calling models](https://doc.akka.io/inference/serving/exposing-and-calling-models.html.md): Model endpoints, project routes, per-client API keys, and calling the OpenAI-compatible endpoint
 - [Routing requests to models](https://doc.akka.io/inference/routing.html.md): Routing on request attributes and on request meaning, use cases, manifests, shifting traffic, use case canaries, previews and the routing lock
-- [Routing experiments](https://doc.akka.io/inference/routing-experiments.html.md): Running a canary in steps, with limits on cost and failures and a record of who took each action
+- [Routing experiments](https://doc.akka.io/inference/routing-experiments.html.md): Running a canary in steps, with limits on cost and failures and a history of who took each action
 - [Capture and grading](https://doc.akka.io/inference/capture-and-grading.html.md): Capture processing, discovered use cases, grading, and eligibility for specialization
 - [Understanding inference costs](https://doc.akka.io/inference/spend.html.md): Pricing rules, unpriced traffic, token lower bounds, reporting completeness, and attribution
 

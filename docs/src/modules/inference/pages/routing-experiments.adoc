@@ -1,12 +1,12 @@
 = Routing experiments
-:page-summary: A routing experiment runs a canary as a record of its steps, its limits and every action, with who took each action and why.
-:page-when-to-use: When you move traffic to a candidate destination or backend in steps, want limits on cost and failures checked against the baseline, and need a record of who changed the share and why.
+:page-summary: A routing experiment runs a canary in steps that you advance, checks limits on cost and failures, and keeps a history of each action with who took it and why.
+:page-when-to-use: When you move traffic to a candidate destination or backend in steps, want limits on cost and failures checked against the baseline, and need a history of who changed the share and why.
 :page-persona: builder-developer, builder-ai-ml
 :page-banner: inference
 
 include::ROOT:partial$include.adoc[]
 
-A routing experiment runs a canary as a record of its steps, its limits and every action, with who took each action and why.
+A routing experiment runs a canary in steps that you advance, checks limits on cost and failures, and keeps a history of each action with who took it and why.
 
 == Overview
 
@@ -14,7 +14,7 @@ An experiment owns one canary rule or one use case canary, and it changes traffi
 
 A person takes every action, except that a crossed limit can hold or roll back the experiment, as the `onCrossed` field of the draft chooses. Nothing advances or promotes an experiment by itself.
 
-Use an experiment when a change of route needs several steps, limits on cost and failures, or a record of who changed the share and why. A canary rule, as xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] describes, or a use case canary, as xref:inference:routing.adoc#use-case-canary[Shifting a use case gradually] describes, is enough when you set the share by hand and need no limits. Use a rule target for traffic that a routing rule decides, and a use case target for traffic that the live manifest routes.
+Use an experiment when a change of route needs several steps, limits on cost and failures, or a history of who changed the share and why. A canary rule, as xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] describes, or a use case canary, as xref:inference:routing.adoc#use-case-canary[Shifting a use case gradually] describes, is enough when you set the share by hand and need no limits. Use a rule target for traffic that a routing rule decides, and a use case target for traffic that the live manifest routes.
 
 A routing experiment changes live traffic. The `akka optimize eval experiments` commands run a different kind of experiment, which runs a dataset against a target offline and scores the answers with evaluators. See xref:reference:cli/training.adoc[].
 
@@ -159,7 +159,7 @@ akka optimize routing-experiments get checkout-slm
 akka optimize routing-experiments list --state running
 ----
 
-Each action records who took it, when, and the reason that `--reason` gives. `resume` and `release` need a reason. `roll-back`, `promote` and `release` ask for confirmation, and end the experiment. An ended experiment cannot start again.
+The gateway router keeps each action in the history of the experiment, with who took it, when, and the reason that `--reason` gives. `get` prints the history. `resume` and `release` need a reason. `roll-back`, `promote` and `release` ask for confirmation, and end the experiment. An ended experiment cannot start again.
 
 `advance` names the step that it moves to, so an advance sent twice moves the experiment once. The gateway router refuses the second one, and the refusal names the step that the experiment is at.
 
