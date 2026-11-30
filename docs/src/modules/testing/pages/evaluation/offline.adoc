@@ -1,0 +1,426 @@
+= Offline evaluations
+:page-aliases: testing:evaluation/remote-experiments.adoc
+:page-summary: An offline evaluation runs a version of a dataset against a model in Akka Optimize, scores each answer with the evaluators of the evaluation service, and records a pass rate and a gate result that a build can act on.
+:page-when-to-use: Comparing models and system prompts over a fixed set of test cases, gating a build on a pass rate, and checking a change against an earlier run item by item.
+:page-related: testing:evaluation/offline-datasets.adoc, testing:evaluation/index.adoc, concepts:evaluation.adoc, sdk:evaluators.adoc
+:page-persona: builder-ai-ml, builder-developer
+:page-banner: evaluations
+
+include::ROOT:partial$include.adoc[]
+
+An offline evaluation runs a version of a dataset against a model in the evaluation service of Akka Optimize and scores each answer.
+
+== Overview
+
+An experiment runs one version of a dataset against one target with one set of evaluators. The service sends each item of the dataset to the target, and the evaluators score the answer. The service then writes a record with the rates, a report and, when the experiment asks for one, a gate result. You start an experiment and read its record with `akka optimize eval`.
+
+Use an offline evaluation to compare models and system prompts over the same test cases, to hold a model to a pass rate in a build, and to check a change against an earlier run item by item.
+
+An offline evaluation does not call an agent of your service. Its targets ask a model directly, or read the answers of an earlier run, and use none of the tools, guardrails or session memory of your agent. To evaluate an agent with its tools, write an evaluation in tests, see xref:testing:evaluation/index.adoc[].
+
+The evaluators of an offline evaluation are not `Evaluator` components. The evaluation service registers a fixed set of its own, see <<evaluators>>.
+
+Four kinds of evaluation appear in the documentation:
+
+[cols="1,2,2,2", options="header"]
+|===
+| Kind | What runs | Where | What scores it
+
+| Evaluation in tests
+| An agent of your service, with its tools and guardrails
+| The TestKit, in a JUnit test. See xref:testing:evaluation/index.adoc[].
+| `Evaluator` components bound to the agent
+
+| Online evaluation
+| Nothing more: the interaction has already happened
+| Your running service, on live traffic. See xref:sdk:evaluators.adoc[].
+| `Evaluator` components bound to the agent
+
+| Offline evaluation
+| A target of the evaluation service, which calls a model
+| Akka Optimize, started with the CLI
+| The evaluators of the evaluation service
+
+| Training evaluation
+| A model in the registry
+| Akka Optimize training. See xref:optimize:evaluate/evaluations.adoc[].
+| A grader
+|===
+
+`akka optimize eval run` is in the same command group, but it does not start an offline evaluation. It runs the evaluations in tests of a Maven project with `mvn verify -Deval=true`.
+
+== Before you begin
+
+* xref:getting-started:log-in.adoc[Log in] with the Akka CLI. The `akka optimize` commands use the login of your current context.
+* Set the address of your Akka Optimize deployment, see xref:optimize:cli.adoc#_connect_to_optimize[Connect to Optimize].
+* Create a dataset, see xref:testing:evaluation/offline-datasets.adoc[].
+
+include::inference:partial$aao-inference-notice.adoc[]
+
+[#target]
+== Choose a target
+
+`targetId` names what answers the items.
+
+[cols="1,3", options="header"]
+|===
+| `targetId` | What it does
+
+| `text`
+| The default. Sends the message of the item to the model, under the system prompt of the item or of the dataset, and records the answer. It offers the model no tools.
+
+| `tool-selection`
+| Offers the model the tools that the dataset declares, and records the calls that the model chose in one turn. It executes no tool, so a call that needs the result of an earlier call is not measured. The service refuses an experiment over a dataset that declares no tools.
+
+| `recorded`
+| Scores the answers of an earlier experiment again. Name that experiment in `replayOf`. It calls no target. See <<score-again>>.
+|===
+
+Name the evaluators of a `tool-selection` run in the experiment. An evaluator reports inconclusive on what the turn did not reach, and the defaults of a dataset can then leave most evaluations without a verdict.
+
+[#evaluators]
+== Choose evaluators
+
+The evaluation service registers the evaluators below. `akka optimize eval evaluators list` lists the current set with the kind and the version of each. An assertion is exact and calls no model. A judge calls a model.
+
+[cols="2,1,4", options="header"]
+|===
+| Evaluator | Kind | What it reads
+
+| `outcome`
+| Assertion
+| Whether the target answered at all. It needs no expected output.
+
+| `response-contains`
+| Assertion
+| Whether the answer holds each value of `responseContainsAll`, compared as `responseMatch` states. Case is ignored.
+
+| `expected-tools`
+| Assertion
+| Whether each tool of `expectedTools` was called. Other calls do not fail it.
+
+| `tool-arguments`
+| Assertion
+| Whether each tool of `toolArguments` was called with the arguments it names. Arguments that it does not name are ignored.
+
+| `tool-order`
+| Assertion
+| Whether the tools of `toolOrder` were first called in that order. Other calls can come between them.
+
+| `forbidden-tools`
+| Assertion
+| Whether no tool of `forbiddenTools` was called.
+
+| `tool-correctness`
+| Assertion, scored
+| The share of `expectedTools` that was called with the arguments of `toolArguments`, in the order of `toolOrder` when the item states one.
+
+| `tool-permission`
+| Assertion, scored
+| The share of calls that were allowed. A tool of `forbiddenTools` is not allowed, and when `expectedTools` is not empty, only its tools are allowed. A share below 1 fails.
+
+| `rubric-judge`
+| Judge
+| The answer against the `judgeRubric` of the item, or against the rubric of the dataset for an item that states no right answer of its own.
+
+| `turn-relevancy`
+| Judge
+| Whether the answer addresses what was asked, correct or not.
+
+| `turn-faithfulness`
+| Judge
+| The share of claims in the answer that the passages of `input.context` support.
+
+| `task-completion`
+| Judge
+| The share of the subtasks of the request that the answer completed.
+
+| `step-efficiency`
+| Judge
+| The share of the tool calls that the task needed.
+
+| `argument-correctness`
+| Judge
+| The share of tool calls whose arguments serve the request. It needs no expected arguments.
+
+| `citation-faithfulness`
+| Judge
+| The share of claims in the answer that the results of its tool calls support. The `text` and `tool-selection` targets execute no tool, so it has nothing to read.
+|===
+
+`evaluatorIds` in the experiment names the evaluators of a run. An experiment that names none runs the `defaultEvaluators` of the dataset, and `outcome` when the dataset declares none.
+
+Two families read `expectedTools`, `toolArguments` and `toolOrder`: the assertions `expected-tools`, `tool-arguments`, `tool-order` and `forbidden-tools`, and the scores `tool-correctness` and `tool-permission`. Name one family, not both. With both, one mistake fails an item twice. The assertions say which expectation broke. `tool-correctness` gives a partial score over a long list of tools. The two families read `expectedTools` differently: `expected-tools` requires those calls and allows others, and `tool-permission` allows only those calls.
+
+Each evaluation has one of four outcomes:
+
+* A verdict: the answer passed or failed.
+* Inconclusive: the evaluator had nothing to read, such as `response-contains` on an item with no `responseContainsAll`.
+* Failed: the evaluator broke, such as a judge whose model did not answer.
+* Undecided: a judge read the answer and did not commit to pass or fail.
+
+Only a verdict enters the pass rate. An attempt passes when each evaluator that reached a verdict passed it. An item passes when more than half of its attempts with a verdict passed. When more than 20 percent of the evaluations of a run reached no verdict, the record marks the pass rate as not usable.
+
+[#models]
+== Choose models
+
+`targetModel` names the model that the target asks, and `judgeModel` names the model that the judges ask. Each names either a provider that your Akka Optimize deployment configures, with `provider`, or an OpenAI-compatible endpoint, with `baseUrl`. Each needs a `modelName`, and takes an optional `temperature` and `maxTokens`.
+
+[source,json]
+----
+{
+  "targetModel": { "provider": "openai", "modelName": "gpt-5.4-mini", "temperature": 0 },
+  "judgeModel": { "baseUrl": "https://judge.example.com/v1", "modelName": "judge-v2" }
+}
+----
+
+The service sends requests to a `baseUrl` with no credential. Use a configured provider for an endpoint that needs a key.
+
+When you leave `targetModel` or `judgeModel` out, the service uses its default model. The service refuses an experiment that names a provider or a model that the deployment does not allow. It also refuses a run with `rubric-judge` whose `judgeModel` is the same as its `targetModel`, so that a model does not judge its own answers.
+
+[#experiment]
+== Write an experiment
+
+An experiment is a JSON document. This one runs each item of the `smoke` split of the `capitals` dataset three times against a model, and requires a pass rate of 0.7:
+
+[source,json]
+----
+{
+  "name": "capitals-smoke",
+  "datasetId": "capitals",
+  "datasetVersion": "va44718141b64",
+  "split": "smoke",
+  "targetId": "text",
+  "targetModel": { "provider": "openai", "modelName": "gpt-5.4-mini" },
+  "evaluatorIds": ["outcome", "response-contains"],
+  "targetRepetitions": 3,
+  "k": 2,
+  "groupByMetadataKey": "category",
+  "threshold": 0.7
+}
+----
+
+An experiment pins a version of the dataset and cannot ask for the latest one. `akka optimize eval datasets get capitals` shows the current version.
+
+[cols="2,2,4", options="header"]
+|===
+| Field | Default | Meaning
+
+| `name`
+| The dataset id
+| The name of a recurring run. `experiments history NAME` lists the runs of one name.
+
+| `datasetId`
+| Required
+| The dataset.
+
+| `datasetVersion`
+| Required
+| The version of the dataset that the run reads.
+
+| `split`
+| All active items
+| The split of the dataset to run.
+
+| `targetId`
+| `text`
+| See <<target>>.
+
+| `replayOf`
+| None
+| The experiment whose answers the `recorded` target scores again.
+
+| `targetModel`, `judgeModel`
+| The default model of the service
+| See <<models>>.
+
+| `evaluatorIds`
+| The `defaultEvaluators` of the dataset, else `outcome`
+| See <<evaluators>>.
+
+| `targetRepetitions`
+| 1
+| How many times each item runs.
+
+| `judgeRepetitions`
+| 1
+| How many times each judge scores each answer.
+
+| `k`
+| 1
+| The k of pass@k, the chance that at least one of k attempts passes, and pass^k, the chance that all k attempts pass. At most `targetRepetitions`.
+
+| `pageSize`
+| 10
+| The number of items in one durable step of the run. A restart repeats at most one page.
+
+| `groupByMetadataKey`
+| None
+| A metadata key of the items. The record reports the pass rate for each of its values.
+
+| `threshold`
+| None
+| A pass rate from 0 to 1 that the run must reach. See <<gate>>.
+
+| `baselineExperimentId`
+| None
+| An earlier experiment that the run must not fall below. See <<gate>>.
+
+| `intent`
+| `REGRESSION`
+| `REGRESSION` or `CAPABILITY`. See <<gate>>.
+|===
+
+[#run]
+== Run an experiment
+
+Start the experiment:
+
+[source,shell]
+----
+akka optimize eval experiments apply -f capitals-smoke.json
+----
+
+A run spends model calls, so `apply` asks you to confirm. In a script with no terminal, pass `--force`. The service answers with the experiment id and `expectedModelCalls`, the number of model calls that the run is quoted at. `apply -o json` prints both, and `get` shows the quote while the run goes on. The target part of the quote is a floor: it counts one call for each item and repetition, and a target can make more. The judge part is a ceiling: it counts each judge `judgeRepetitions` times on each answer, and a judge with nothing to read calls no model.
+
+Follow and read the run:
+
+[source,shell]
+----
+akka optimize eval experiments wait exp-ed745d2f
+akka optimize eval experiments get exp-ed745d2f
+akka optimize eval experiments record exp-ed745d2f
+akka optimize eval experiments record exp-ed745d2f --summary
+akka optimize eval experiments item exp-ed745d2f fact-004
+akka optimize eval experiments history capitals-smoke
+----
+
+`wait` follows the run until it ends. `get` shows how far the run has got, its status and its gate result. `record` prints the report that the service wrote, and `--summary` prints the measurements instead: the rates, what reached no verdict, and the pass rate for each group. `item` shows the answer to one item and what each evaluator said about it. `history` lists the runs of one name, most recent first.
+
+`cancel` stops a run within one model call:
+
+[source,shell]
+----
+akka optimize eval experiments cancel exp-ed745d2f
+----
+
+A run has one of these statuses:
+
+[cols="1,4", options="header"]
+|===
+| Status | Meaning
+
+| `PREFLIGHT`
+| The service checks the configuration before it spends anything.
+
+| `RUNNING`
+| The target answers the items.
+
+| `COMPLETED`
+| The run reached each item of the selection.
+
+| `STOPPED`
+| A page of items failed repeatedly. The run keeps the items it recorded and states where it stopped. It has partial results and no rates.
+
+| `CANCELLED`
+| `cancel` stopped the run. It keeps the items it answered, and the record measures them.
+
+| `REFUSED`
+| The configuration cannot produce a result, so nothing ran. `get` lists the reasons under `problems`, such as a target that is not registered, a model that the deployment does not allow, or a split with no active items.
+|===
+
+[#gate]
+== Gate a run
+
+A gate turns the record of a run into a build result. An experiment has a gate when it states `threshold`, `baselineExperimentId`, or both. When it states both, the baseline decides.
+
+[cols="1,4", options="header"]
+|===
+| Result | Meaning
+
+| `HELD`
+| The run met the bar, or fell short of it by less than the noise of the measurement.
+
+| `REGRESSED`
+| The run fell short of the bar by more than the noise.
+
+| `INSUFFICIENT_EVIDENCE`
+| The run cannot support a conclusion. For example, no item reached a verdict, the pass rate is not usable, or the baseline cannot be used.
+|===
+
+Only `HELD` passes a build. `INSUFFICIENT_EVIDENCE` fails a build, because it is not a pass.
+
+The noise is two standard errors. Against a threshold, a pass rate below the threshold holds when the shortfall is within two standard errors of the rate. Against a baseline, the service compares the two runs item by item, over the items that both runs measured. An item that passed in both runs or failed in both says nothing about the difference. The run regresses when more items moved from pass to fail than from fail to pass, by more than two standard errors. The result is `INSUFFICIENT_EVIDENCE` when the items that both runs measured are less than 80 percent of the items that the smaller of the two runs measured.
+
+`intent` is `REGRESSION` or `CAPABILITY`. It changes the wording of the reason and not the result. A `CAPABILITY` run below its threshold by more than the noise is `REGRESSED`, as a `REGRESSION` run is.
+
+A run that ended as `CANCELLED` or `STOPPED` has no gate result. It also cannot be the baseline of a gate: a gate against it reports `INSUFFICIENT_EVIDENCE`.
+
+[#compare]
+== Compare two runs
+
+`compare` reads two runs item by item:
+
+[source,shell]
+----
+akka optimize eval experiments compare exp-ed745d2f --baseline exp-1b6c90aa
+----
+
+[source,text]
+----
+Experiment    exp-ed745d2f
+Baseline      exp-1b6c90aa
+
+Improved      3
+Regressed     1
+Unchanged     17
+Incomparable  0
+
+ITEM      BASELINE  NOW   CHANGE
+fact-004  fail      pass  Improved
+fact-011  pass      fail  Regressed
+----
+
+An item with a verdict in both runs is improved, regressed or unchanged. An item with no verdict in one of the runs, or not in the baseline, is incomparable. The table lists the items that improved or regressed.
+
+The service compares two runs only when they have the same dataset, the same dataset version, the same version of each evaluator that both ran, and the same system prompt. Otherwise it refuses the comparison and states the reason. A change to one item of a dataset makes a new version, so a run over the new version does not compare with a run from before the change.
+
+`compare` exits with status zero whatever it finds. With `--assert`, it exits with a non-zero status when an item regressed, when an item is incomparable, or when the service refuses the comparison. `wait --exit-status` exits with a non-zero status when the run did not complete, or when its gate did not hold. A build uses these two commands:
+
+[source,shell]
+----
+ID=$(akka optimize eval experiments apply -f capitals-smoke.json --force --jq .experimentId)
+akka optimize eval experiments wait "$ID" --timeout 30m --exit-status
+akka optimize eval experiments compare "$ID" --baseline exp-1b6c90aa --assert
+----
+
+`--force` confirms the spend without a terminal, and `--jq .experimentId` prints the experiment id alone. `--timeout` limits the wait and not the run: when the wait times out, the command fails and the run continues.
+
+[#score-again]
+== Score recorded answers again
+
+The `recorded` target reads the answers that an earlier experiment recorded and asks no target. Name that experiment in `replayOf`. Use the same dataset version, split and `targetRepetitions`, so that each item and repetition has a recorded answer. An item without one is not reached.
+
+[source,json]
+----
+{
+  "name": "capitals-smoke-rescore",
+  "datasetId": "capitals",
+  "datasetVersion": "va44718141b64",
+  "split": "smoke",
+  "targetId": "recorded",
+  "replayOf": "exp-ed745d2f",
+  "targetRepetitions": 3,
+  "evaluatorIds": ["outcome", "response-contains", "turn-relevancy"]
+}
+----
+
+Use it to try other evaluators or another judge model on answers that were already given. The target costs nothing, and the judges still call a model. The run shows what the evaluators make of those answers. It does not show what the target answers now.
+
+== See also
+
+* xref:testing:evaluation/offline-datasets.adoc[]
+* xref:testing:evaluation/index.adoc[] to evaluate an agent in tests
+* xref:concepts:evaluation.adoc[]
+* xref:reference:cli/training.adoc#_evaluation[Evaluation commands]
+* xref:reference:cli/akka-cli/akka_optimize_eval.adoc[akka optimize eval command reference]
