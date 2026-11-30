@@ -53,7 +53,7 @@ Rules are preferable when you can state the condition directly. Semantic routing
 
 === Introducing a new model
 
-A canary rule sends a share of the conversations it matches to a candidate destination. To raise the share, write the rule again, as xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] describes.
+A canary rule sends a share of the conversations it matches to a candidate destination. To raise the share, write the rule again, as xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] describes. A use case canary does the same for traffic that the live manifest matched, as xref:inference:routing.adoc#use-case-canary[Shifting a use case gradually] describes. A xref:inference:routing-experiments.adoc[routing experiment] runs either kind in steps, with limits on cost and failures.
 
 === Recording routing decisions
 

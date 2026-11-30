@@ -712,6 +712,7 @@ include::partial$aao-inference-notice.adoc[]
 == See also
 
 * xref:reference:cli/routing.adoc[Routing commands]
+* xref:inference:routing-experiments.adoc[Routing experiments]
 * xref:reference:descriptors/routing-ruleset.adoc[Routing ruleset reference]
 * xref:inference:index.adoc#serving[Serving models]
 * xref:optimize:index.adoc[Training]
