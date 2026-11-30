@@ -189,9 +189,9 @@ Personas: Builders (Application Developers, AI/ML Engineers, Product Managers), 
 - [Exposing and calling models](https://doc.akka.io/inference/serving/exposing-and-calling-models.html.md): Model endpoints, project routes, per-client API keys, and calling the OpenAI-compatible endpoint
 - [Routing requests to models](https://doc.akka.io/inference/routing.html.md): Routing on request attributes and on request meaning, use cases, manifests, and shifting traffic
 - [Capture and grading](https://doc.akka.io/inference/capture-and-grading.html.md): Capture processing, discovered use cases, grading, and eligibility for specialization
-- [Understanding inference costs](https://doc.akka.io/inference/spend.html.md): Pricing rules, unpriced traffic, token lower bounds, reporting completeness, and attribution
+- [Understanding inference costs](https://doc.akka.io/inference/spend.html.md): Pricing rules, allocated prices and device-hour rates, unpriced traffic, token lower bounds, reporting completeness, and attribution to models, systems, services and agents
 
-- [Tracking inference spend](https://doc.akka.io/inference/tracking-spend.html.md): Publishing a versioned pricing catalog, and reading what model traffic in a period consumed and cost
+- [Tracking inference spend](https://doc.akka.io/inference/tracking-spend.html.md): Publishing a versioned pricing catalog with allocated prices and device-hour rates, and reading what model traffic in a period consumed and cost, its refused and failed exchanges, the conversations behind a row, and token percentiles
 
 ## Concepts
 

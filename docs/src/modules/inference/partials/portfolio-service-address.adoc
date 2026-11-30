@@ -1,4 +1,4 @@
 The commands on this page call the portfolio service of your Akka Optimize deployment. Before you run them:
 
 * xref:getting-started:log-in.adoc[Log in] with the Akka CLI. The commands send the access token of your current context.
-* Set the `PORTFOLIO_URL` environment variable to the address of the portfolio service. Your Akka team provides it. The `--url` flag does not apply to these commands, and `--region` is refused.
+* Set the `AKKA_OPTIMIZE_URL` environment variable to the address of your Akka Optimize deployment, as xref:optimize:cli.adoc#_connect_to_optimize[Connect to Optimize] describes. To call the portfolio service at an address of its own, set `PORTFOLIO_URL`, which takes precedence for these commands. The commands refuse `--region`.

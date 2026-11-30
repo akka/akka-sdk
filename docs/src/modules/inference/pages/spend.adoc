@@ -1,6 +1,6 @@
 = Understanding inference costs
 :page-summary: Spend is the cost of model traffic in a period, with the tokens it consumed, computed from recorded exchanges and priced from a versioned pricing catalog by served name.
-:page-when-to-use: When you need to understand how Akka prices model traffic, why a figure can be unpriced or a lower bound, and how spend is attributed to models, use cases, system ids, routes, tags and conversations.
+:page-when-to-use: When you need to understand how Akka prices model traffic, why a figure can be unpriced or a lower bound, and how spend is attributed to models, use cases, system ids, services, agents, routes, tags and conversations.
 :page-banner: inference
 :page-related: reference:cli/cost-and-traffic.adoc, concepts:model-training.adoc, concepts:models.adoc
 :page-persona: builder-ai-ml, operator-platform
@@ -110,5 +110,6 @@ Conversations are ranked by spend rather than divided, so the most expensive con
 
 == Next steps
 
+* xref:inference:tracking-spend.adoc[]
 * xref:reference:cli/cost-and-traffic.adoc[Cost and traffic commands]
 * xref:concepts:model-training.adoc#capture-and-grading[], xref:concepts:models.adoc[]
