@@ -251,7 +251,7 @@ The service stores the device rates and does not compute a cost from them. To pr
 
 The figure is the device time that training runs and trainer endpoints held. It is not the bill for the devices: devices that are provisioned and idle, and inference served outside the trainer, are not in it.
 
-These steps apply the rate that is in force at the start of the period. When a rate changes inside the period, split the period at that instant. `akka optimize pricing-catalog versions list` shows the versions whose `EFFECTIVE` instant falls inside the period and whose `DEVICES` count is above 0. `akka optimize pricing-catalog get --at` with that instant shows the rates that took effect then. Price each part of the period with the rates in force at its start.
+These steps apply the rate that is in force at the start of the period. When a rate changes inside the period, split the period at that instant. To find such an instant, run `akka optimize pricing-catalog versions list`, and look for a version whose `EFFECTIVE` instant falls inside the period and whose `DEVICES` count is above 0. Then run `akka optimize pricing-catalog get --at` with that instant. The device rates whose `PRICED BY` is that version took effect then. Price each part of the period with the rates in force at its start.
 
 [#example-catalog]
 === Start from the example catalog
