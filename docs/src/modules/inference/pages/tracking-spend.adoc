@@ -253,6 +253,8 @@ The figure is the device time that training runs and trainer endpoints held. It 
 
 These steps apply the rate that is in force at the start of the period. When a rate changes inside the period, split the period at that instant. To find such an instant, run `akka optimize pricing-catalog versions list`, and look for a version whose `EFFECTIVE` instant falls inside the period and whose `DEVICES` count is above 0. Then run `akka optimize pricing-catalog get --at` with that instant. The device rates whose `PRICED BY` is that version took effect then. Price each part of the period with the rates in force at its start.
 
+For example, `training:L4` costs 0.71 USD an hour from `2026-11-15T00:00:00Z`, and a later version sets 0.80 USD from `2026-12-10T00:00:00Z`. To price December 2026, run `akka optimize training capacity device-hours --by pool` once with `--from 2026-12-01T00:00:00Z --to 2026-12-10T00:00:00Z` and once with `--from 2026-12-10T00:00:00Z --to 2027-01-01T00:00:00Z`. If the pool held 40 device-hours in the first part and 90 in the second, the first part cost 28.40 USD at 0.71 USD, and the second 72.00 USD at 0.80 USD, a total of 100.40 USD.
+
 [#example-catalog]
 === Start from the example catalog
 
@@ -435,7 +437,23 @@ akka optimize pricing-catalog get -o json > catalog.json
 ----
 
 . Keep only the entries and device rates that you change, and edit their rates. For an entry with an allocation, edit its inputs and delete its rates, as <<allocated-price>> describes. The service never removes a version, so an entry that repeats a price makes the catalog larger and changes nothing.
-. Run `akka optimize pricing-catalog versions list`, and look for a version that takes effect after the `effectiveAt` in the file. `get` shows the prices in force now, so the file holds no version dated in the future and no version published after you read it. A document dated after such a version replaces its rate for every served name and pool that both price.
+. Look for a version that takes effect after the `effectiveAt` in the file. `get` shows the prices in force now, so the file holds no version dated in the future and no version published after you read it. List the versions:
++
+[source,shell]
+----
+akka optimize pricing-catalog versions list
+----
++
+[source,text]
+----
+VERSION  EFFECTIVE             PUBLISHED                    ENTRIES  DEVICES
+4        2026-12-10T00:00:00Z  2026-11-20T08:14:52.630917Z  1        1
+3        2026-11-15T00:00:00Z  2026-11-14T10:20:31.402118Z  1        1
+2        2026-10-01T00:00:00Z  2026-09-30T09:12:40.118204Z  1        0
+1        2026-09-15T16:00:00Z  2026-09-15T15:58:02.511927Z  2        0
+----
++
+In this example, the file holds `effectiveAt` `2026-11-15T00:00:00Z`, from version 3. Version 4 takes effect at `2026-12-10T00:00:00Z`, after the `effectiveAt` in the file. A document that prices a served name or pool that version 4 also prices must take effect after `2026-12-10T00:00:00Z`, and from then it replaces the rate of version 4 for that served name or pool.
 . Set `effectiveAt` to an instant later than the `effectiveAt` in the file.
 . Check the document:
 +
