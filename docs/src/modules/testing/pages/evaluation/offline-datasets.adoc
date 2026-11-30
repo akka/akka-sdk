@@ -102,12 +102,12 @@ The service refuses an `expectedOutput` that breaks one of these rules:
 * A tool cannot be both in `expectedTools` and in `forbiddenTools`.
 * Each tool of `toolArguments` and of `toolOrder` must be in `expectedTools`.
 
-Keep items of different kinds in different splits: items scored by expected values or by tools, items that the rubric of the dataset scores, and items with their own `judgeRubric`. An experiment over one split can then name evaluators that read each of its items. A run over mixed items can have no usable pass rate and no usable gate, see xref:testing:evaluation/offline.adoc#evaluators[Choose evaluators] and xref:testing:evaluation/offline.adoc#gate[Gate a run].
+Keep items of different kinds in different splits: items scored by expected values or by tools, items that the rubric of the dataset scores, and items with their own `judgeRubric`. An experiment over one split can then use evaluators that read each of its items. A run over mixed items can have no usable pass rate and no usable gate, see xref:testing:evaluation/offline.adoc#evaluators[Choose evaluators] and xref:testing:evaluation/offline.adoc#gate[Gate a run].
 
 [#create]
 == Create a dataset
 
-The manifest names and describes the dataset:
+The manifest defines the dataset:
 
 [source,json]
 ----
@@ -145,7 +145,7 @@ The manifest names and describes the dataset:
 | An `id`, a `version` from 1, and the `criteria` text. `rubric-judge` scores the items that state no right answer of their own against it: the items with no `responseContainsAll`, `expectedTools` or `forbiddenTools`.
 
 | `defaultEvaluators`
-| The evaluators of an experiment that names none. They run over each item that the experiment selects.
+| The evaluators that an experiment runs when its `evaluatorIds` is empty or left out. They run over each item that the experiment selects.
 
 | `tools`
 | The tools that the `tool-selection` target offers. Each has a `name`, a `description` and `parameters`, a JSON schema. A schema can use the types `string`, `integer`, `number`, `boolean`, `array` and `object`, and the keywords `type`, `description`, `enum`, `items`, `properties` and `required`. The target fails on a tool whose schema uses another keyword, such as `pattern`.
@@ -171,7 +171,7 @@ gzip -c items.jsonl | akka optimize eval datasets create -f - --into capitals
 
 An upload is at most 8 MB.
 
-`create` refuses some uploads at once, before an import starts: a file that the service cannot read as a dataset, items without a manifest and without `--into`, `--into` with a dataset that does not exist, and a zip whose manifest names another dataset than `--into`.
+`create` refuses some uploads at once, before an import starts: a file that the service cannot read as a dataset, items without a manifest and without `--into`, `--into` with a dataset that does not exist, and a zip whose `datasetId` differs from `--into`.
 
 `create` answers with an import id. The service checks the import as a whole, and lists each problem with the line of the item it is on, such as an item that does not parse, a duplicate id or an `expectedOutput` that breaks a rule. An import with problems ends as `REJECTED` and adds no version. Read the status and the problems of an import:
 
@@ -213,7 +213,7 @@ akka optimize eval datasets items capitals --version va44718141b64 --status arch
 akka optimize eval datasets item get capitals fact-004
 ----
 
-`list` shows the datasets, most recently imported first. `get` shows the current version with its system prompt and rubric, and the versions of the dataset with what made each one. `items` lists the items of one version, a page at a time. It lists the active items unless `--status` is `archived` or `all`. `item get` shows one whole item of the current version, or of the version that `--version` names.
+`list` shows the datasets, most recently imported first. `get` shows the current version with its system prompt and rubric, and the versions of the dataset with what made each one. `items` lists the items of one version, a page at a time. It lists the active items unless `--status` is `archived` or `all`. `item get` shows one whole item of the current version, or of the version that you give with `--version`.
 
 [#change]
 == Change one item
@@ -238,7 +238,7 @@ Each change makes a new version from the current version. A change that leaves t
 
 `item set` keeps the fields of the stored item that `item get` does not show. It also keeps the stored `status` and `sourceReference` unless the file states them. When the file leaves out `expectedOutput`, the item loses its `expectedOutput`.
 
-The service records a change only while the version that you made the change from is current. Of two changes made at the same time, the service refuses one and names the current version. Read that version and make the change again. `--if-version V` makes the same check against the version that you read:
+The service records a change only while the version that you made the change from is current. Of two changes made at the same time, the service refuses one and reports the current version. Read that version and make the change again. `--if-version V` makes the same check against the version that you read:
 
 [source,shell]
 ----
@@ -265,7 +265,7 @@ akka optimize eval datasets item add capitals --from-exchange 01M3Q7SVZNGDBC8QQW
 
 The item holds the last user message and the system prompt of the request, so the target asks the model under the instructions that production gave. With `--dataset-prompt`, the target uses the system prompt of the dataset. Earlier turns of the conversation, tool results, images and the tools that the request offered are not in the item, and the command says so when it adds one. The `sourceReference` of the item is `exchange:` and the exchange id, and its `metadata` holds the use case and the model that served the exchange. The id of the item is the exchange id unless `--id` gives another.
 
-The command does not copy the recorded answer, because an item expects a set of checks and not one answer. Give the checks in a file of `expectedOutput` with `--expected FILE`. Or write the item out with `--print`, which adds nothing, add an `expectedOutput` to it, and add it with `-f`. An item is in the splits that `--split` names, and in no split without it, so a run over a split does not cover it.
+The command does not copy the recorded answer, because an item expects a set of checks and not one answer. Give the checks in a file of `expectedOutput` with `--expected FILE`. Or write the item out with `--print`, which adds nothing, add an `expectedOutput` to it, and add it with `-f`. An item is in the splits of `--split`, and in no split without it, so a run over a split does not cover it.
 
 Find exchange ids in the `EXCHANGE` column of `akka optimize spend recent`, see xref:inference:tracking-spend.adoc#recent[List the most recent exchanges]. The service finds an exchange once it has processed its capture, so it finds an exchange of the last minutes a little later. An exchange whose request ends in a tool result has no user message to use, and makes no item. Write such an item yourself and add it with `-f`.
 

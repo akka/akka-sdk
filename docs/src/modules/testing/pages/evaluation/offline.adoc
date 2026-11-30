@@ -60,7 +60,7 @@ include::inference:partial$aao-inference-notice.adoc[]
 [#target]
 == Choose a target
 
-`targetId` names what answers the items.
+`targetId` specifies the target that answers the items.
 
 [cols="1,3", options="header"]
 |===
@@ -73,10 +73,10 @@ include::inference:partial$aao-inference-notice.adoc[]
 | Offers the model the tools that the dataset declares, and records the calls that the model chose in one turn. It executes no tool, so it does not measure a call that needs the result of an earlier call. The service refuses an experiment over a dataset that declares no tools.
 
 | `recorded`
-| Scores the answers of an earlier experiment again. Name that experiment in `replayOf`. It calls no target. See <<score-again>>.
+| Scores the answers of an earlier experiment again, and calls no target. Set `replayOf` to the id of that experiment. See <<score-again>>.
 |===
 
-Name the evaluators of a `tool-selection` run in the experiment. An evaluator reports inconclusive on what the turn did not reach, and the defaults of a dataset can then leave most evaluations without a verdict.
+Set `evaluatorIds` for a `tool-selection` run. An evaluator reports inconclusive on what the turn did not reach, and the defaults of a dataset can then leave most evaluations without a verdict.
 
 [#evaluators]
 == Choose evaluators
@@ -101,7 +101,7 @@ The evaluation service registers the evaluators below. `akka optimize eval evalu
 
 | `tool-arguments`
 | Assertion
-| Whether the target called each tool of `toolArguments` with the arguments it names. It ignores arguments that it does not name.
+| Whether the target called each tool of `toolArguments` with the expected arguments of that tool. It ignores other arguments.
 
 | `tool-order`
 | Assertion
@@ -148,9 +148,9 @@ The evaluation service registers the evaluators below. `akka optimize eval evalu
 | The share of claims in the answer that the results of its tool calls support. The `text` and `tool-selection` targets execute no tool, so it has nothing to read.
 |===
 
-`evaluatorIds` in the experiment names the evaluators of a run. An experiment that names none runs the `defaultEvaluators` of the dataset, and `outcome` when the dataset declares none.
+`evaluatorIds` in the experiment lists the evaluators of a run. An experiment that lists none runs the `defaultEvaluators` of the dataset, and `outcome` when the dataset declares none.
 
-Two families read `expectedTools`, `toolArguments` and `toolOrder`: the assertions `expected-tools`, `tool-arguments`, `tool-order` and `forbidden-tools`, and the scores `tool-correctness` and `tool-permission`. Name one family, not both. With both, one mistake fails an item twice. The assertions say which expectation broke. `tool-correctness` records as its score the share of a long list of tools that was right, and passes only at a share of 1. The two families read `expectedTools` differently: `expected-tools` requires those calls and allows others, and `tool-permission` allows only those calls.
+Two families read `expectedTools`, `toolArguments` and `toolOrder`: the assertions `expected-tools`, `tool-arguments`, `tool-order` and `forbidden-tools`, and the scores `tool-correctness` and `tool-permission`. Use one family, not both. With both, one mistake fails an item twice. The assertions say which expectation broke. `tool-correctness` records as its score the share of a long list of tools that was right, and passes only at a share of 1. The two families read `expectedTools` differently: `expected-tools` requires those calls and allows others, and `tool-permission` allows only those calls.
 
 Each evaluation has one of four outcomes:
 
@@ -161,12 +161,12 @@ Each evaluation has one of four outcomes:
 
 Only a verdict enters the pass rate. An attempt passes when each evaluator that reached a verdict passed it. An item passes when more than half of its attempts with a verdict passed. When more than 20 percent of the evaluations of a run reached no verdict, the record marks the pass rate as not usable, and a gate reports `INSUFFICIENT_EVIDENCE`.
 
-An evaluator that has nothing to read on an item counts as an evaluation without a verdict, even when the item passed. Name evaluators that read each item of the run. On a dataset that mixes items with `responseContainsAll` and items scored by a rubric, `response-contains` has nothing to read on the second kind and `rubric-judge` has nothing to read on the first. A run that names `outcome`, `response-contains` and `rubric-judge` over such a dataset has a third of its evaluations without a verdict. Put each kind of item in a split of its own, and run each split with the evaluators that read it.
+An evaluator that has nothing to read on an item counts as an evaluation without a verdict, even when the item passed. Choose evaluators that read each item of the run. On a dataset that mixes items with `responseContainsAll` and items scored by a rubric, `response-contains` has nothing to read on the second kind and `rubric-judge` has nothing to read on the first. A run with `outcome`, `response-contains` and `rubric-judge` over such a dataset has a third of its evaluations without a verdict. Put each kind of item in a split of its own, and run each split with the evaluators that read it.
 
 [#models]
 == Choose models
 
-`targetModel` names the model that the target asks, and `judgeModel` names the model that the judges ask. Each names either a provider that your Akka Optimize deployment configures, with `provider`, or an OpenAI-compatible endpoint, with `baseUrl`. Each needs a `modelName`, and takes an optional `temperature` and `maxTokens`.
+`targetModel` specifies the model that the target asks, and `judgeModel` the model that the judges ask. Each has either `provider`, a provider that your Akka Optimize deployment configures, or `baseUrl`, an OpenAI-compatible endpoint. Each needs a `modelName`, and takes an optional `temperature` and `maxTokens`.
 
 [source,json]
 ----
@@ -178,7 +178,7 @@ An evaluator that has nothing to read on an item counts as an evaluation without
 
 The service sends requests to a `baseUrl` with no credential. Use a configured provider for an endpoint that needs a key.
 
-When you leave `targetModel` or `judgeModel` out, the service uses its default model. The service refuses an experiment that names a provider or a model that the deployment does not allow.
+When you leave `targetModel` or `judgeModel` out, the service uses its default model. The service refuses an experiment that specifies a provider or a model that the deployment does not allow.
 
 The service refuses a run with `rubric-judge` whose stated `judgeModel` is the same as its `targetModel`. It does not check the other judges. It also does not check a run that leaves both models out, where the judges and the target use the same default model. State a `judgeModel` that differs from the model under test, so that a model does not judge its own answers.
 
@@ -414,7 +414,7 @@ akka optimize eval experiments compare "$ID" --baseline exp-1b6c90aa --assert
 [#score-again]
 == Score recorded answers again
 
-The `recorded` target reads the answers that an earlier experiment recorded and asks no target. Name that experiment in `replayOf`. Use the same dataset version, split and `targetRepetitions`, so that each item and repetition has a recorded answer. The run does not reach an item without one.
+The `recorded` target reads the answers that an earlier experiment recorded and asks no target. Set `replayOf` to the id of that experiment. Use the same dataset version, split and `targetRepetitions`, so that each item and repetition has a recorded answer. The run does not reach an item without one.
 
 [source,json]
 ----
