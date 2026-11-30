@@ -29,7 +29,7 @@ These commands cover what an organization spends on inference. Every command on 
 | The most recent exchanges, newest first.
 
 | `akka optimize spend conversations list --from INSTANT --to INSTANT`
-| The conversations of a period that cost the most.
+| The conversations of a period, or of one row of a division, that cost the most.
 
 | `akka optimize spend system-ids`
 | Every system id the service has seen, with how many exchanges named it and the first and the last hour in which one did.

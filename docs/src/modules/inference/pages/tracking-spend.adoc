@@ -694,7 +694,7 @@ finetune-model  320        6600+   0.0013000000000000 USD  0         0
 TOTAL           4210       98400+  1.2400000000000000 USD  0         0
 ----
 
-`--system` cannot select the traffic that named no system id: `--system unidentified` reads a system id named `unidentified`. A system id longer than 256 bytes of UTF-8 is held and shown as `sha256:` followed by the hex SHA-256 of those bytes, and `--system` takes either form.
+`--system ""` reads the traffic that named no system id, which is the `unidentified` row of a division by `system`. `--system unidentified` reads a system id named `unidentified`. `spend recent` and `spend conversations list` take `--system ""` too. A system id longer than 256 bytes of UTF-8 is held and shown as `sha256:` followed by the hex SHA-256 of those bytes, and `--system` takes either form.
 
 List every system id that the service has seen:
 
@@ -809,7 +809,60 @@ An exchange appears only after the service has read its capture, so the newest e
 akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z
 ----
 
-This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
+[source,text]
+----
+CONVERSATION             SYSTEM ID    TAGS           COMPLETED             EXCHANGES  TOKENS  SPEND                   UNPRICED  UNPRICED TOKENS
+refund-request-2-164512  svc-billing  team=payments  2026-09-15T16:00:00Z  9          212+    0.0041200000000000 USD  0         0
+ticket-summary-0-164455  svc-support  —              2026-09-15T16:00:00Z  6          147+    0.0028500000000000 USD  0         0
+order-triage-4-164602    svc-support  —              —                     3          65+     0.0012700000000000 USD  0         0
+----
+
+Each row is one conversation, with what it consumed and cost inside the window, its system id and its tags. `COMPLETED` is the hour in which the whole conversation finished, once nothing more arrived on it for the idle interval that the command prints, and reads `—` until then. This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. `--limit` sets how many conversations the command returns: 100 by default, and at most 1000. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
+
+[#conversation-filters]
+==== Rank the conversations behind one row
+
+The filters rank the conversations behind one row of a division. State the keys of that row:
+
+[source,shell]
+----
+akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z \
+  --use-case f66d1b38
+----
+
+[cols="1,3", options="header"]
+|===
+| Flag
+| Selects the traffic of a row of
+
+| `--use-case ID`
+| `--by useCase`. The table of `spend get` prints the label of a use case, and its `-o json` states the id as `useCase`.
+
+| `--model NAME`
+| `--by model`
+
+| `--system ID`
+| `--by system`
+
+| `--service ID`
+| `--by service`
+
+| `--agent ID`
+| `--by agent`
+
+| `--tag KEY:VALUE`
+| `--by tag:KEY`. State it once per key.
+|===
+
+`--use-case` takes the id of a use case, not its label. To find the id of a row, read the division with `-o json`: `useCase` holds the id and `useCaseLabel` the label.
+
+The filters combine: the command ranks an exchange when it matches every filter. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. The service refuses a filter that you state twice, and a tag key that you state twice.
+
+A row is the part of its conversation that the filters match. Its exchanges, tokens, spend and unpriced counts, its system id and its tags come from the matching exchanges, and the command ranks on them. The rows behind a row of a division therefore add up to that row when the limit holds them all, and one conversation can show different figures under different filters. `COMPLETED` still describes the whole conversation: a conversation served again outside the filters reads `—`.
+
+An agent id is not unique, so `--agent` alone matches that id in every service and system id. State `--system`, `--service` and `--agent` together to name one agent, which is a row of `--by system,service,agent`.
+
+The service applies the limit after the filters, so a filter that matches a conversation finds it, also when the conversation is below the limit over all traffic. The window is at most 24 hours by default, also with filters.
 
 include::partial$aao-inference-notice.adoc[]
 
