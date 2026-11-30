@@ -590,6 +590,37 @@ TOTAL                     81         1860+   0.0256365000000000 USD  0         0
 
 Traffic that no rule of the ruleset claims gets the default destination of the ruleset as its value, such as `unknown` above. The row with no name holds the traffic that the ruleset did not decide for: for example, traffic served before the ruleset was in force, traffic for which the ruleset failed, or a request that a ruleset ahead of it denied. The rows still add up to the total. The gateway router sets the tag when it serves the exchange, so a ruleset that you change later does not move a figure.
 
+[#outcomes]
+=== Count refused and failed exchanges
+
+Pass `--outcomes` to state how many exchanges of each row a gateway policy refused and how many failed:
+
+[source,shell]
+----
+akka optimize spend get --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z --by useCase --outcomes
+----
+
+[source,text]
+----
+USE-CASE         EXCHANGES  REFUSED  FAILED  TOKENS  SPEND                   UNPRICED  UNPRICED TOKENS
+support triage   2140       38       12      51200+  0.6400000000000000 USD  38        0
+—                430        2        9       10300+  0.1240000000000000 USD  2         0
+billing reports  980        0        4       22100+  0.0210000000000000 USD  0         0
+TOTAL            3550       40       25      83600+  0.7850000000000000 USD  40        0
+----
+
+`REFUSED` and `FAILED` are part of `EXCHANGES`. `REFUSED` counts the exchanges whose outcome is `refused`: a gateway policy answered, and the request reached no upstream. `FAILED` counts the exchanges whose outcome is `failed`. <<recent,The list of recent exchanges>> defines each outcome. The rest of the exchanges were answered or have no recorded answer. These counts are not the exchanges that recording lost, which make an answer `incomplete`. Without `--by`, the two counts are lines after `Exchanges`.
+
+A refusal rate is `REFUSED` divided by `EXCHANGES`, and a failure rate is `FAILED` divided by `EXCHANGES`. A refused exchange names no served name, so no price covers it, and it also counts in `UNPRICED`.
+
+A refused exchange reached no model, so a division by `model` puts it in the row with no model, `—`. A failed exchange whose response named no model is in that row too. A refusal rate per model therefore says nothing, and a failure rate per model leaves those exchanges out. Read a refusal rate by use case, system id, service, agent or tag. In a division by `route`, an exchange that a routing rule refused is in a `denied` row.
+
+`spend series` takes `--outcomes` too, and states the counts for every bucket. `spend compare` takes no such flag. Its `-o json` states the counts of each row for both periods, and its table does not show them.
+
+An hour that the service totalled before it counted refused and failed exchanges reads zero for both counts. Such an hour states its counts once the service computes the hour again, for example after a late exchange arrives or a publish prices traffic in it.
+
+`--classes` on `spend get` states what each token class contributed to the period total, and `-o json` holds both the outcome counts and the classes whether you pass these flags or not.
+
 [#systems]
 === Attribute spend to systems
 
