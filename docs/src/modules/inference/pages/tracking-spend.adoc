@@ -505,6 +505,12 @@ A `+` after a token count marks a lower bound: some exchanges did not report eve
 | `system`
 | System id that the request named, and one row, `unidentified`, for traffic that named none. See <<systems>>.
 
+| `service`
+| Service that the request named, and one row, `unidentified`, for traffic that named none. See <<service-agent>>.
+
+| `agent`
+| Agent id that the request named, and one row, `unidentified`, for traffic that named none. An agent id is not unique. See <<service-agent>>.
+
 | `route`
 | Route that the gateway router took to the destination of the exchange.
 
@@ -589,6 +595,33 @@ TOTAL                     81         1860+   0.0256365000000000 USD  0         0
 ----
 
 Traffic that no rule of the ruleset claims gets the default destination of the ruleset as its value, such as `unknown` above. The row with no name holds the traffic that the ruleset did not decide for: for example, traffic served before the ruleset was in force, traffic for which the ruleset failed, or a request that a ruleset ahead of it denied. The rows still add up to the total. The gateway router sets the tag when it serves the exchange, so a ruleset that you change later does not move a figure.
+
+[#service-agent]
+==== Divide spend by service and agent
+
+A request names its service in the `x-akka-service-id` header and its agent in the `x-akka-agent-id` header. An agent of an Akka service sends both with its identity headers, and its agent id is its component id. See xref:sdk:model-provider-details.adoc#_identity_headers[Identity headers]. Any other client sets the headers itself.
+
+[source,shell]
+----
+akka optimize spend get --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z --by service,agent
+----
+
+[source,text]
+----
+SERVICE       AGENT         EXCHANGES  TOKENS   SPEND                   UNPRICED  UNPRICED TOKENS
+support-desk  triage        3100       72800+   0.9200000000000000 USD  0         0
+search        unidentified  2100       47600+   0.5900000000000000 USD  0         0
+billing       triage        1400       31000+   0.3900000000000000 USD  0         0
+support-desk  summarise     1110       25600+   0.3200000000000000 USD  0         0
+unidentified  unidentified  900        17400+   0.2210000000000000 USD  0         0
+TOTAL                       8610       194400+  2.4410000000000000 USD  0         0
+----
+
+Each division has a row, `unidentified`, for traffic that named none, so the rows add up to the total. A service or an agent id longer than 256 bytes of UTF-8 is held and shown as `sha256:` followed by the hex SHA-256 of those bytes.
+
+An agent id is not unique. Two services, also of one system, can each run an agent with the same id, such as `triage` in `support-desk` and in `billing`. `--by agent` adds them up in one row. `--by system,service,agent` gives one row per agent, and `--system ID --by service,agent` gives one row per agent of one system id.
+
+Nothing vouches for the service or the agent. A client sends the values that it chooses, and the service keeps each value that it sees. Use the names of services and agents, never personal data.
 
 [#outcomes]
 === Count refused and failed exchanges
