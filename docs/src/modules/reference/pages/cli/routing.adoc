@@ -1,12 +1,12 @@
 = Routing commands
 :page-aliases: reference:inference-cli/routing.adoc
-:page-summary: The akka optimize commands for attribute routing, classifiers, discovered use cases, routing experiments, the routing lock, and ruleset previews.
+:page-summary: The akka optimize commands for attribute routing, classifiers, discovered use cases, routing experiments, the routing lock, ruleset previews, and the gateway router pipeline.
 :page-persona: builder-developer, builder-ai-ml, operator
 :page-banner: inference
 
 include::ROOT:partial$include.adoc[]
 
-These commands govern how the gateway router chooses a model provider for a request. They also run routing experiments, lock routing changes, and preview a ruleset change over recorded traffic. See xref:inference:routing.adoc[Routing requests to models] and xref:inference:routing-experiments.adoc[Routing experiments] for the tasks they support.
+These commands govern how the gateway router chooses a model provider for a request. They also run routing experiments, lock routing changes, preview a ruleset change over recorded traffic, and list the stages that the gateway router runs. See xref:inference:routing.adoc[Routing requests to models] and xref:inference:routing-experiments.adoc[Routing experiments] for the tasks they support.
 
 Every command on this page is a subcommand of `akka optimize`. Documents sent with `-f FILE` are JSON. Passing `-f -` reads the document from standard input instead.
 
@@ -307,6 +307,20 @@ The commands in this section govern the use cases a semantic router recognizes a
 | `akka optimize routing-previews stop ID`
 | Stop a running preview. What it counted so far stays readable.
 |===
+
+[#routing-pipeline]
+== Gateway router pipeline
+
+To list the stages that the gateway router runs, one row per stage in run order, and whether it records spend:
+
+[source, shell]
+----
+akka optimize routing-pipeline
+----
+
+The stage of kind `execute` applies the rulesets and then the live manifest, as xref:inference:routing.adoc#_how_a_request_reaches_a_decision[How a request reaches a decision] describes. The `ROLE` column is `participating` for a stage that can change, answer or refuse an exchange, and `observing` for a stage that only observes it. The stages change only when the gateway router restarts.
+
+`Records spend` is `yes` when the gateway router records exchanges to object storage. Akka computes spend from that recording, and a ruleset preview reads it. See xref:inference:routing.adoc#preview[Previewing a ruleset change over recorded traffic].
 
 include::inference:partial$aao-inference-notice.adoc[]
 

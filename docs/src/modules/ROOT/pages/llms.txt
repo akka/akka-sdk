@@ -240,7 +240,7 @@ Personas: Builders (Application Developers, AI/ML Engineers, Product Managers), 
 - [CLI conventions](https://doc.akka.io/reference/cli/conventions.html.md): Flags, output formats, and behavior shared by the akka commands
 - [CLI command map](https://doc.akka.io/reference/cli/command-map.html.md): Which section describes the tasks for each akka command group
 - [Model commands](https://doc.akka.io/reference/cli/models.html.md): akka models (deployments, hardware, routes, and keys) and the akka optimize models directory
-- [Routing commands](https://doc.akka.io/reference/cli/routing.html.md): akka rulesets, routing-classifiers, use-cases, routing-experiments, routing-lock, and routing-previews
+- [Routing commands](https://doc.akka.io/reference/cli/routing.html.md): akka rulesets, routing-classifiers, use-cases, routing-experiments, routing-lock, routing-previews, and routing-pipeline
 - [Cost and traffic commands](https://doc.akka.io/reference/cli/cost-and-traffic.html.md): akka optimize spend, pricing-catalog, and captures
 - [Training and evaluation commands](https://doc.akka.io/reference/cli/training.html.md): akka optimize training, trained-models, datasets, and eval
 - [RBAC](https://doc.akka.io/reference/rbac/index.html.md): Permissions and built-in roles, with generated from the Akka control plane
