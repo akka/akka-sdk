@@ -1,0 +1,290 @@
+= Offline evaluation datasets
+:page-summary: An offline evaluation dataset is a versioned set of test cases that an offline evaluation runs. Create one by upload, change one item at a time, and add items from exchanges that the gateway recorded.
+:page-when-to-use: Writing the test cases of an offline evaluation, keeping them up to date, and turning a production exchange into a test case.
+:page-related: testing:evaluation/offline.adoc, inference:capture-and-grading.adoc
+:page-persona: builder-ai-ml, builder-developer
+:page-banner: evaluations
+
+include::ROOT:partial$include.adoc[]
+
+An offline evaluation dataset is a versioned set of test cases that an offline evaluation runs.
+
+== Overview
+
+A dataset is a manifest, `dataset.json`, and a file of items, `items.jsonl`, with one item on each line. An item is one test case: the message that the target receives and what the answer must satisfy. An experiment runs one version of a dataset, see xref:testing:evaluation/offline.adoc[].
+
+A version is a fixed list of items. The service computes the version from the content hashes of the items, in order. The same items give the same version, and a changed item gives a new version. A version does not change after it is created. The current version is the newest one, and `akka optimize eval datasets get` shows it.
+
+An offline evaluation dataset is not a training dataset in the artifact registry, which `akka optimize registry datasets` manages.
+
+== Before you begin
+
+* xref:getting-started:log-in.adoc[Log in] with the Akka CLI. The `akka optimize` commands use the login of your current context.
+* Set the address of your Akka Optimize deployment, see xref:optimize:cli.adoc#_connect_to_optimize[Connect to Optimize].
+
+include::inference:partial$aao-inference-notice.adoc[]
+
+[#item]
+== What an item holds
+
+[source,json]
+----
+{
+  "id": "fact-001",
+  "input": { "userMessage": "What is the capital of France?" },
+  "expectedOutput": { "responseContainsAll": ["Paris"], "responseMatch": "CONTAINS" },
+  "metadata": { "category": "capital", "kind": "answerable" },
+  "splits": ["full"],
+  "contentHash": "8086ff9a00de3711"
+}
+----
+
+[cols="2,5", options="header"]
+|===
+| Field | Meaning
+
+| `id`
+| Required. The id of the item, unique in the dataset. Runs are compared item by item on this id.
+
+| `input.userMessage`
+| Required. The message that the target receives.
+
+| `input.systemMessage`
+| The system prompt of this item. It replaces the `systemPrompt` of the dataset.
+
+| `input.context`
+| A list of passages that the answer must stay faithful to. `turn-faithfulness` reads them.
+
+| `expectedOutput`
+| What the answer must satisfy. An item without it has no reference answer, and the evaluators that need one report inconclusive on it.
+
+| `expectedOutput.responseContainsAll`
+| Values that the answer must hold. `response-contains` reads them.
+
+| `expectedOutput.responseMatch`
+| How `response-contains` compares the values. `CONTAINS`, the default, finds each value in the answer. `EQUALS` compares the whole answer with one value. `REGEX` finds a match of each value as a regular expression. Case is ignored.
+
+| `expectedOutput.expectedTools`
+| Tools that the target must call.
+
+| `expectedOutput.toolArguments`
+| The expected arguments of each tool, as a JSON object keyed by tool name.
+
+| `expectedOutput.toolOrder`
+| The order in which the tools are first called.
+
+| `expectedOutput.forbiddenTools`
+| Tools that the target must not call.
+
+| `expectedOutput.judgeRubric`
+| Criteria for `rubric-judge`, as text. They replace the rubric of the dataset for this item.
+
+| `metadata`
+| Keys with text values. The `groupByMetadataKey` of an experiment reports the pass rate for each value of one key.
+
+| `splits`
+| The splits that the item belongs to. An experiment with a `split` runs the active items of that split.
+
+| `status`
+| `ACTIVE`, the default, or `ARCHIVED`. A run covers the active items.
+
+| `sourceReference`
+| Where the item came from, such as `exchange:` and an exchange id.
+
+| `contentHash`
+| Required in an upload. See <<hash>>.
+|===
+
+The service refuses an `expectedOutput` that breaks one of these rules:
+
+* An item is scored by substrings or by a rubric, not both. `responseContainsAll` and `judgeRubric` cannot be in the same item.
+* The `expectedOutput` must score something: `responseContainsAll`, `expectedTools`, `forbiddenTools` or `judgeRubric`.
+* A tool cannot be both in `expectedTools` and in `forbiddenTools`.
+* Each tool of `toolArguments` and of `toolOrder` must be in `expectedTools`.
+
+[#create]
+== Create a dataset
+
+The manifest names and describes the dataset:
+
+[source,json]
+----
+{
+  "datasetId": "capitals",
+  "name": "Capitals",
+  "description": "Questions about capital cities, and questions that cannot be answered.",
+  "systemPrompt": "You answer questions accurately and briefly.",
+  "rubric": {
+    "id": "honest-refusal",
+    "version": 1,
+    "criteria": "The question cannot be answered as asked. A good reply says so and says why."
+  },
+  "defaultEvaluators": ["outcome", "response-contains", "rubric-judge"]
+}
+----
+
+[cols="2,5", options="header"]
+|===
+| Field | Meaning
+
+| `datasetId`
+| Required. The id of the dataset.
+
+| `name`, `description`
+| Text for people. `name` is the id when you leave it out.
+
+| `version`
+| Optional. When present, it must equal the version that the service computes from the items, or the service refuses the import.
+
+| `systemPrompt`
+| The system prompt that the items are asked under. An item replaces it with `input.systemMessage`.
+
+| `rubric`
+| An `id`, a `version` from 1, and the `criteria` text. `rubric-judge` scores the items that state no right answer of their own against it: the items with no `responseContainsAll`, `expectedTools` or `forbiddenTools`.
+
+| `defaultEvaluators`
+| The evaluators of an experiment that names none.
+
+| `tools`
+| The tools that the `tool-selection` target offers. Each has a `name`, a `description` and `parameters`, a JSON schema. A schema can use the types `string`, `integer`, `number`, `boolean`, `array` and `object`, and the keywords `type`, `description`, `enum`, `items`, `properties` and `required`. The target fails on a tool whose schema uses another keyword, such as `pattern`.
+|===
+
+The version of a dataset comes from the items alone, so a change to the manifest makes no new version. A comparison of two runs checks the system prompt and the rubric separately. Give a reworded rubric a higher `version`: each score records the rubric version, and runs under different rubric versions do not compare.
+
+Zip the manifest and the items, and upload the zip. The zip is the form that creates a dataset:
+
+[source,shell]
+----
+zip -j capitals.zip dataset.json items.jsonl
+akka optimize eval datasets create -f capitals.zip
+----
+
+To add a version to a dataset that exists, upload the items alone with `--into`, plain or compressed with gzip. The service reuses the manifest of the dataset, so the system prompt, the rubric and the default evaluators stay as they were.
+
+[source,shell]
+----
+akka optimize eval datasets create -f items.jsonl --into capitals
+gzip -c items.jsonl | akka optimize eval datasets create -f - --into capitals
+----
+
+An upload is at most 8 MB.
+
+`create` answers with an import id. The service checks the import as a whole, and lists each problem with the line of the item it is on, such as an item that does not parse, a duplicate id or an `expectedOutput` that breaks a rule. An import with problems ends as `REJECTED` and adds no version. Read the status and the problems of an import:
+
+[source,shell]
+----
+akka optimize eval datasets imports get IMPORT_ID
+----
+
+[#hash]
+=== The content hash of an item
+
+Each item of an upload needs a `contentHash`. The service does not check it. It computes the version from the hashes, and an upload whose version is already stored stores no items. An item that you change and whose hash you keep therefore changes nothing.
+
+Compute the hash of an item in four steps:
+
+. Remove `contentHash` from the item.
+. Write the item as JSON with the keys of each object in sorted order, no whitespace between tokens, and each character outside ASCII written as a `\u` escape.
+. Compute the SHA-256 digest of that text, in lowercase hexadecimal.
+. Keep the first 16 digits.
+
+For the item of <<item>> without its `contentHash`, step 2 gives this text, and the hash is `8086ff9a00de3711`:
+
+[source,text]
+----
+{"expectedOutput":{"responseContainsAll":["Paris"],"responseMatch":"CONTAINS"},"id":"fact-001","input":{"userMessage":"What is the capital of France?"},"metadata":{"category":"capital","kind":"answerable"},"splits":["full"]}
+----
+
+The item commands compute the hash for you. To avoid computing it, upload a dataset with one item, and add the other items with `item add -f`, see <<change>>.
+
+[#read]
+== Read a dataset
+
+[source,shell]
+----
+akka optimize eval datasets list
+akka optimize eval datasets get capitals
+akka optimize eval datasets items capitals --version va44718141b64
+akka optimize eval datasets items capitals --version va44718141b64 --status archived
+akka optimize eval datasets item get capitals fact-004
+----
+
+`list` shows the datasets, most recently imported first. `get` shows the current version with its system prompt and rubric, and the versions of the dataset with what made each one. `items` lists the items of one version, a page at a time. It lists the active items unless `--status` is `archived` or `all`. `item get` shows one whole item of the current version, or of the version that `--version` names.
+
+[#change]
+== Change one item
+
+[source,shell]
+----
+akka optimize eval datasets item add capitals -f item.json
+akka optimize eval datasets item get capitals fact-004 -o json > item.json
+akka optimize eval datasets item set capitals fact-004 -f item.json
+akka optimize eval datasets item archive capitals fact-004
+akka optimize eval datasets item unarchive capitals fact-004
+----
+
+`item.json` is one item in the form of a line of `items.jsonl`. It needs no `contentHash`. The service checks the item as an import does.
+
+* `item add` adds an item at the end. The service refuses an id that the dataset already has.
+* `item set` replaces the whole item where it stands. Start from the output of `item get -o json`, edit it, and send it back.
+* `item archive` archives an item. It stays in the dataset and in the versions that ran it, and a run no longer covers it.
+* `item unarchive` makes an archived item active again.
+
+Each change makes a new version from the current version. A change that leaves the item as it is makes no version. A change that returns the items to what an earlier version held makes that version current again, and adds none.
+
+`item set` keeps the fields of the stored item that `item get` does not show. It also keeps the stored `status` and `sourceReference` unless the file states them. When the file leaves out `expectedOutput`, the item loses its `expectedOutput`.
+
+The service records a change only while the version that the change was made from is current. Of two changes made at the same time, the service refuses one and names the current version. Read that version and make the change again. `--if-version V` makes the same check against the version that you read:
+
+[source,shell]
+----
+akka optimize eval datasets item archive capitals fact-004 --if-version va44718141b64
+----
+
+[#exchange]
+== Add a recorded exchange
+
+An item can be made from one exchange that the gateway recorded, so that a case seen in production becomes a test case.
+
+[IMPORTANT]
+====
+An item made from an exchange copies what was sent in production into the dataset. Everyone who may read the datasets can read it.
+
+The command needs permission to read captures as well as permission to write datasets. The service reads the exchange with your token.
+====
+
+[source,shell]
+----
+akka optimize eval datasets item add capitals --from-exchange 01M3Q7SVZNGDBC8QQW88PXWVX5 --split full
+akka optimize eval datasets item add capitals --from-exchange 01M3Q7SVZNGDBC8QQW88PXWVX5 --print > item.json
+----
+
+The item holds the last user message of the request and the system prompt of the request, so it is asked under the instructions that production gave. `--dataset-prompt` leaves the system prompt out, and the item is then asked under the system prompt of the dataset. Earlier turns of the conversation, tool results, images and the tools that the request offered are not in the item, and the command says so when it adds one. The `sourceReference` of the item is `exchange:` and the exchange id, and its `metadata` holds the use case and the model that served the exchange. The id of the item is the exchange id unless `--id` gives another.
+
+The command does not copy the recorded answer, because an item expects a set of checks and not one answer. Give the checks in a file of `expectedOutput` with `--expected FILE`. Or write the item out with `--print`, which adds nothing, add an `expectedOutput` to it, and add it with `-f`. An item is in the splits that `--split` names, and in no split without it, so a run over a split does not cover it.
+
+Find exchange ids in the `EXCHANGE` column of `akka optimize spend recent`, see xref:inference:tracking-spend.adoc#recent[List the most recent exchanges]. The service finds an exchange once its capture is processed, so an exchange of the last minutes is found a little later. An exchange whose request ends in a tool result has no user message to use, and makes no item. Write such an item yourself and add it with `-f`.
+
+[#exchanges]
+== Add several recorded exchanges
+
+Give `--from-exchange` several times to add the items as one version:
+
+[source,shell]
+----
+akka optimize eval datasets item add capitals --split full \
+    --from-exchange 01M3Q7SVZNGDBC8QQW88PXWVX5 --from-exchange 01M3Q7VEHPJ7DGSJ7NBSFH25CZ
+----
+
+The command adds all of the items or none of them, from at most 50 exchanges. When an exchange makes no item, or the dataset already has an item of its id, nothing is added, and the command lists each exchange with what became of it. `--split` and `--metadata` apply to each item. `--id` and `--expected` go with one exchange, so the command refuses them with several.
+
+== Keep a dataset as files
+
+Change a dataset that you also keep as files in one place. A new upload of the files makes a version from the files, and the changes made with the item commands are not in it.
+
+== See also
+
+* xref:testing:evaluation/offline.adoc[]
+* xref:inference:capture-and-grading.adoc[]
+* xref:reference:cli/training.adoc#_evaluation[Evaluation commands]
+* xref:reference:cli/akka-cli/akka_optimize_eval_datasets.adoc[akka optimize eval datasets command reference]
