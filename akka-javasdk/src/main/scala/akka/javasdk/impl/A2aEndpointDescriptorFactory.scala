@@ -35,6 +35,7 @@ import akka.runtime.sdk.spi.A2aEndpointDescriptor.Reply
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Skill
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
+import akka.runtime.sdk.spi.A2aEndpointHandler
 import akka.runtime.sdk.spi.ComponentOptions
 
 /**
@@ -106,7 +107,10 @@ object A2aEndpointDescriptorFactory {
         deriveAclOptions(Option(endpointClass.getAnnotation(classOf[Acl]))),
         deriveJWTOptions(Option(endpointClass.getAnnotation(classOf[JWT])), endpointClass.getCanonicalName)),
       card = new Card(annotation.name(), annotation.description(), annotation.version(), provider, skills),
-      handler = handle,
+      instanceFactory = context =>
+        new A2aEndpointHandler {
+          override def sendMessage(message: A2aEndpointDescriptor.Message): Future[Reply] = handle(context, message)
+        },
       provided = false)
   }
 
