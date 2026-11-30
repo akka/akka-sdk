@@ -656,7 +656,7 @@ A refused exchange reached no model, so a division by `model` puts it in the row
 
 An hour that the service added up before it counted refused and failed exchanges reads zero for both counts. Such an hour states its counts once the service computes the hour again, which it does when a late exchange of that hour arrives or a publish prices traffic in it. The service does not compute again an hour older than the record period, so such an hour keeps reading zero.
 
-`--classes` on `spend get` states what each token class contributed to the period total, and `-o json` holds both the outcome counts and the classes whether you pass these flags or not.
+`--classes` on `spend get` states what each token class contributed to the period total. With `--by`, the classes are still those of the period total, because a division does not divide them. `-o json` holds both the outcome counts and the classes whether you pass these flags or not.
 
 [#systems]
 === Attribute spend to systems
