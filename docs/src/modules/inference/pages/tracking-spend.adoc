@@ -821,7 +821,7 @@ ticket-summary-0-164455  svc-support  —              2026-09-15T16:00:00Z  6  
 order-triage-4-164602    svc-support  —              —                     3          65+     0.0012700000000000 USD  0         0
 ----
 
-Each row is one conversation, with what it consumed and cost inside the window, its system id and its tags. `COMPLETED` is the hour in which the whole conversation finished, once nothing more arrived on it for the idle interval that the command prints, and reads `—` until then. This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. `--limit` sets how many conversations the command returns: 100 by default, and at most 1000. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
+Each row is one conversation, with what it consumed and cost inside the window, its system id and its tags. `COMPLETED` is the hour in which the whole conversation finished, once nothing more arrived on it for the idle interval that the command prints, and reads `—` until then. A conversation that completed and was then served again reads `—` too, once the window holds the later traffic. The command ranks a conversation that is not complete on what it has consumed so far, so a later read of the same window can show a larger figure for it. This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. `--limit` sets how many conversations the command returns: 100 by default, and at most 1000. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
 
 [#conversation-filters]
 ==== Rank the conversations behind one row
