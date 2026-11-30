@@ -13,7 +13,7 @@ An offline evaluation dataset is a versioned set of test cases that an offline e
 
 A dataset is a manifest, `dataset.json`, and a file of items, `items.jsonl`, with one item on each line. An item is one test case: the message that the target receives and what the answer must satisfy. An experiment runs one version of a dataset, see xref:testing:evaluation/offline.adoc[].
 
-A version is a fixed list of items. The service computes the version from the content hashes of the items, in order. The same items give the same version, and a changed item gives a new version. A version does not change after it is created. The current version is the newest one, and `akka optimize eval datasets get` shows it.
+A version is a fixed list of items. The service computes the version from the content hashes of the items, in order. The same items give the same version, and a changed item gives a new version. A version does not change after it is created. One version is current: the version that the last upload or the last change to an item made current. `akka optimize eval datasets get` shows it.
 
 An offline evaluation dataset is not a training dataset in the artifact registry, which `akka optimize registry datasets` manages.
 
@@ -161,7 +161,7 @@ zip -j capitals.zip dataset.json items.jsonl
 akka optimize eval datasets create -f capitals.zip
 ----
 
-To add a version to a dataset that exists, upload the items alone with `--into`, plain or compressed with gzip. The service reuses the manifest of the dataset, so the system prompt, the rubric and the default evaluators stay as they were.
+To add a version to a dataset that exists, upload the items alone with `--into`, plain or gzipped. The service reuses the manifest of the dataset, so the system prompt, the rubric and the default evaluators stay as they were.
 
 [source,shell]
 ----
@@ -170,6 +170,8 @@ gzip -c items.jsonl | akka optimize eval datasets create -f - --into capitals
 ----
 
 An upload is at most 8 MB.
+
+`create` refuses some uploads at once, before an import starts: a file that the service cannot read as a dataset, items without a manifest and without `--into`, `--into` with a dataset that does not exist, and a zip whose manifest names another dataset than `--into`.
 
 `create` answers with an import id. The service checks the import as a whole, and lists each problem with the line of the item it is on, such as an item that does not parse, a duplicate id or an `expectedOutput` that breaks a rule. An import with problems ends as `REJECTED` and adds no version. Read the status and the problems of an import:
 
@@ -186,7 +188,7 @@ Each item of an upload needs a `contentHash`. The service does not check it. It 
 Compute the hash of an item in four steps:
 
 . Remove `contentHash` from the item.
-. Write the item as JSON with the keys of each object in sorted order, no whitespace between tokens, and each character outside ASCII written as a `\u` escape.
+. Write the item as JSON with the keys of each object in sorted order, no whitespace between tokens, and each character outside ASCII written as a `\u` escape with lowercase hexadecimal digits. Write a number with a fraction as Python writes a float, such as `0.5`, `1.0` or `1e-05`.
 . Compute the SHA-256 digest of that text, in lowercase hexadecimal.
 . Keep the first 16 digits.
 
@@ -229,7 +231,7 @@ akka optimize eval datasets item unarchive capitals fact-004
 
 * `item add` adds an item at the end. The service refuses an id that the dataset already has.
 * `item set` replaces the whole item where it stands. Start from the output of `item get -o json`, edit it, and send it back.
-* `item archive` archives an item. It stays in the dataset and in the versions that ran it, and a run no longer covers it.
+* `item archive` archives an item. A run no longer covers it. It stays in the dataset: `items --status archived` lists it and `item get` shows it. Earlier versions and the records of earlier runs still hold it.
 * `item unarchive` makes an archived item active again.
 
 Each change makes a new version from the current version. A change that leaves the item as it is makes no version. A change that returns the items to what an earlier version held makes that version current again, and adds none.
@@ -250,7 +252,7 @@ An item can be made from one exchange that the gateway recorded, so that a case 
 
 [IMPORTANT]
 ====
-An item made from an exchange copies what was sent in production into the dataset. Everyone who may read the datasets can read it.
+An item made from an exchange copies what production sent into the dataset: the last user message and the system prompt of the request, and the use case and the model that served the exchange. `--dataset-prompt` leaves the system prompt out. Everyone who may read the datasets can read the item.
 
 The command needs permission to read captures as well as permission to write datasets. The service reads the exchange with your token.
 ====
@@ -261,7 +263,7 @@ akka optimize eval datasets item add capitals --from-exchange 01M3Q7SVZNGDBC8QQW
 akka optimize eval datasets item add capitals --from-exchange 01M3Q7SVZNGDBC8QQW88PXWVX5 --print > item.json
 ----
 
-The item holds the last user message of the request and the system prompt of the request, so it is asked under the instructions that production gave. `--dataset-prompt` leaves the system prompt out, and the item is then asked under the system prompt of the dataset. Earlier turns of the conversation, tool results, images and the tools that the request offered are not in the item, and the command says so when it adds one. The `sourceReference` of the item is `exchange:` and the exchange id, and its `metadata` holds the use case and the model that served the exchange. The id of the item is the exchange id unless `--id` gives another.
+The item holds the last user message and the system prompt of the request, so the target asks the model under the instructions that production gave. With `--dataset-prompt`, the target uses the system prompt of the dataset. Earlier turns of the conversation, tool results, images and the tools that the request offered are not in the item, and the command says so when it adds one. The `sourceReference` of the item is `exchange:` and the exchange id, and its `metadata` holds the use case and the model that served the exchange. The id of the item is the exchange id unless `--id` gives another.
 
 The command does not copy the recorded answer, because an item expects a set of checks and not one answer. Give the checks in a file of `expectedOutput` with `--expected FILE`. Or write the item out with `--print`, which adds nothing, add an `expectedOutput` to it, and add it with `-f`. An item is in the splits that `--split` names, and in no split without it, so a run over a split does not cover it.
 
