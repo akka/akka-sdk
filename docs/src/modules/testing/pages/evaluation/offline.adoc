@@ -31,8 +31,8 @@ Four kinds of evaluation appear in the documentation:
 | The TestKit, in a JUnit test. See xref:testing:evaluation/index.adoc[].
 | `Evaluator` components bound to the agent
 
-| Online evaluation
-| Nothing more: the interaction has already happened
+| Evaluation of live traffic
+| No new call. The evaluators read an interaction that has already happened.
 | Your running service, on live traffic. See xref:sdk:evaluators.adoc[].
 | `Evaluator` components bound to the agent
 

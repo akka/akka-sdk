@@ -201,6 +201,10 @@ Each section of the documentation keeps its own words for the parts of evaluatio
 | Developing and Testing
 | An agent that scores a reply against a criterion, called by an evaluator.
 
+| judge
+| Testing (offline evaluation)
+| An evaluator of the evaluation service that calls a model to score an answer, such as `rubric-judge`.
+
 | experiment
 | Testing
 | A set of cases bound to an agent and a gate, run once for one report.
@@ -228,6 +232,10 @@ Each section of the documentation keeps its own words for the parts of evaluatio
 | gate
 | Testing
 | What a batch of evaluation cases must satisfy over all results.
+
+| gate
+| Testing (offline evaluation)
+| A threshold or an earlier experiment that the pass rate of an experiment is held to. Its result is held, regressed, or insufficient evidence.
 
 | coverage gate
 | Reference (Specify)
