@@ -97,12 +97,12 @@ include::inference:partial$aao-inference-notice.adoc[]
 
 The service refuses an `expectedOutput` that breaks one of these rules:
 
-* An item states substrings or a rubric to score it by, not both. `responseContainsAll` and `judgeRubric` cannot be in the same item.
+* An item states expected values or a rubric to score it by, not both. `responseContainsAll` and `judgeRubric` cannot be in the same item.
 * The `expectedOutput` must score something: `responseContainsAll`, `expectedTools`, `forbiddenTools` or `judgeRubric`.
 * A tool cannot be both in `expectedTools` and in `forbiddenTools`.
 * Each tool of `toolArguments` and of `toolOrder` must be in `expectedTools`.
 
-Keep items of different kinds in different splits: items scored by substrings or by tools, items that the rubric of the dataset scores, and items with their own `judgeRubric`. An experiment over one split can then name evaluators that read each of its items. A run over mixed items can have no usable pass rate and no usable gate, see xref:testing:evaluation/offline.adoc#evaluators[Choose evaluators] and xref:testing:evaluation/offline.adoc#gate[Gate a run].
+Keep items of different kinds in different splits: items scored by expected values or by tools, items that the rubric of the dataset scores, and items with their own `judgeRubric`. An experiment over one split can then name evaluators that read each of its items. A run over mixed items can have no usable pass rate and no usable gate, see xref:testing:evaluation/offline.adoc#evaluators[Choose evaluators] and xref:testing:evaluation/offline.adoc#gate[Gate a run].
 
 [#create]
 == Create a dataset
@@ -188,7 +188,7 @@ Each item of an upload needs a `contentHash`. The service does not check it. It 
 Compute the hash of an item in four steps:
 
 . Remove `contentHash` from the item.
-. Write the item as JSON with the keys of each object in sorted order, no whitespace between tokens, and each character outside ASCII written as a `\u` escape with lowercase hexadecimal digits. Write a number with a fraction as Python writes a float, such as `0.5`, `1.0` or `1e-05`.
+. Write the item as JSON with the keys of each object in sorted order, no whitespace between tokens, and each character with a code point above 126 written as a `\u` escape with lowercase hexadecimal digits. Write a number with a fraction as Python writes a float, such as `0.5`, `1.0` or `1e-05`.
 . Compute the SHA-256 digest of that text, in lowercase hexadecimal.
 . Keep the first 16 digits.
 
