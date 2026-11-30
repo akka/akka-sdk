@@ -623,7 +623,7 @@ Each division has a row, `unidentified`, for traffic that named none, so the row
 
 An agent id is not unique. Two services, also of one system, can each run an agent with the same id, such as `triage` in `support-desk` and in `billing`. `--by agent` adds them up in one row. `--by system,service,agent` gives one row per agent, and `--system ID --by service,agent` gives one row per agent of one system id.
 
-Nothing vouches for the service or the agent. A client sends the values that it chooses, and the service keeps each value that it sees. Use the names of services and agents, never personal data.
+Nothing vouches for the service or the agent. A client sends the values that it chooses, and the service keeps each value that it sees. Use the names of services and agents, not personal data.
 
 [#outcomes]
 === Count refused and failed exchanges
@@ -652,7 +652,7 @@ In `-o json`, each row and the total hold the two counts as `outcomes.refused` a
 
 A refused exchange reached no model, so a division by `model` puts it in the row with no model, `—`. A failed exchange whose response named no model is in that row too. A refusal rate per model therefore says nothing, and a failure rate per model leaves those exchanges out. Read a refusal rate by use case, system id, service, agent or tag. In a division by `route`, an exchange that a routing rule refused is in a `denied` row.
 
-`spend series` takes `--outcomes` too, and states the counts for every bucket. `spend compare` takes no such flag. Its `-o json` states the counts of each row for both periods, as `period.outcomes` and `against.outcomes`, and its table does not show them.
+`spend series` takes `--outcomes` too, and states the counts for each bucket. `spend compare` takes no such flag. Its `-o json` states the counts of each row for both periods, as `period.outcomes` and `against.outcomes`, and its table does not show them.
 
 An hour that the service added up before it counted refused and failed exchanges reads zero for both counts. Such an hour states its counts once the service computes the hour again, which it does when a late exchange of that hour arrives or a publish prices traffic in it. The service does not compute again an hour older than the record period, so such an hour keeps reading zero.
 
@@ -860,11 +860,11 @@ akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-
 
 `--use-case` takes the id of a use case, not the label that the table of a division prints. To find the id of a row, read the division with `-o json`: `useCase` holds the id and `useCaseLabel` the label.
 
-The filters combine: the command ranks an exchange when it matches every filter. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. When you repeat a flag other than `--tag`, the command sends only its last value. The service refuses a tag key that you state twice.
+The filters combine: the command ranks an exchange when it matches all filters. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. When you repeat a flag other than `--tag`, the command sends only its last value. The service refuses a tag key that you state twice.
 
 A row is the part of its conversation that the filters match. Its exchanges, tokens, spend and unpriced counts, its system id and its tags come from the matching exchanges, and the command ranks on them. The rows behind a row of a division therefore add up to that row when the limit holds them all, and one conversation can show different figures under different filters. `COMPLETED` still describes the whole conversation: a conversation served again outside the filters reads `—`.
 
-An agent id is not unique, so `--agent` alone matches that id in every service and system id. State `--system`, `--service` and `--agent` together to name one agent, which is a row of `--by system,service,agent`.
+An agent id is not unique, so `--agent` alone matches that id in all services and system ids. State `--system`, `--service` and `--agent` together to name one agent, which is a row of `--by system,service,agent`.
 
 The service applies the limit after the filters, so a filter that matches a conversation finds it, also when the conversation is below the limit over all traffic. The window is at most 24 hours by default, also with filters.
 
