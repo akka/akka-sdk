@@ -159,7 +159,9 @@ Each evaluation has one of four outcomes:
 * Failed: the evaluator broke, such as a judge whose model did not answer.
 * Undecided: a judge read the answer and did not commit to pass or fail.
 
-Only a verdict enters the pass rate. An attempt passes when each evaluator that reached a verdict passed it. An item passes when more than half of its attempts with a verdict passed. When more than 20 percent of the evaluations of a run reached no verdict, the record marks the pass rate as not usable.
+Only a verdict enters the pass rate. An attempt passes when each evaluator that reached a verdict passed it. An item passes when more than half of its attempts with a verdict passed. When more than 20 percent of the evaluations of a run reached no verdict, the record marks the pass rate as not usable, and a gate reports `INSUFFICIENT_EVIDENCE`.
+
+An evaluator that has nothing to read on an item counts as an evaluation without a verdict, even when the item passed. Name evaluators that read each item of the run. On a dataset that mixes items with `responseContainsAll` and items scored by a rubric, `response-contains` has nothing to read on the second kind and `rubric-judge` has nothing to read on the first. A run that names `outcome`, `response-contains` and `rubric-judge` over such a dataset has a third of its evaluations without a verdict. Put each kind of item in a split of its own, and run each split with the evaluators that read it.
 
 [#models]
 == Choose models
@@ -181,7 +183,7 @@ When you leave `targetModel` or `judgeModel` out, the service uses its default m
 [#experiment]
 == Write an experiment
 
-An experiment is a JSON document. This one runs each item of the `smoke` split of the `capitals` dataset three times against a model, and requires a pass rate of 0.7:
+An experiment is a JSON document. This one runs each item of the `smoke` split of the `capitals` dataset three times against a model, with a gate at a threshold of 0.7:
 
 [source,json]
 ----
@@ -350,7 +352,16 @@ A gate turns the record of a run into a build result. An experiment has a gate w
 
 Only `HELD` passes a build. `INSUFFICIENT_EVIDENCE` fails a build, because it is not a pass.
 
-The noise is two standard errors. Against a threshold, a pass rate below the threshold holds when the shortfall is within two standard errors of the rate. Against a baseline, the service compares the two runs item by item, over the items that both runs measured. An item that passed in both runs or failed in both says nothing about the difference. The run regresses when more items moved from pass to fail than from fail to pass, by more than two standard errors. The result is `INSUFFICIENT_EVIDENCE` when the items that both runs measured are less than 80 percent of the items that the smaller of the two runs measured.
+The noise is two standard errors.
+
+Against a threshold, a pass rate below the threshold holds when the shortfall is within two standard errors of the rate. With few items the margin is wide. Over 21 items, a run in which 11 items passed, a rate of 0.52, holds against a threshold of 0.7. Use more items to narrow the margin.
+
+Against a baseline, the service compares the two runs item by item, over the items that both runs measured. An item that passed in both runs or failed in both says nothing about the difference. The run regresses when more items moved from pass to fail than from fail to pass, by more than two standard errors. The result is `INSUFFICIENT_EVIDENCE` in these cases:
+
+* Five items or fewer moved, and more of them moved from pass to fail. Five items cannot show a difference of two standard errors.
+* The items that both runs measured are less than 80 percent of the items that the smaller of the two runs measured.
+
+The result is also `INSUFFICIENT_EVIDENCE` when an evaluator reported more than one version in the run. `rubric-judge` reports the rubric that it scored with as its version. For an attempt that it did not score, it reports the version `none`, for example when no rubric applies to the item, the target failed, or the judge broke. A run with `rubric-judge` therefore has a gate result other than `INSUFFICIENT_EVIDENCE` only when `rubric-judge` scored each attempt, all under the rubric of the dataset or all under the `judgeRubric` of the items. Run `rubric-judge` over a split of the items that one rubric scores.
 
 `intent` is `REGRESSION` or `CAPABILITY`. It changes the wording of the reason and not the result. A `CAPABILITY` run below its threshold by more than the noise is `REGRESSED`, as a `REGRESSION` run is.
 

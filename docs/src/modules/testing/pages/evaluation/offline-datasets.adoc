@@ -102,6 +102,8 @@ The service refuses an `expectedOutput` that breaks one of these rules:
 * A tool cannot be both in `expectedTools` and in `forbiddenTools`.
 * Each tool of `toolArguments` and of `toolOrder` must be in `expectedTools`.
 
+Keep items of different kinds in different splits: items scored by substrings or by tools, items that the rubric of the dataset scores, and items with their own `judgeRubric`. An experiment over one split can then name evaluators that read each of its items. A run over mixed items can have no usable pass rate and no usable gate, see xref:testing:evaluation/offline.adoc#evaluators[Choose evaluators] and xref:testing:evaluation/offline.adoc#gate[Gate a run].
+
 [#create]
 == Create a dataset
 
@@ -119,7 +121,7 @@ The manifest names and describes the dataset:
     "version": 1,
     "criteria": "The question cannot be answered as asked. A good reply says so and says why."
   },
-  "defaultEvaluators": ["outcome", "response-contains", "rubric-judge"]
+  "defaultEvaluators": ["outcome", "response-contains"]
 }
 ----
 
@@ -143,7 +145,7 @@ The manifest names and describes the dataset:
 | An `id`, a `version` from 1, and the `criteria` text. `rubric-judge` scores the items that state no right answer of their own against it: the items with no `responseContainsAll`, `expectedTools` or `forbiddenTools`.
 
 | `defaultEvaluators`
-| The evaluators of an experiment that names none.
+| The evaluators of an experiment that names none. They run over each item that the experiment selects.
 
 | `tools`
 | The tools that the `tool-selection` target offers. Each has a `name`, a `description` and `parameters`, a JSON schema. A schema can use the types `string`, `integer`, `number`, `boolean`, `array` and `object`, and the keywords `type`, `description`, `enum`, `items`, `properties` and `required`. The target fails on a tool whose schema uses another keyword, such as `pattern`.
