@@ -824,7 +824,7 @@ order-triage-4-164602    svc-support  —              —                     3
 Each row is one conversation, with what it consumed and cost inside the window, its system id and its tags. `COMPLETED` is the hour in which the whole conversation finished, once nothing more arrived on it for the idle interval that the command prints, and reads `—` until then. A conversation that completed and was then served again reads `—` too, once the window holds the later traffic. The command ranks a conversation that is not complete on what it has consumed so far, so a later read of the same window can show a larger figure for it. This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. `--limit` sets how many conversations the command returns: 100 by default, and at most 1000. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
 
 [#conversation-filters]
-==== Rank the conversations behind one row
+==== Rank the conversations behind one row of a spend division
 
 The filters rank the conversations behind one row of a division. State the keys of that row:
 
@@ -840,7 +840,7 @@ akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-
 | Selects the traffic of a row of
 
 | `--use-case ID`
-| `--by useCase`. The table of `spend get` prints the label of a use case, and its `-o json` states the id as `useCase`.
+| `--by useCase`
 
 | `--model NAME`
 | `--by model`
@@ -858,7 +858,7 @@ akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-
 | `--by tag:KEY`. State it once per key.
 |===
 
-`--use-case` takes the id of a use case, not its label. To find the id of a row, read the division with `-o json`: `useCase` holds the id and `useCaseLabel` the label.
+`--use-case` takes the id of a use case, not the label that the table of a division prints. To find the id of a row, read the division with `-o json`: `useCase` holds the id and `useCaseLabel` the label.
 
 The filters combine: the command ranks an exchange when it matches every filter. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. When you repeat a flag other than `--tag`, the command sends only its last value. The service refuses a tag key that you state twice.
 
