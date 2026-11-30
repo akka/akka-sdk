@@ -212,6 +212,8 @@ The input rate prices input, cache read and cache write tokens. The output rate 
 
 Leave the rates of an entry with an allocation out. A rate that the entry states must equal the derived rate, or the service refuses the document. `get -o json` writes the derived rates, so to change an allocated price, edit the inputs and delete the rates. Run `apply --dry-run` to see the derived rates before you publish. A published version fixes its rates, so a changed input takes a new version.
 
+Spend at an allocated price is an estimate of what the devices cost. It equals that cost only when the model serves as many tokens, in the mix of input and output that the allocation states, as the allocation expects. When the model serves fewer tokens, its spend is lower than what its devices cost, and when it serves more, its spend is higher.
+
 [#device-rates]
 ==== Device-hour rates
 
