@@ -110,6 +110,7 @@ import akka.javasdk.impl.evaluation.EvaluatorSettings
 import akka.javasdk.impl.evaluation.GuardedEvaluationClient
 import akka.javasdk.impl.eventsourcedentity.EventSourcedEntityImpl
 import akka.javasdk.impl.grpc.GrpcClientProviderImpl
+import akka.javasdk.impl.http.RemoteHttpSettings
 import akka.javasdk.impl.http.HttpClientProviderImpl
 import akka.javasdk.impl.http.HttpRequestContextImpl
 import akka.javasdk.impl.http.JwtClaimsImpl
@@ -144,6 +145,7 @@ import akka.javasdk.validation.ast.runtime.RuntimeTypeDef
 import akka.javasdk.workflow.Workflow
 import akka.javasdk.workflow.WorkflowContext
 import akka.runtime.sdk.spi
+import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import akka.runtime.sdk.spi.AgentDescriptor
 import akka.runtime.sdk.spi.AutonomousAgentDescriptor
 import akka.runtime.sdk.spi.ComponentClients
@@ -313,7 +315,8 @@ object SdkRunner {
       Some(spiDeployedEventingSettings),
       ledgerSettings,
       a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
-      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode))
+      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode),
+      httpServerSettings = RemoteHttpSettings.fromConfig(applicationConf))
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
@@ -525,7 +528,8 @@ class SdkRunner private (
         httpMockLookup,
         grpcMockLookup,
         startContext.inMemorySpanExporter,
-        startContext.httpEndpointBound)
+        startContext.httpEndpointBound,
+        startContext.remoteClientCredentials)
       Future.successful(app.spiComponents)
     } catch {
       case NonFatal(ex) =>
@@ -700,7 +704,8 @@ private final class Sdk(
       java.util.function.Function[akka.http.javadsl.model.HttpRequest, akka.http.javadsl.model.HttpResponse]],
     grpcMockLookup: GrpcClientProviderImpl.ClientKey => Option[AkkaGrpcClient],
     inMemorySpanExporter: Option[InMemorySpanExporter],
-    httpEndpointBound: Future[InetSocketAddress]) {
+    httpEndpointBound: Future[InetSocketAddress],
+    remoteClientCredentials: SpiRemoteClientCredentials) {
 
   import Sdk._
 
@@ -747,7 +752,8 @@ private final class Sdk(
     // We know it is a dispatcher/executor
     sdkExecutionContext.asInstanceOf[Executor],
     None,
-    httpMockLookup)
+    httpMockLookup,
+    servers = new HttpClientProviderImpl.Servers(spiSettings.httpServerSettings, remoteClientCredentials))
 
   private lazy val userServiceConfig = {
     // hiding these paths from the config provided to user

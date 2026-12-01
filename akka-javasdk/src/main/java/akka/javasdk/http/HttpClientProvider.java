@@ -49,6 +49,24 @@ public interface HttpClientProvider {
   HttpClient httpClientFor(String serviceName);
 
   /**
+   * Returns a {@link HttpClient} for an HTTP server that the configuration of the service defines,
+   * with its URL and its credentials. The runtime produces the credentials, and the client adds
+   * them to each request.
+   *
+   * <p>Define the server in {@code akka.javasdk.http-client.servers.<serverName>}. The paths of the
+   * requests are relative to the URL of the server.
+   *
+   * <p>The client only adds the credentials to a request that goes to the scheme, the host and the
+   * port of the server. A request that was changed to go elsewhere fails.
+   *
+   * <p>A mock registered in the test kit for the name applies, as for a service name.
+   *
+   * @param serverName The name of the server in the configuration
+   * @throws IllegalArgumentException if the configuration does not define the server
+   */
+  HttpClient httpClientForServer(String serverName);
+
+  /**
    * Returns a provider for HTTP clients to services that belong to a platform service enabled in
    * this project. A service name passed to {@link #httpClientFor(String)} on the returned provider
    * is resolved among the services of the platform service instead of the services of this project.

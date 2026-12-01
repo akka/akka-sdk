@@ -88,6 +88,7 @@ private[akka] final class MockHttpClientImpl(
       None,
       sdkExecutor,
       None,
-      Some(requestSender))
+      Some(requestSender),
+      None)
   }
 }
