@@ -83,6 +83,7 @@ import akka.javasdk.impl.ComponentDescriptorFactory.consumerStartFrom
 import akka.javasdk.impl.Sdk.StartupContext
 import akka.javasdk.impl.SdkRunner.extractSpiSettings
 import akka.javasdk.impl.SpiffeContextImpl
+import akka.javasdk.impl.agent.RemoteMcpSettings
 import akka.javasdk.impl.agent.AgentImpl
 import akka.javasdk.impl.agent.AgentImpl.AgentContextImpl
 import akka.javasdk.impl.agent.AgentRegistryImpl
@@ -311,7 +312,9 @@ object SdkRunner {
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
       ledgerSettings,
-      RemoteA2aSettings.fromConfig(applicationConf, testMode))
+      a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
+      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf),
+      httpServerSettings = Map.empty)
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {

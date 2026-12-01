@@ -456,20 +456,40 @@ private[impl] object AgentImpl {
       guardrails: AgentGuardrails): Seq[SpiAgent.McpToolEndpointDescriptor] =
     remoteMcpTools.map {
       case remoteMcp: RemoteMcpToolsImpl =>
-        new SpiAgent.McpToolEndpointDescriptor(
-          mcpEndpoint = remoteMcp.serverUri,
-          additionalClientHeaders = remoteMcp.additionalClientHeaders.map(_.asInstanceOf[HttpHeader]),
-          toolNameFilter = remoteMcp.toolNameFilter match {
-            case Some(predicate) => predicate.test
-            case None            => (_: String) => true
-          },
-          toolInterceptor = remoteMcp.interceptor.map(new McpToolCallHooksAdapter(_)),
-          toolTimeout =
-            if (remoteMcp.timeout == Duration.Zero) None
-            else Some(remoteMcp.timeout),
-          requestGuardrails = guardrails.legacyMcpToolRequestGuardrails,
-          responseGuardrails = guardrails.legacyMcpToolResponseGuardrails,
-          toolCallGuardrails = guardrails.toolCallGuardrails)
+        val additionalClientHeaders = remoteMcp.additionalClientHeaders.map(_.asInstanceOf[HttpHeader])
+        val toolNameFilter: String => Boolean = remoteMcp.toolNameFilter match {
+          case Some(predicate) => predicate.test
+          case None            => (_: String) => true
+        }
+        val toolInterceptor = remoteMcp.interceptor.map(new McpToolCallHooksAdapter(_))
+        val toolTimeout =
+          if (remoteMcp.timeout == Duration.Zero) None
+          else Some(remoteMcp.timeout)
+        remoteMcp.address match {
+          case url: SpiAgent.McpServerAddress.Url =>
+            new SpiAgent.McpToolEndpointDescriptor(
+              mcpEndpoint = url.url,
+              additionalClientHeaders = additionalClientHeaders,
+              toolNameFilter = toolNameFilter,
+              toolInterceptor = toolInterceptor,
+              toolTimeout = toolTimeout,
+              requestGuardrails = guardrails.legacyMcpToolRequestGuardrails,
+              responseGuardrails = guardrails.legacyMcpToolResponseGuardrails,
+              toolCallGuardrails = guardrails.toolCallGuardrails)
+          case named: SpiAgent.McpServerAddress.Named =>
+            // The SPI has the deprecated text guardrails only for a URL, so they would not run for this server.
+            if (guardrails.legacyMcpToolRequestGuardrails.nonEmpty || guardrails.legacyMcpToolResponseGuardrails.nonEmpty)
+              throw new IllegalArgumentException(
+                s"The remote MCP server [${named.name}] of the configuration does not support a TextGuardrail " +
+                "for MCP tools. Use a ToolCallGuardrail.")
+            new SpiAgent.McpToolEndpointDescriptor(
+              address = named,
+              additionalClientHeaders = additionalClientHeaders,
+              toolNameFilter = toolNameFilter,
+              toolInterceptor = toolInterceptor,
+              toolTimeout = toolTimeout,
+              toolCallGuardrails = guardrails.toolCallGuardrails)
+        }
       case other => throw new IllegalArgumentException(s"Unsupported remote mcp tools impl $other")
     }
 
