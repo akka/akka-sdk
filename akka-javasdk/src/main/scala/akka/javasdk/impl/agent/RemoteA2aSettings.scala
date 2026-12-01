@@ -4,15 +4,11 @@
 
 package akka.javasdk.impl.agent
 
-import java.net.URI
-import java.util.Locale
-
 import scala.jdk.CollectionConverters._
 import scala.jdk.DurationConverters._
-import scala.util.control.NonFatal
 
 import akka.annotation.InternalApi
-import akka.runtime.sdk.spi.SpiA2aAuth
+import akka.javasdk.impl.remoteclient.RemoteClientAuthConfig
 import akka.runtime.sdk.spi.SpiA2aClientSettings
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigUtil
@@ -57,35 +53,15 @@ private[impl] object RemoteA2aSettings {
   private def agentSettings(name: String, c: Config): SpiA2aClientSettings = {
     val cardUrl = c.getString("card-url")
     // The messages never hold the URL, which can hold a key in its query.
-    val uri =
-      try Some(new URI(cardUrl))
-      catch { case NonFatal(_) => None }
-    if (!uri.exists(u =>
-        u.getHost != null && Option(u.getScheme).exists(s =>
-          s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"))))
+    if (RemoteClientAuthConfig.httpUrl(cardUrl).isEmpty)
       throw invalid(name, s"[${keyPath(name, "card-url")}] must be an http or https URL")
 
-    new SpiA2aClientSettings(cardUrl, auth(name, c), allowedHosts(name, c), requestTimeout(name, c))
+    new SpiA2aClientSettings(
+      cardUrl,
+      RemoteClientAuthConfig.auth(c, keyPath(name, _), invalid(name, _)),
+      allowedHosts(name, c),
+      requestTimeout(name, c))
   }
-
-  private def auth(name: String, c: Config): SpiA2aAuth =
-    if (!c.hasPath("auth")) SpiA2aAuth.NoAuth
-    else {
-      val a = c.getConfig("auth")
-      def required(key: String): String = {
-        val value = if (a.hasPath(key)) a.getString(key) else ""
-        if (value.isEmpty)
-          throw invalid(name, s"[${keyPath(name, s"auth.$key")}] is not set or is empty")
-        value
-      }
-      required("type").toLowerCase(Locale.ROOT) match {
-        case "none"   => SpiA2aAuth.NoAuth
-        case "bearer" => new SpiA2aAuth.Bearer(required("token"))
-        case "header" => new SpiA2aAuth.Header(required("header-name"), required("header-value"))
-        case other =>
-          throw invalid(name, s"[${keyPath(name, "auth.type")}] is [$other], expected none, bearer or header")
-      }
-    }
 
   private def allowedHosts(name: String, c: Config): Set[String] =
     if (!c.hasPath("allowed-hosts")) Set.empty
