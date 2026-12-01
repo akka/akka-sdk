@@ -63,7 +63,7 @@ private[akka] final class HttpClientImpl private (
     headerProvider: Option[() => Future[Seq[HttpHeader]]],
     sdkExecutor: Executor,
     connectionPoolSettings: Option[ConnectionPoolSettings],
-    credentials: Option[HttpClientImpl.Credentials])
+    server: Option[HttpClientImpl.NamedServer])
     extends HttpClient {
 
   def this(
@@ -73,7 +73,7 @@ private[akka] final class HttpClientImpl private (
       headerProvider: Option[() => Future[Seq[HttpHeader]]],
       sdkExecutor: Executor,
       connectionPoolSettings: Option[ConnectionPoolSettings],
-      credentials: Option[HttpClientImpl.Credentials] = None) =
+      server: Option[HttpClientImpl.NamedServer] = None) =
     this(
       Http(system),
       baseUrl,
@@ -84,7 +84,7 @@ private[akka] final class HttpClientImpl private (
       headerProvider,
       sdkExecutor,
       connectionPoolSettings,
-      credentials)
+      server)
 
   def this(system: ActorSystem[_], baseUrl: String, sdkExecutor: Executor) =
     this(system, baseUrl, Seq.empty, None, sdkExecutor, None)
@@ -112,7 +112,7 @@ private[akka] final class HttpClientImpl private (
       sdkExecutor,
       connectionPoolSettings,
       None,
-      credentials)
+      server)
   }
 }
 
@@ -123,16 +123,16 @@ private[akka] final class HttpClientImpl private (
 private[akka] object HttpClientImpl {
 
   /**
-   * The credentials of an HTTP server of the configuration. They are only added to a request that goes to the scheme,
-   * the host and the port of the server.
+   * An HTTP server of the configuration. Its credentials are only added to a request that goes to the scheme, the host
+   * and the port of the server. Messages name the server and never hold its URL, which can hold a key.
    */
-  final class Credentials(val serverName: String, val server: Uri, val headers: () => Future[Seq[HttpHeader]]) {
+  final class NamedServer(val name: String, val url: Uri, val credentials: Option[() => Future[Seq[HttpHeader]]]) {
 
     def allowedFor(request: HttpRequest): Boolean = {
       val target = request.getUri
-      target.getScheme.equalsIgnoreCase(server.getScheme) &&
-      target.getHost.address().equalsIgnoreCase(server.getHost.address()) &&
-      target.getPort == server.getPort
+      target.getScheme.equalsIgnoreCase(url.getScheme) &&
+      target.getHost.address().equalsIgnoreCase(url.getHost.address()) &&
+      target.getPort == url.getPort
     }
   }
 }
@@ -152,7 +152,7 @@ private[akka] final case class RequestBuilderImpl[R](
     sdkExecutor: Executor,
     connectionPoolSettings: Option[ConnectionPoolSettings],
     requestSender: Option[HttpRequest => CompletionStage[HttpResponse]],
-    credentials: Option[HttpClientImpl.Credentials])
+    server: Option[HttpClientImpl.NamedServer])
     extends RequestBuilder[R] {
 
   override def withRequest(request: HttpRequest): RequestBuilder[R] = copy(request = request)
@@ -214,17 +214,19 @@ private[akka] final case class RequestBuilderImpl[R](
     }
 
     def callHttp(): CompletionStage[StrictResponse[R]] =
-      credentials match {
+      server.flatMap(s => s.credentials.map(s -> _)) match {
         case None => withProvidedHeaders()
         // The request can have been changed to go to another host. The credentials must not follow it.
-        case Some(c) if !c.allowedFor(request) =>
+        case Some((s, _)) if !s.allowedFor(request) =>
           CompletableFuture.failedFuture(
             new IllegalArgumentException(
-              s"The request does not go to the HTTP server [${c.serverName}] of the configuration, " +
+              s"The request does not go to the HTTP server [${s.name}] of the configuration, " +
               "which its credentials are for"))
-        case Some(c) =>
-          c.headers().asJava.thenComposeAsync { headers =>
-            executeRequest(request.addHeaders(headers.asJava))
+        case Some((_, credentials)) =>
+          credentials().asJava.thenComposeAsync { headers =>
+            // The credentials replace a header of the same name on the request.
+            val withoutSameNames = headers.foldLeft(request)((r, header) => r.removeHeader(header.name()))
+            executeRequest(withoutSameNames.addHeaders(headers.asJava))
           }
       }
 
@@ -276,7 +278,7 @@ private[akka] final case class RequestBuilderImpl[R](
         new StrictResponse[T](res, JsonSupport.decodeJson(classType, bytes))
       } else {
         throw new RuntimeException(
-          "Expected to parse the response for " + request.getUri + " to " + classType + " but response content type is " +
+          "Expected to parse the response for " + requestTarget + " to " + classType + " but response content type is " +
           res.entity.getContentType)
       }
     } catch {
@@ -300,17 +302,22 @@ private[akka] final case class RequestBuilderImpl[R](
             .asInstanceOf[util.List[T]])
       else
         throw new RuntimeException(
-          "Expected the response for " + request.getUri + " to be of type " + ContentTypes.APPLICATION_JSON + " but response content type is " + res.entity.getContentType)
+          "Expected the response for " + requestTarget + " to be of type " + ContentTypes.APPLICATION_JSON + " but response content type is " + res.entity.getContentType)
       catch {
         case e: IOException =>
           throw new RuntimeException(e)
       }
     }
 
+  private def requestTarget: String = server match {
+    case Some(s) => s"the HTTP server [${s.name}] of the configuration"
+    case None    => s"[${request.getUri}]"
+  }
+
   private def onResponseError(response: HttpResponse, bytes: ByteString) = {
     // FIXME should we have a better way to deal with failure?
     // FIXME what about error responses with a body, now we can't expect/parse those
-    val errorString = "HTTP request for [" + request.getUri + "] failed with HTTP status " + response.status
+    val errorString = "HTTP request for " + requestTarget + " failed with HTTP status " + response.status
     if (response.entity.getContentType.binary) throw new RuntimeException(errorString)
     else {
       if (response.status.intValue() == StatusCodes.BAD_REQUEST.intValue())
@@ -347,6 +354,6 @@ private[akka] final case class RequestBuilderImpl[R](
       sdkExecutor,
       connectionPoolSettings,
       requestSender,
-      credentials)
+      server)
 
 }

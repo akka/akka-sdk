@@ -13,9 +13,12 @@ import scala.jdk.FutureConverters._
 
 import akka.actor.testkit.typed.scaladsl.LogCapturing
 import akka.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
+import akka.http.javadsl.model.{ HttpRequest => JHttpRequest }
+import akka.http.javadsl.model.{ HttpResponse => JHttpResponse }
 import akka.http.scaladsl.Http
 import akka.http.scaladsl.model.HttpRequest
 import akka.http.scaladsl.model.HttpResponse
+import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.model.headers.RawHeader
 import akka.javasdk.impl.Settings
 import akka.runtime.sdk.spi.DeploymentInfo
@@ -27,15 +30,20 @@ import org.scalatest.wordspec.AnyWordSpecLike
 
 class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with Matchers with LogCapturing {
 
-  // path and Authorization header of each request that reached the server
-  private val requests = new ConcurrentLinkedQueue[(String, Option[String])]()
+  // path and Authorization headers of each request that reached the server
+  private val requests = new ConcurrentLinkedQueue[(String, Seq[String])]()
 
   private val binding = Http()
     .newServerAt("localhost", 0)
     .bind { (request: HttpRequest) =>
-      requests.add((request.uri.path.toString, request.headers.find(_.is("authorization")).map(_.value())))
+      val path = request.uri.path.toString
+      requests.add((path, request.headers.filter(_.is("authorization")).map(_.value())))
       request.entity.discardBytes()
-      Future.successful(HttpResponse(entity = "\"ok\""))
+      // "/flaky" fails for its first request
+      val failed = path == "/fails" || (path == "/flaky" && requestsTo(path).size == 1)
+      Future.successful(
+        if (failed) HttpResponse(StatusCodes.InternalServerError, entity = "failed")
+        else HttpResponse(entity = "\"ok\""))
     }
     .futureValue
 
@@ -47,16 +55,19 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
   }
 
   // The runtime side: a new token for each call, and a record of the names that were asked for.
-  private final class Credentials extends SpiRemoteClientCredentials {
+  private final class Credentials(available: Boolean = true) extends SpiRemoteClientCredentials {
     val calls = new ConcurrentLinkedQueue[String]()
     private val produced = new AtomicInteger(0)
     override def headers(serverName: String): Future[Seq[akka.http.scaladsl.model.HttpHeader]] = {
       calls.add(serverName)
-      Future.successful(Seq(RawHeader("Authorization", s"Bearer token-${produced.incrementAndGet()}")))
+      if (available) Future.successful(Seq(RawHeader("Authorization", s"Bearer token-${produced.incrementAndGet()}")))
+      else Future.failed(new RuntimeException("no credentials"))
     }
   }
 
-  private def provider(credentials: Credentials) =
+  private def provider(
+      credentials: Credentials,
+      mocks: Map[String, java.util.function.Function[JHttpRequest, JHttpResponse]] = Map.empty) =
     new HttpClientProviderImpl(
       system,
       None,
@@ -64,6 +75,7 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       Settings(devModeSettings = None),
       new DeploymentInfo("abc", "abc", None),
       system.executionContext,
+      httpMockLookup = mocks.get,
       servers = new HttpClientProviderImpl.Servers(
         Map(
           // The check for https is in RemoteHttpSettings, so a test can use a local server.
@@ -71,7 +83,7 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
           "open" -> new SpiHttpClientSettings(serverUrl, SpiRemoteClientAuth.NoAuth)),
         credentials))
 
-  private def requestsTo(path: String): Seq[Option[String]] =
+  private def requestsTo(path: String): Seq[Seq[String]] =
     requests.asScala.toSeq.collect { case (`path`, authorization) => authorization }
 
   "The HTTP client of a server of the configuration" should {
@@ -83,7 +95,7 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       client.GET("/first").invokeAsync().asScala.futureValue.status().isSuccess() shouldBe true
       client.GET("/first").invokeAsync().asScala.futureValue
 
-      requestsTo("/first") shouldBe Seq(Some("Bearer token-1"), Some("Bearer token-2"))
+      requestsTo("/first") shouldBe Seq(Seq("Bearer token-1"), Seq("Bearer token-2"))
       credentials.calls.asScala.toSeq shouldBe Seq("api", "api")
     }
 
@@ -99,14 +111,14 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
         .asScala
         .futureValue
 
-      requestsTo("/typed") shouldBe Seq(Some("Bearer token-1"))
+      requestsTo("/typed") shouldBe Seq(Seq("Bearer token-1"))
     }
 
     "not ask the runtime for a server without credentials" in {
       val credentials = new Credentials
       provider(credentials).httpClientForServer("open").GET("/open").invokeAsync().asScala.futureValue
 
-      requestsTo("/open") shouldBe Seq(None)
+      requestsTo("/open") shouldBe Seq(Nil)
       credentials.calls.asScala shouldBe empty
     }
 
@@ -142,6 +154,67 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
           .futureValue shouldBe an[IllegalArgumentException]
       }
       credentials.calls.asScala shouldBe empty
+    }
+
+    "replace an Authorization header of the request with the credentials" in {
+      val client = provider(new Credentials).httpClientForServer("api")
+
+      client.GET("/own").addHeader("Authorization", "Bearer mine").invokeAsync().asScala.futureValue
+
+      requestsTo("/own") shouldBe Seq(Seq("Bearer token-1"))
+    }
+
+    "ask the runtime for the credentials again for a retry" in {
+      val client = provider(new Credentials).httpClientForServer("api")
+
+      client.GET("/flaky").withRetry(1).responseBodyAs(classOf[String]).invokeAsync().asScala.futureValue
+
+      requestsTo("/flaky") shouldBe Seq(Seq("Bearer token-1"), Seq("Bearer token-2"))
+    }
+
+    "not send the request when the runtime has no credentials" in {
+      val client = provider(new Credentials(available = false)).httpClientForServer("api")
+
+      client.GET("/unavailable").invokeAsync().asScala.failed.futureValue.getMessage should include("no credentials")
+      requestsTo("/unavailable") shouldBe empty
+    }
+
+    "name the server and not its URL in the failure for an error response" in {
+      Seq("api", "open").foreach { name =>
+        val failure = provider(new Credentials)
+          .httpClientForServer(name)
+          .GET("/fails")
+          .responseBodyAs(classOf[String])
+          .invokeAsync()
+          .asScala
+          .failed
+          .futureValue
+
+        failure.getMessage should include(s"[$name]")
+        failure.getMessage should include("500")
+        (failure.getMessage should not).include("localhost")
+        (failure.getMessage should not).include("/fails")
+      }
+    }
+
+    "use a mock of the testkit for the server name, without credentials" in {
+      val credentials = new Credentials
+      val mocked = new ConcurrentLinkedQueue[JHttpRequest]()
+      val mock: java.util.function.Function[JHttpRequest, JHttpResponse] = { request =>
+        mocked.add(request)
+        JHttpResponse.create().withEntity("\"mocked\"")
+      }
+
+      provider(credentials, Map("api" -> mock))
+        .httpClientForServer("api")
+        .GET("/mocked")
+        .invokeAsync()
+        .asScala
+        .futureValue
+
+      mocked.asScala.toSeq.map(_.getHeader("Authorization").isPresent) shouldBe Seq(false)
+      credentials.calls.asScala shouldBe empty
+      requestsTo("/mocked") shouldBe empty
     }
 
     "not exist for a name that the configuration does not define" in {
