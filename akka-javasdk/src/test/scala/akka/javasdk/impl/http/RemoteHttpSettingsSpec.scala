@@ -45,10 +45,19 @@ class RemoteHttpSettingsSpec extends AnyWordSpec with Matchers {
     }
 
     "reject credentials for a URL that is not https, without showing the URL" in {
-      val message = invalid("""api { url = "http://api.example.com?key=SECRET", auth { type = workload-identity } }""")
+      val message = invalid("""api { url = "http://api.example.com/SECRET", auth { type = workload-identity } }""")
       message should include("akka.javasdk.http-client.servers.api.url")
       message should include("must be an https URL")
       (message should not).include("SECRET")
+    }
+
+    "reject a URL with a query or a fragment, without showing the URL" in {
+      Seq("https://api.example.com?key=SECRET", "https://api.example.com/v1#SECRET").foreach { url =>
+        val message = invalid(s"""api { url = "$url" }""")
+        message should include("akka.javasdk.http-client.servers.api.url")
+        message should include("must not have a query or a fragment")
+        (message should not).include("SECRET")
+      }
     }
 
     "reject a URL that is not http or https, and a server that is not a section" in {

@@ -141,7 +141,9 @@ akka.javasdk.http-client.servers.claims {
 These rules apply:
 
 * The service does not start when the settings of a server are not valid. A server without `url` counts as not defined.
-* With credentials, the `url` must be an `https` URL.
+* The `url` must not have a query or a fragment. With credentials, it must be an `https` URL.
+* The credentials replace a header of the same name that you add to a request.
+* A failure for an error response names the server and does not hold the URL of the request.
 * The client only adds the credentials to a request that goes to the scheme, the host and the port of the `url`. A request that you change to go elsewhere, for example with `modifyRequest`, fails.
 * `httpClientForServer` fails for a name that the configuration does not define.
 * `httpClientFor("claims")` is not affected. It still reaches the Akka service with that name.

@@ -260,6 +260,20 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       tools.requestTimeout shouldBe Some(7.seconds)
     }
 
+    "pass the remote HTTP servers of the service on to the runtime" in {
+      val settings = SdkRunner.extractSpiSettings(
+        ConfigFactory
+          .parseString("""
+            akka.javasdk.http-client.servers.api {
+              url = "https://api.example.com"
+              auth { type = bearer, token = "t" }
+            }""")
+          .withFallback(ConfigFactory.load()))
+
+      settings.httpServerSettings("api").url shouldBe "https://api.example.com"
+      settings.httpServerSettings("api").auth shouldBe new SpiRemoteClientAuth.Bearer("t")
+    }
+
     "not show the card URL when it is not valid" in {
       Seq(
         "ftp://claims.example.com/card?key=SECRET-KEY",

@@ -103,12 +103,9 @@ private[akka] final class HttpClientProviderImpl(
         val credentials =
           if (server.auth == SpiRemoteClientAuth.NoAuth) None
           else
-            Some(
-              new HttpClientImpl.Credentials(
-                serverName,
-                Uri.create(server.url),
-                () => servers.credentials.headers(serverName).map(_.map(h => h: HttpHeader))(system.executionContext)))
-        new HttpClientImpl(system, server.url, otelTraceHeaders, None, sdkExecutor, None, credentials)
+            Some(() => servers.credentials.headers(serverName).map(_.map(h => h: HttpHeader))(system.executionContext))
+        val namedServer = new HttpClientImpl.NamedServer(serverName, Uri.create(server.url), credentials)
+        new HttpClientImpl(system, server.url, otelTraceHeaders, None, sdkExecutor, None, Some(namedServer))
     }
   }
 
