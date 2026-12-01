@@ -221,6 +221,8 @@ private[ledger] object LedgerClientImpl {
             case _: SpiLedger.InteractionSubject => Some(() => toEvaluationRecord(evaluation))
             case _: SpiLedger.WorkflowSubject    => None
           }
+        // FlowRecord of this SDK has no classification record, so it is left out as a record of an unknown class is.
+        case _: SpiLedger.ClassificationRecord => None
       }
     }.map(_.apply())
 

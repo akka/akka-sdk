@@ -247,6 +247,7 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
       trigger = trigger,
       subject = subject,
       outcome = outcome,
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map.empty)
 
@@ -288,6 +289,11 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
       guardrailDecisions: Seq[SpiLedger.GuardrailDecisionRecord] = Seq.empty,
       flowPage: SpiLedger.FlowPage = new SpiLedger.FlowPage(Seq.empty, 0L, hasMore = false)): LedgerClientImpl = {
     val spiLedgerClient = new SpiLedgerClient {
+      override def getExternalIdRecords(
+          externalId: String,
+          from: Option[Instant],
+          limit: Int): Future[Seq[SpiLedger.FlowRecord]] = Future.successful(Nil)
+
       override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] =
         Future.successful(interaction)
 
