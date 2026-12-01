@@ -7,6 +7,7 @@ package akka.javasdk.impl.http
 import java.net.InetSocketAddress
 import java.util.concurrent.Executor
 
+import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
 import scala.util.control.NonFatal
 
@@ -16,6 +17,7 @@ import akka.discovery.Discovery
 import akka.http.javadsl.model.HttpHeader
 import akka.http.javadsl.model.HttpRequest
 import akka.http.javadsl.model.HttpResponse
+import akka.http.javadsl.model.Uri
 import akka.http.javadsl.model.headers.RawHeader
 import akka.http.scaladsl.ClientTransport
 import akka.http.scaladsl.settings.ClientConnectionSettings
@@ -26,6 +28,9 @@ import akka.javasdk.impl.ServiceAddress
 import akka.javasdk.impl.Settings
 import akka.javasdk.impl.backoffice.BackofficeAccessTokenCache
 import akka.runtime.sdk.spi.DeploymentInfo
+import akka.runtime.sdk.spi.SpiHttpClientSettings
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
+import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import akka.runtime.sdk.spi.SpiSpiffeContext
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.{ Context => OtelContext }
@@ -47,7 +52,8 @@ private[akka] final class HttpClientProviderImpl(
     httpMockLookup: String => Option[java.util.function.Function[HttpRequest, HttpResponse]] = _ => None,
     callerSpiffeHeader: Option[RawHeader] = None,
     // Set by forPlatformService, service names are then resolved in that platform service
-    platformService: Option[String] = None)
+    platformService: Option[String] = None,
+    servers: HttpClientProviderImpl.Servers = HttpClientProviderImpl.Servers.Empty)
     extends HttpClientProvider {
 
   private val log = LoggerFactory.getLogger(classOf[HttpClientProvider])
@@ -78,6 +84,31 @@ private[akka] final class HttpClientProviderImpl(
     httpMockLookup(name) match {
       case Some(handler) => new MockHttpClientImpl(system, name, handler, sdkExecutor)
       case None          => realHttpClientFor(name)
+    }
+  }
+
+  override def httpClientForServer(serverName: String): HttpClient = {
+    if (platformService.isDefined)
+      throw new IllegalArgumentException(
+        s"A provider for platform service [${platformService.get}] only accepts a bare service name, " +
+        s"not the HTTP server [$serverName] of the configuration")
+    httpMockLookup(serverName) match {
+      case Some(handler) => new MockHttpClientImpl(system, serverName, handler, sdkExecutor)
+      case None =>
+        val server = servers.settings.getOrElse(
+          serverName,
+          throw new IllegalArgumentException(
+            s"No HTTP server [$serverName] is defined in [akka.javasdk.http-client.servers]"))
+        // The runtime produces the credentials for each request. They only go to the server of the configuration.
+        val credentials =
+          if (server.auth == SpiRemoteClientAuth.NoAuth) None
+          else
+            Some(
+              new HttpClientImpl.Credentials(
+                serverName,
+                Uri.create(server.url),
+                () => servers.credentials.headers(serverName).map(_.map(h => h: HttpHeader))(system.executionContext)))
+        new HttpClientImpl(system, server.url, otelTraceHeaders, None, sdkExecutor, None, credentials)
     }
   }
 
@@ -178,7 +209,8 @@ private[akka] final class HttpClientProviderImpl(
       connectionPoolSettings,
       httpMockLookup,
       callerSpiffeHeader,
-      platformService)
+      platformService,
+      servers)
 
   def withCallerSpiffeHeader(headerValue: String): HttpClientProviderImpl =
     new HttpClientProviderImpl(
@@ -191,7 +223,8 @@ private[akka] final class HttpClientProviderImpl(
       connectionPoolSettings,
       httpMockLookup,
       Some(RawHeader.create(SpiSpiffeContext.CallerSpiffeHeaderName, headerValue)),
-      platformService)
+      platformService,
+      servers)
 
   override def forPlatformService(platformService: String): HttpClientProvider =
     new HttpClientProviderImpl(
@@ -204,6 +237,23 @@ private[akka] final class HttpClientProviderImpl(
       connectionPoolSettings,
       httpMockLookup,
       callerSpiffeHeader,
-      ServiceAddress.scopeFor(platformService, deploymentInfo))
+      ServiceAddress.scopeFor(platformService, deploymentInfo),
+      servers)
 
+}
+
+/**
+ * INTERNAL API
+ */
+@InternalApi
+private[akka] object HttpClientProviderImpl {
+
+  /** The HTTP servers of the configuration, and the credentials that the runtime produces for them. */
+  final class Servers(val settings: Map[String, SpiHttpClientSettings], val credentials: SpiRemoteClientCredentials)
+
+  object Servers {
+    val Empty: Servers = new Servers(
+      Map.empty,
+      (serverName: String) => Future.failed(new IllegalArgumentException(s"No HTTP server [$serverName] is defined")))
+  }
 }

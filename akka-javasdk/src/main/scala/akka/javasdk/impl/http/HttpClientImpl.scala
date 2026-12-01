@@ -10,6 +10,7 @@ import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.Executor
 import java.util.function.Function
@@ -34,6 +35,7 @@ import akka.http.javadsl.model.HttpMethods
 import akka.http.javadsl.model.HttpRequest
 import akka.http.javadsl.model.HttpResponse
 import akka.http.javadsl.model.StatusCodes
+import akka.http.javadsl.model.Uri
 import akka.http.javadsl.model.headers.HttpCredentials
 import akka.http.scaladsl.settings.ConnectionPoolSettings
 import akka.javasdk.JsonSupport
@@ -60,7 +62,8 @@ private[akka] final class HttpClientImpl private (
     defaultHeaders: Seq[HttpHeader],
     headerProvider: Option[() => Future[Seq[HttpHeader]]],
     sdkExecutor: Executor,
-    connectionPoolSettings: Option[ConnectionPoolSettings])
+    connectionPoolSettings: Option[ConnectionPoolSettings],
+    credentials: Option[HttpClientImpl.Credentials])
     extends HttpClient {
 
   def this(
@@ -69,7 +72,8 @@ private[akka] final class HttpClientImpl private (
       defaultHeaders: Seq[HttpHeader],
       headerProvider: Option[() => Future[Seq[HttpHeader]]],
       sdkExecutor: Executor,
-      connectionPoolSettings: Option[ConnectionPoolSettings]) =
+      connectionPoolSettings: Option[ConnectionPoolSettings],
+      credentials: Option[HttpClientImpl.Credentials] = None) =
     this(
       Http(system),
       baseUrl,
@@ -79,7 +83,8 @@ private[akka] final class HttpClientImpl private (
       defaultHeaders,
       headerProvider,
       sdkExecutor,
-      connectionPoolSettings)
+      connectionPoolSettings,
+      credentials)
 
   def this(system: ActorSystem[_], baseUrl: String, sdkExecutor: Executor) =
     this(system, baseUrl, Seq.empty, None, sdkExecutor, None)
@@ -106,7 +111,29 @@ private[akka] final class HttpClientImpl private (
       None,
       sdkExecutor,
       connectionPoolSettings,
-      None)
+      None,
+      credentials)
+  }
+}
+
+/**
+ * INTERNAL API
+ */
+@InternalApi
+private[akka] object HttpClientImpl {
+
+  /**
+   * The credentials of an HTTP server of the configuration. They are only added to a request that goes to the scheme,
+   * the host and the port of the server.
+   */
+  final class Credentials(val serverName: String, val server: Uri, val headers: () => Future[Seq[HttpHeader]]) {
+
+    def allowedFor(request: HttpRequest): Boolean = {
+      val target = request.getUri
+      target.getScheme.equalsIgnoreCase(server.getScheme) &&
+      target.getHost.address().equalsIgnoreCase(server.getHost.address()) &&
+      target.getPort == server.getPort
+    }
   }
 }
 
@@ -124,7 +151,8 @@ private[akka] final case class RequestBuilderImpl[R](
     retrySettings: Option[RetrySettings],
     sdkExecutor: Executor,
     connectionPoolSettings: Option[ConnectionPoolSettings],
-    requestSender: Option[HttpRequest => CompletionStage[HttpResponse]])
+    requestSender: Option[HttpRequest => CompletionStage[HttpResponse]],
+    credentials: Option[HttpClientImpl.Credentials])
     extends RequestBuilder[R] {
 
   override def withRequest(request: HttpRequest): RequestBuilder[R] = copy(request = request)
@@ -175,7 +203,7 @@ private[akka] final case class RequestBuilderImpl[R](
 
   override def invokeAsync: CompletionStage[StrictResponse[R]] = {
 
-    def callHttp(): CompletionStage[StrictResponse[R]] = {
+    def withProvidedHeaders(): CompletionStage[StrictResponse[R]] = {
       headerProvider match {
         case Some(provider) =>
           provider().asJava.thenComposeAsync { headers =>
@@ -184,6 +212,21 @@ private[akka] final case class RequestBuilderImpl[R](
         case None => executeRequest(request)
       }
     }
+
+    def callHttp(): CompletionStage[StrictResponse[R]] =
+      credentials match {
+        case None => withProvidedHeaders()
+        // The request can have been changed to go to another host. The credentials must not follow it.
+        case Some(c) if !c.allowedFor(request) =>
+          CompletableFuture.failedFuture(
+            new IllegalArgumentException(
+              s"The request does not go to the HTTP server [${c.serverName}] of the configuration, " +
+              "which its credentials are for"))
+        case Some(c) =>
+          c.headers().asJava.thenComposeAsync { headers =>
+            executeRequest(request.addHeaders(headers.asJava))
+          }
+      }
 
     def executeRequest(request: HttpRequest): CompletionStage[StrictResponse[R]] = {
       val response: CompletionStage[HttpResponse] = requestSender match {
@@ -303,6 +346,7 @@ private[akka] final case class RequestBuilderImpl[R](
       retrySettings,
       sdkExecutor,
       connectionPoolSettings,
-      requestSender)
+      requestSender,
+      credentials)
 
 }
