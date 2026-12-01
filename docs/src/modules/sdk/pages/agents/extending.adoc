@@ -253,7 +253,6 @@ To test an agent that uses a remote A2A agent, see xref:sdk:agents/testing.adoc#
 
 To allow or deny calls to a skill through configuration, use a `ToolCallGuardrail`. The guardrail context has the origin `RemoteA2a` with the name of the remote agent and the skill id. See xref:sdk:agents/guardrails.adoc[Guardrails].
 
-[#configuring_tool_call_limits]
 === Authenticating to a remote A2A agent with workload identity
 
 With `type = workload-identity`, the runtime sends the workload identity token of your service to the remote agent as a bearer token. The token is a JSON Web Token (JWT) that the Akka region issues for your service. Your service stores no secret. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and the subject of the token.
@@ -306,6 +305,7 @@ akka.javasdk.agent.a2a-client.agents.claims {
 <1> For a local run, set `CLAIMS_AGENT_AUTH_TYPE` to `none` or to `bearer`.
 <2> Only used with `bearer`.
 
+[#configuring_tool_call_limits]
 == Configuring tool call limits
 
 Inside a single request/response cycle, an LLM can successively request the agent to call functions tools or MCP tools. After analyzing the result of a call, the LLM might decide to request another call to gather more context. The `akka.javasdk.agent.max-tool-call-steps` setting limits how many such steps may occur between a user request and the final AI response.

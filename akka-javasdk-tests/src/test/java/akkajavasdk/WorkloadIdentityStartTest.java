@@ -8,15 +8,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import akka.javasdk.testkit.TestKit;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.typesafe.config.ConfigFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
 
 @ExtendWith(Junit5LogCapturing.class)
 public class WorkloadIdentityStartTest {
@@ -35,14 +40,19 @@ public class WorkloadIdentityStartTest {
     TestKit testKit =
         new TestKit(
             TestKit.Settings.DEFAULT.withEphemeralPort().withAdditionalConfig(REMOTE_AGENT));
+    Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+    ListAppender<ILoggingEvent> logged = new ListAppender<>();
+    logged.start();
+    root.addAppender(logged);
     Throwable thrown = catchThrowable(testKit::start);
     try {
       assertThat(thrown).isNotNull();
-      String reason = allMessages(thrown);
-      System.out.println("WORKLOAD-IDENTITY-START-FAILURE: " + reason);
-      // The reason is in the log of the service, as AK-01214, and not in the exception.
-      assertThat(reason).contains("Runtime terminated before the HTTP endpoint was bound");
+      // The reason is in the log of the service, and not in the exception.
+      assertThat(List.copyOf(logged.list))
+          .anySatisfy(
+              event -> assertThat(event.getFormattedMessage()).contains("AK-01214", "[claims]"));
     } finally {
+      root.detachAppender(logged);
       if (thrown == null) testKit.stop();
     }
   }
@@ -67,14 +77,5 @@ public class WorkloadIdentityStartTest {
       System.clearProperty(tokenDirProperty);
       ConfigFactory.invalidateCaches();
     }
-  }
-
-  private static String allMessages(Throwable thrown) {
-    StringBuilder messages = new StringBuilder();
-    for (Throwable t = thrown; t != null; t = t.getCause()) {
-      messages.append(t.getClass().getName()).append(": ").append(t.getMessage()).append('\n');
-      if (t.getCause() == t) break;
-    }
-    return messages.toString();
   }
 }
