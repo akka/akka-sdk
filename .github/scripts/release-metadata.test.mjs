@@ -302,3 +302,17 @@ if (args[0] === 'api') {
     rmSync(temporary, { recursive: true, force: true });
   }
 });
+
+test('validates CLI end of life fields', () => {
+  const cli = { version: '3.0.70', releasedAt: '2026-08-01T12:00:00Z', releaseNotesUrl: defaultNotesUrl };
+  const eol = { endOfLifeAt: '2026-12-01T00:00:00Z', notifyEndOfLifeAt: '2026-11-01T00:00:00Z', endOfLifeNotesUrl: 'https://doc.akka.io/eol.html' };
+  validateCatalog(updateCatalog(empty(), 'cli', cli));
+  validateCatalog(updateCatalog(empty(), 'cli', { ...cli, endOfLifeAt: eol.endOfLifeAt }));
+  validateCatalog(updateCatalog(empty(), 'cli', { ...cli, ...eol }));
+  assert.throws(() => updateCatalog(empty(), 'cli', { ...cli, endOfLifeAt: '2026-12-01' }), /timestamp/);
+  assert.throws(() => updateCatalog(empty(), 'cli', { ...cli, ...eol, notifyEndOfLifeAt: 'soon' }), /timestamp/);
+  assert.throws(() => updateCatalog(empty(), 'cli', { ...cli, ...eol, endOfLifeNotesUrl: 'http://example.com' }), /URL/);
+  assert.throws(() => updateCatalog(empty(), 'cli', { ...cli, notifyEndOfLifeAt: eol.notifyEndOfLifeAt }), /require endOfLifeAt/);
+  assert.throws(() => updateCatalog(empty(), 'cli', { ...cli, endOfLifeNotesUrl: eol.endOfLifeNotesUrl }), /require endOfLifeAt/);
+  assert.throws(() => updateCatalog(empty(), 'sdk', { ...sdk, endOfLifeAt: eol.endOfLifeAt }), /Only CLI/);
+});
