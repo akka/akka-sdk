@@ -120,8 +120,6 @@ Personas: Builders (Application Developers, AI/ML Engineers, Product Managers), 
 - [Evaluation getting started](https://doc.akka.io/testing/evaluation/getting-started.html.md): An agent with two tools, two evaluators in the test sources, a test class against the real model, one case, a gated batch, cases in a file
 - [Gates and reports](https://doc.akka.io/testing/evaluation/gates-and-reports.html.md): The attempt verdict, gate factories, reading an EvalReport and a failed case, repeated runs
 - [Adversarial tests](https://doc.akka.io/testing/evaluation/adversarial.html.md): Attacks as eval cases, attacks planted in a tool result, guardrails for what the model must never do
-- [Offline evaluations](https://doc.akka.io/testing/evaluation/offline.html.md): Run a dataset against a model in Akka Optimize, choose the target, evaluators and models, gate a build, compare two runs
-- [Offline evaluation datasets](https://doc.akka.io/testing/evaluation/offline-datasets.html.md): Items and manifest of a dataset, the content hash, changing one item, items from recorded gateway exchanges
 
 ## Samples and blueprints
 
@@ -232,6 +230,8 @@ Personas: Builders (Application Developers, AI/ML Engineers, Product Managers), 
 - [Training overview](https://doc.akka.io/optimize/index.html.md): Specialize smaller models for tasks in production traffic
 - [Train a first model](https://doc.akka.io/optimize/trainer/getting-started.html.md): Train a model with supervised fine-tuning and evaluate its score
 - [Trainer](https://doc.akka.io/optimize/trainer/index.html.md): Training concepts, resources, and lifecycle
+- [Offline evaluations](https://doc.akka.io/optimize/evaluate/offline-evaluations.html.md): Run a dataset against a model in Akka Optimize, choose the target, evaluators and models, gate a build, compare two runs
+- [Offline evaluation datasets](https://doc.akka.io/optimize/evaluate/offline-evaluation-datasets.html.md): Items and manifest of a dataset, the content hash, changing one item, items from recorded gateway exchanges
 
 ## Reference
 

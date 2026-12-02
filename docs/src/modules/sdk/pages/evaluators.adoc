@@ -413,5 +413,5 @@ include::example$doc-snippets/src/test/java/com/example/evaluator/TranscriptJudg
 * xref:sdk:evaluators/examples.adoc[]
 * xref:concepts:evaluation.adoc[]
 * xref:testing:evaluation/index.adoc[] to evaluate an agent in tests
-* xref:testing:evaluation/offline.adoc[] for offline evaluations, which use a separate set of evaluators and not `Evaluator` components
+* xref:optimize:evaluate/offline-evaluations.adoc[] for offline evaluations, which use a separate set of evaluators and not `Evaluator` components
 * xref:sdk:agents/guardrails.adoc[]

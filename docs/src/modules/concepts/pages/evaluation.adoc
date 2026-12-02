@@ -1,7 +1,7 @@
 = Evaluation
 :page-summary: Evaluation measures behavior against what good means for a task: an agent in tests before it ships and continuously on live traffic, and a model in offline evaluations that compare models and prompts over a dataset.
 :page-when-to-use: When you need to decide where to evaluate an agent, how a judge or a gate fits in, or how the results of each kind of evaluation relate to each other.
-:page-related: concepts:controls.adoc, testing:evaluation/index.adoc, testing:evaluation/offline.adoc, sdk:evaluators.adoc
+:page-related: concepts:controls.adoc, testing:evaluation/index.adoc, optimize:evaluate/offline-evaluations.adoc, sdk:evaluators.adoc
 :page-persona: builder-developer, builder-ai-ml, governance-compliance
 
 include::ROOT:partial$include.adoc[]
@@ -36,6 +36,6 @@ Read each result in its own context. Missing evidence is not a successful check,
 * xref:testing:evaluation/index.adoc[] and xref:testing:evaluation/getting-started.adoc[] define test evaluation.
 * xref:testing:evaluation/gates-and-reports.adoc[] configures scoring and acceptance.
 * xref:testing:evaluation/adversarial.adoc[] tests attacks.
-* xref:testing:evaluation/offline.adoc[] compares models and prompts over a dataset.
+* xref:optimize:evaluate/offline-evaluations.adoc[] compares models and prompts over a dataset.
 * xref:sdk:evaluators.adoc[] evaluates live interactions.
 * xref:optimize:trainer/evaluation.adoc[] evaluates trained models.

@@ -156,7 +156,7 @@ A session is a raw conversation corpus. A curation judges raw sessions into a tr
 
 == Evaluation
 
-`akka optimize eval` covers the datasets, experiments and evaluators of an offline evaluation. See xref:testing:evaluation/offline.adoc[] and xref:testing:evaluation/offline-datasets.adoc[].
+`akka optimize eval` covers the datasets, experiments and evaluators of an offline evaluation. See xref:optimize:evaluate/offline-evaluations.adoc[] and xref:optimize:evaluate/offline-evaluation-datasets.adoc[].
 
 [cols="2,3", options="header"]
 |===
@@ -245,6 +245,6 @@ include::inference:partial$aao-inference-notice.adoc[]
 * xref:reference:cli/akka-cli/akka_optimize.adoc[akka optimize command reference]
 * xref:reference:cli/cost-and-traffic.adoc[Cost and traffic commands]
 * xref:concepts:evaluation.adoc[Evaluation]
-* xref:testing:evaluation/offline.adoc[]
-* xref:testing:evaluation/offline-datasets.adoc[]
+* xref:optimize:evaluate/offline-evaluations.adoc[]
+* xref:optimize:evaluate/offline-evaluation-datasets.adoc[]
 * xref:sdk:evaluators.adoc[Evaluators]

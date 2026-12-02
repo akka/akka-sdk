@@ -25,7 +25,7 @@ The word _trace_ has two meanings here, so the documentation says which one they
 
 Traffic from agents that do not send their model calls through the gateway can still feed the loop. Their OpenTelemetry traces can be uploaded as sessions, and a curation turns sessions into a training dataset. See xref:concepts:model-training.adoc[].
 
-A recorded exchange can also become an item of an offline evaluation dataset. See xref:testing:evaluation/offline-datasets.adoc#exchange[Add a recorded exchange].
+A recorded exchange can also become an item of an offline evaluation dataset. See xref:optimize:evaluate/offline-evaluation-datasets.adoc#exchange[Add a recorded exchange].
 
 == Use cases
 
