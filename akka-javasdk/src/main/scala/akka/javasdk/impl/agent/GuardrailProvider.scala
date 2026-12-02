@@ -238,7 +238,7 @@ import org.slf4j.LoggerFactory
       origin match {
         case SpiGuardrail.ToolOrigin.FunctionTool   => new ToolCallGuardrail.ToolOrigin.FunctionTool()
         case mcp: SpiGuardrail.ToolOrigin.RemoteMcp => new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint)
-        // waiting for A2A PRs in SDK
+        // TODO: waiting for A2A PRs in SDK
         case _: SpiGuardrail.ToolOrigin.RemoteA2a => new ToolCallGuardrail.ToolOrigin.Unknown()
       }
     }
