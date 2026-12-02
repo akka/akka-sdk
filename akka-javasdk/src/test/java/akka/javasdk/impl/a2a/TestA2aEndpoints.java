@@ -66,4 +66,16 @@ public class TestA2aEndpoints {
       return A2aReply.text("ok");
     }
   }
+
+  @A2aEndpoint(
+      name = "Half provider",
+      description = "Has a provider organization and no provider url",
+      version = "1.0.0",
+      providerOrganization = "Example Inc")
+  public static class HalfProviderEndpoint extends AbstractA2aEndpoint {
+    @Override
+    public A2aReply onMessage(A2aMessage message) {
+      return A2aReply.text("ok");
+    }
+  }
 }

@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A part of an A2A message. A part has content of one kind: text, data, or a file.
+ * A part of an A2A message. A part has content of one kind: text, data, or a file. Switches over
+ * the content need a default branch, because later versions of the protocol can add kinds of
+ * content.
  *
  * @param mediaType the media type of the content, if known
  * @param filename the name of the file, for a file part
@@ -42,6 +44,15 @@ public record A2aPart(
      * @param base64 the base64 encoded content of the file
      */
     record Raw(String base64) implements Content {}
+
+    /**
+     * Content of a kind that this version of the SDK does not know. It can arrive from a runtime
+     * that supports a newer version of the protocol. Handle it in a {@code default} branch, and do
+     * not send it in a reply.
+     *
+     * @param kind the name of the kind of content
+     */
+    record Unknown(String kind) implements Content {}
   }
 
   /** A part with text. */

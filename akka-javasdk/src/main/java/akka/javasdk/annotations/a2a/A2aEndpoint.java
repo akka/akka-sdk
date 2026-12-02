@@ -49,12 +49,14 @@ public @interface A2aEndpoint {
   String version();
 
   /**
-   * @return Name of the organization that provides the agent, empty for none
+   * @return Name of the organization that provides the agent, empty for none. Set together with
+   *     {@link #providerUrl()}.
    */
   String providerOrganization() default "";
 
   /**
-   * @return Web site of the organization that provides the agent, empty for none
+   * @return Web site of the organization that provides the agent, empty for none. Set together with
+   *     {@link #providerOrganization()}.
    */
   String providerUrl() default "";
 

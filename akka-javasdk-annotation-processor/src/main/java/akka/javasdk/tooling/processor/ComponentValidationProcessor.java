@@ -126,7 +126,8 @@ public class ComponentValidationProcessor extends BaseAkkaProcessor {
 
     // Check that A2A endpoints over all rounds have different paths, reporting each class once
     Validations.duplicateA2aPathErrors(
-            a2aEndpointsByName.values().stream().map(CompileTimeTypeDef::new).toList())
+            a2aEndpointsByName.values().stream().map(CompileTimeTypeDef::new).toList(),
+            allowDuplicateComponentIds)
         .forEach(
             (className, message) -> {
               if (reportedDuplicatePaths.add(className)) {

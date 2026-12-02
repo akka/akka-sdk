@@ -53,7 +53,8 @@ public interface A2aRequestContext {
 
   /**
    * The identity of the caller. This is the issuer and the subject of the JWT if the request has a
-   * JWT with a subject, or else the name of the calling service. Empty for an anonymous caller.
+   * JWT with a subject, or else the name of the calling service, or {@code self} for a call from
+   * the service itself. Empty for an anonymous caller.
    */
   Optional<String> callerId();
 

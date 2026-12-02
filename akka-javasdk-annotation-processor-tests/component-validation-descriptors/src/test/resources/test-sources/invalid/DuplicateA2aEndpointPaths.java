@@ -42,4 +42,20 @@ public class DuplicateA2aEndpointPaths {
       return A2aReply.text("root");
     }
   }
+
+  @A2aEndpoint(path = "a2a/other", name = "Third", description = "Third", version = "1.0.0")
+  public static class WithoutLeadingSlash extends AbstractA2aEndpoint {
+    @Override
+    public A2aReply onMessage(A2aMessage message) {
+      return A2aReply.text("third");
+    }
+  }
+
+  @A2aEndpoint(path = "/a2a/other", name = "Fourth", description = "Fourth", version = "1.0.0")
+  public static class WithLeadingSlash extends AbstractA2aEndpoint {
+    @Override
+    public A2aReply onMessage(A2aMessage message) {
+      return A2aReply.text("fourth");
+    }
+  }
 }
