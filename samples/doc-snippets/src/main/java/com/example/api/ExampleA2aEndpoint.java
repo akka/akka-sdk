@@ -4,6 +4,7 @@ import akka.javasdk.a2a.A2aMessage;
 import akka.javasdk.a2a.A2aReply;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
+import akka.javasdk.annotations.JWT;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
 import akka.javasdk.client.ComponentClient;
@@ -11,6 +12,7 @@ import com.example.application.WeatherAgent;
 
 // tag::endpoint[]
 @Acl(allow = @Acl.Matcher(principal = Acl.Principal.ALL))
+@JWT(validate = JWT.JwtMethodMode.BEARER_TOKEN, bearerTokenIssuers = "my-issuer") // <4>
 @A2aEndpoint(
   path = "/a2a/weather", // <1>
   name = "Weather",
@@ -37,7 +39,7 @@ public class ExampleA2aEndpoint extends AbstractA2aEndpoint {
   public A2aReply onMessage(A2aMessage message) { // <3>
     var answer = componentClient
       .forAgent()
-      .inSession(requestContext().sessionId()) // <4>
+      .inSession(requestContext().sessionId()) // <5>
       .method(WeatherAgent::query)
       .invoke(message.text());
     return A2aReply.text(answer);

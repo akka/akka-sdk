@@ -152,6 +152,7 @@ Decide the component mapping BEFORE writing code. The full rubrics with reasonin
 | API for browsers; SSE/WebSocket; serve a UI | HTTP Endpoint | Non-browser clients → gRPC Endpoint |
 | Typed contract for services and other non-browser clients | gRPC Endpoint | Browser-facing consumers → HTTP Endpoint |
 | Expose tools/resources/prompts to LLM clients in other services | MCP Endpoint | Agents in the same service → function tools; human or programmatic clients → HTTP/gRPC Endpoint |
+| Expose the service as an agent to other A2A agents | A2A Endpoint | Tools for LLM clients → MCP Endpoint; agents in the same service → ComponentClient |
 | Pure logic: validation, calculation, transformation | Plain class in `domain` | Never a component; no state, no subscription, no schedule, no API |
 
 Boundary rules:
