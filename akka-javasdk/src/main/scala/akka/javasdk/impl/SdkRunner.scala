@@ -313,7 +313,7 @@ object SdkRunner {
       Some(spiDeployedEventingSettings),
       ledgerSettings,
       a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
-      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf))
+      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode))
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
