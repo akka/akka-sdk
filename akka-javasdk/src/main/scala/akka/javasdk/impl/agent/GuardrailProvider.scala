@@ -305,12 +305,11 @@ import org.slf4j.LoggerFactory
       }
     }
 
-  // Maps the decision of a prior decision. A Fail gets no cause.
   private def toDecision(decision: SpiGuardrail.Decision): Decision =
     decision match {
       case allow: SpiGuardrail.Allow => new Allow(allow.reason)
       case deny: SpiGuardrail.Deny   => new Deny(deny.reason)
-      case fail: SpiGuardrail.Fail   => new Fail(fail.reason)
+      case fail: SpiGuardrail.Fail   => new Fail(fail.reason, fail.cause.orNull)
     }
 
   private def toPriorToolCall(toolCall: SpiGuardrail.PriorDecision.ToolCall): Guardrail.PriorDecision.ToolCall =

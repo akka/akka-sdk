@@ -112,8 +112,7 @@ public sealed interface Guardrail
    * @param name the configured name of the guardrail
    * @param category the configured category of the guardrail
    * @param boundary the evaluation point of the decision
-   * @param decision the decision of the guardrail. A {@link Decision.Fail} has a {@code null}
-   *     cause.
+   * @param decision the decision of the guardrail
    * @param reportOnly true when the guardrail has {@code report-only = true}
    * @param toolCall the tool call of a decision before a tool call, or before the message of a
    *     {@code broadcast}, {@code direct}, or {@code submit_turn} tool call. Empty otherwise.
