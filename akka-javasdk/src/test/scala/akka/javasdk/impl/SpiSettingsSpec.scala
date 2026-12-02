@@ -8,11 +8,11 @@ import java.time.Duration
 
 import scala.concurrent.duration.DurationInt
 
-import akka.runtime.sdk.spi.SpiA2aAuth
 import akka.runtime.sdk.spi.SpiDeployedEventingSettings
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3BucketConfig
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3PathAccessStyle
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3VirtualHostAccessStyle
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
 import org.scalatest.OptionValues
@@ -61,7 +61,7 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
                 request-timeout = 7s
               }
               keyed {
-                card-url = "http://localhost:8000/card"
+                card-url = "https://keyed.example.com/card"
                 auth { type = header, header-name = "x-api-key", header-value = "k" }
               }
               "odd.name".card-url = "http://localhost:1/card"
@@ -74,17 +74,46 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
 
         val claims = agents("claims")
         claims.cardUrl shouldBe "https://claims.example.com/card"
-        claims.auth shouldBe new SpiA2aAuth.Bearer("from-the-environment")
+        claims.auth shouldBe new SpiRemoteClientAuth.Bearer("from-the-environment")
         claims.allowedHosts shouldBe Set("rpc.example.com", "other.example.com:8443")
         claims.requestTimeout shouldBe Some(7.seconds)
 
-        agents("keyed").auth shouldBe new SpiA2aAuth.Header("x-api-key", "k")
+        agents("keyed").auth shouldBe new SpiRemoteClientAuth.Header("x-api-key", "k")
         agents("keyed").requestTimeout shouldBe None
-        agents("odd.name").auth shouldBe SpiA2aAuth.NoAuth
+        agents("odd.name").auth shouldBe SpiRemoteClientAuth.NoAuth
       } finally {
         System.clearProperty("A2A_TEST_TOKEN")
         ConfigFactory.invalidateCaches()
       }
+    }
+
+    "read the workload identity auth of a remote A2A agent" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth { type = workload-identity }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims").auth shouldBe
+      SpiRemoteClientAuth.WorkloadIdentity
+    }
+
+    "name the auth types in the error for an auth type that it does not know" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth { type = basic }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      val message = intercept[IllegalArgumentException](SdkRunner.extractSpiSettings(config)).getMessage
+      message should include("akka.javasdk.agent.a2a-client.agents.claims.auth.type")
+      message should include("expected none, bearer, header or workload-identity")
     }
 
     "have no remote A2A agents by default" in {
@@ -121,6 +150,19 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       failure("allowed-hosts = [\"https://other.example.com/path\"]") should include("allowed-hosts")
       failure("request-timeout = 0s") should include("request-timeout")
       failure("request-timeout = -1s") should include("request-timeout")
+    }
+
+    "fail at start for a remote A2A agent with credentials and a card URL that is not https" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "http://claims.example.com/card"
+            auth { type = workload-identity }
+          }""")
+        .withFallback(ConfigFactory.load())
+      val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+      e.getMessage should (include("[claims]") and include("card-url") and include("must be an https URL"))
+      (e.getMessage should not).include("claims.example.com")
     }
 
     "not show the card URL when it is not valid" in {
