@@ -23,6 +23,8 @@ In this guide you will:
 
 include::ROOT:partial$cloud-dev-prerequisites.adoc[]
 
+Before deploying the service, have access to a Docker-compatible container registry where you can push its image. Docker Hub is one option. For a private image, configure Akka with credentials that allow image pulls; see xref:operations:projects/container-registries.adoc[].
+
 include::ROOT:partial$create-the-empty-project.adoc[]
 
 [NOTE]
@@ -226,24 +228,19 @@ akka auth login
 +
 [source, command line]
 ----
-mvn clean install -DskipTests
+IMAGE=docker.io/<dockerhub-user>/shoppingcart
+mvn clean install -DskipTests \
+  -Ddocker.image="$IMAGE"
 ----
 
-. Take note of the container name and tag from the last line in the output, for example:
-+
-[source, command line]
-----
-DOCKER> Tagging image shoppingcart:1.0-SNAPSHOT-20241028102843 successful!
-----
-
-. Deploy your service, replacing:
-* `container-name` with the container name from the `mvn install` output in the previous step
-* `tag-name` with the tag name from the `mvn install` output in the previous step
+. Keep using the same terminal session so `IMAGE` remains set. Set `TAG` to the tag printed by Maven, then push and deploy the image. For Docker Hub, run `docker login` first. See xref:operations:projects/container-registries.adoc[] to configure registry access:
 
 +
 [source, command line]
 ----
-akka service deploy cart-service shoppingcart:tag-name --push
+TAG=replace-with-tag-from-maven-output
+docker push "$IMAGE:$TAG"
+akka service deploy cart-service "$IMAGE:$TAG"
 ----
 Your service named `cart-service` will now begin deploying.
 
