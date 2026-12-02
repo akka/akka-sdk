@@ -43,6 +43,8 @@ include::example$doc-snippets/src/test/java/com/example/application/RemoteA2aCla
 <3> The skill id. The model sees the tool as `claims__lookup-claim`.
 <4> The handler maps the text of the message from the agent to the text of the reply. If the handler throws, the agent gets an error result.
 
+A test class that does not register a mock for a remote agent uses the configuration of the service. If its `card-url` comes from an environment variable that is not set, an autonomous agent that uses the remote agent stops the testkit from starting, also in a test of another component. Register a mock for the agent, or set the variable in the test configuration.
+
 The handler can run concurrently, so state that it shares with the test must be thread-safe. Drive the model with a `TestModelProvider` and a `ToolInvocationRequest` for `claims__lookup-claim`, as for any other tool.
 
 == Mocked model in a deployed service
