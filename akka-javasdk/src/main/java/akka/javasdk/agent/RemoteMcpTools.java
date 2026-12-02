@@ -98,8 +98,9 @@ public interface RemoteMcpTools {
   RemoteMcpTools addClientHeader(HttpHeader header);
 
   /**
-   * @param timeout A max time any MCP request may take before it is failed. If not specified a
-   *     default timeout of 20s applies.
+   * @param timeout A max time any MCP request may take before it is failed. If not specified, the
+   *     {@code request-timeout} of a server of the configuration applies, see {@link #named}, and
+   *     otherwise a default timeout of 20s.
    */
   RemoteMcpTools withTimeout(Duration timeout);
 

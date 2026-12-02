@@ -151,10 +151,11 @@ When using MCP endpoints in other Akka services, the service ACLs apply just lik
 Use `RemoteMcpTools.named` for a remote MCP server that needs credentials, or whose URL differs per environment. In code you only give the name of the server. The SDK reads the URL, the credentials and the timeout from the configuration of your service and passes them to the runtime. The runtime adds the credentials to the requests.
 
 [source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/application/RemoteMcpNamedServerAgent.java[RemoteMcpNamedServerAgent.java]
 ----
-.mcpTools(RemoteMcpTools.named("tools").withAllowedToolNames("search")) // <1>
+include::example$doc-snippets/src/main/java/com/example/application/RemoteMcpNamedServerAgent.java[tag=mcp-named-server]
 ----
-<1> The name of the server, as it is configured below. The filters, the interceptor and the timeout of `RemoteMcpTools` work as for a server by URL.
+<1> The name of the server, as it is configured below. The filters and the interceptor of `RemoteMcpTools` work as for a server by URL.
 
 Configure each server by its name in the `application.conf` of your service. Set a token from an environment variable, as in the example, so that it is not in the file.
 
@@ -179,7 +180,8 @@ These rules apply:
 * With credentials, the `url` must be an `https` URL.
 * A server with credentials must use the streamable HTTP transport. A `url` that ends with `sse` selects the legacy SSE transport, which does not support credentials.
 * The credentials only go to the server of the configuration. A server that you add with `RemoteMcpTools.fromServer` does not get them.
-* A header that you add with `addClientHeader` is dropped when it has the name of the header with the credentials.
+* The runtime drops a header that you add with `addClientHeader` when it has the name of the header with the credentials.
+* A timeout that you set with `withTimeout` applies before the `request-timeout` of the server. Without both, the default of the runtime applies.
 * A request to a server that the configuration does not define fails.
 * An agent with a deprecated `TextGuardrail` for MCP tools cannot use a server of the configuration. Use a `ToolCallGuardrail` instead.
 

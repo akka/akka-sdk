@@ -784,6 +784,39 @@ class GuardrailProviderSpec
         "named tool guard",
         "all tools guard")
       endpoint.toolCallGuardrails("other-tool").map(_.settings.name) shouldBe Seq("all tools guard")
+
+      // The SPI has the deprecated text guardrails only for a URL.
+      val rejected =
+        the[IllegalArgumentException] thrownBy AgentImpl.toSpiMcpEndpoints(Seq(RemoteMcpToolsImpl.named("tools")), g)
+      rejected.getMessage should (include("[tools]") and include("TextGuardrail") and include("ToolCallGuardrail"))
+    }
+
+    "give a remote MCP server of the configuration the ToolCallGuardrails of each tool by name" in {
+      val cfg = ConfigFactory
+        .parseString(s"""
+          akka.javasdk.agent.guardrails {
+            "named tool guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyToolGuard"
+              agents = ["tool-agent"]
+              category = TOOL_POLICY
+              tools = ["allowed-tool"]
+            }
+            "all tools guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$AllowingToolGuard"
+              agents = ["tool-agent"]
+              category = TOOL_POLICY
+            }
+          }
+        """)
+        .withFallback(config)
+      val g = new GuardrailProvider(system, cfg, testTracerFactory).agentGuardrails("tool-agent", role = None)
+
+      val endpoint = AgentImpl.toSpiMcpEndpoints(Seq(RemoteMcpToolsImpl.named("tools")), g).head
+
+      endpoint.toolCallGuardrails("allowed-tool").map(_.settings.name) should contain theSameElementsAs Seq(
+        "named tool guard",
+        "all tools guard")
+      endpoint.toolCallGuardrails("other-tool").map(_.settings.name) shouldBe Seq("all tools guard")
     }
 
     "warn when a TextGuardrail uses an MCP use-for value" in {

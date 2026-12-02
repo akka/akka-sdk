@@ -10,6 +10,7 @@ import scala.concurrent.duration._
 import akka.javasdk.agent.RemoteMcpTools
 import akka.javasdk.impl.agent.GuardrailProvider.AgentGuardrails
 import akka.runtime.sdk.spi.SpiAgent
+import com.typesafe.config.ConfigFactory
 import io.opentelemetry.api.OpenTelemetry
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -73,6 +74,56 @@ class AgentImplMcpToolsSpec extends AnyWordSpec with Matchers {
     }
   }
 
+  "AgentImpl.validateMcpServersConfigured" should {
+    val config = ConfigFactory.parseString("""
+      akka.javasdk.agent.mcp-client.servers {
+        tools.url = "https://tools.example.com/mcp"
+        "odd.name".url = "https://odd.example.com/mcp"
+        nourl.auth.type = none
+      }""")
+
+    "accept servers that have a url, also with a dot in the name, and servers by URL" in {
+      AgentImpl.validateMcpServersConfigured(
+        Seq(
+          RemoteMcpTools.named("tools"),
+          RemoteMcpTools.named("odd.name"),
+          RemoteMcpTools.fromServer("https://other.example.com/mcp")),
+        config,
+        "my-agent")
+    }
+
+    "fail for a server without a url and for a server that is not configured, naming the agent and the key" in {
+      Seq("nourl", "unknown").foreach { name =>
+        val e = the[IllegalArgumentException] thrownBy AgentImpl.validateMcpServersConfigured(
+          Seq(RemoteMcpTools.named("tools"), RemoteMcpTools.named(name)),
+          config,
+          "my-agent")
+        e.getMessage should include("my-agent")
+        e.getMessage should include(s"[$name]")
+        e.getMessage should include(s"akka.javasdk.agent.mcp-client.servers.$name.url")
+      }
+    }
+  }
+
+  "AgentImpl.toSdkException" should {
+    "give the name of a remote MCP server of the configuration in McpToolCallExecutionException" in {
+      def converted(reason: SpiAgent.McpToolCallExecutionFailure) =
+        AgentImpl
+          .toSdkException(new SpiAgent.AgentException("failed", reason, new RuntimeException("cause")))
+          .asInstanceOf[akka.javasdk.agent.McpToolCallExecutionException]
+
+      val named =
+        converted(new SpiAgent.McpToolCallExecutionFailure("https://tools.example.com", "search", Some("tools")))
+      named.getServerName shouldBe java.util.Optional.of("tools")
+      named.getEndpoint shouldBe "https://tools.example.com"
+      named.getToolName shouldBe "search"
+
+      val byUrl = converted(new SpiAgent.McpToolCallExecutionFailure("https://example.com/mcp", "search"))
+      byUrl.getServerName shouldBe java.util.Optional.empty()
+      byUrl.getEndpoint shouldBe "https://example.com/mcp"
+    }
+  }
+
   "AgentImpl.toSpiMcpEndpoints" should {
 
     "use http://<service-name>/mcp as the endpoint of RemoteMcpTools.fromService" in {
@@ -100,6 +151,32 @@ class AgentImplMcpToolsSpec extends AnyWordSpec with Matchers {
 
     "not accept an empty name in RemoteMcpTools.named" in {
       intercept[IllegalArgumentException](RemoteMcpTools.named(""))
+    }
+
+    "pass the client headers, the tool filter and the interceptor of RemoteMcpTools.named" in {
+      val header = akka.http.javadsl.model.headers.RawHeader.create("x-team", "claims")
+      val endpoint = AgentImpl
+        .toSpiMcpEndpoints(
+          Seq(
+            RemoteMcpTools
+              .named("tools")
+              .addClientHeader(header)
+              .withAllowedToolNames("search")
+              .withToolInterceptor(new RecordingInterceptor)),
+          noGuardrails)
+        .head
+
+      endpoint.additionalClientHeaders.map(h => h.name() -> h.value()) shouldBe Seq("x-team" -> "claims")
+      endpoint.toolNameFilter("search") shouldBe true
+      endpoint.toolNameFilter("delete") shouldBe false
+      endpoint.toolInterceptor.get shouldBe a[SpiAgent.McpToolCallHooks]
+    }
+
+    "have equal RemoteMcpTools for the same URL and for the same name" in {
+      RemoteMcpTools.fromServer("https://example.com/mcp") shouldBe RemoteMcpTools.fromServer("https://example.com/mcp")
+      RemoteMcpTools.named("tools") shouldBe RemoteMcpTools.named("tools")
+      RemoteMcpTools.named("tools") should not be RemoteMcpTools.named("other")
+      RemoteMcpTools.named("tools") should not be RemoteMcpTools.fromServer("tools")
     }
 
     "give interceptRequest the tool name and return the arguments it returns" in {
