@@ -383,6 +383,20 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       record.timestamp() shouldEqual Instant.EPOCH
     }
 
+    "carry the name of a remote MCP server of the configuration in the tool origin" in {
+      val record = LedgerClientImpl.toGuardrailDecisionRecord(
+        spiGuardrailDecisionRecord(
+          controlId = Some("GR-1"),
+          toolCall = Some(
+            new SpiLedger.GuardrailToolCall(
+              toolCallId = Some("call-1"),
+              toolName = "RefundTools_refund",
+              origin = new SpiLedger.ToolOrigin.RemoteMcp("https://mcp.example.com", Some("refunds"))))))
+
+      record.toolCall().get().origin() shouldEqual
+      new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com", Optional.of("refunds"))
+    }
+
     "carry the agent and the skill of a remote A2A agent as the tool origin" in {
       val record = LedgerClientImpl.toGuardrailDecisionRecord(
         spiGuardrailDecisionRecord(
