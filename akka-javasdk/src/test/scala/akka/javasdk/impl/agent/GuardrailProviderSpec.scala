@@ -2398,11 +2398,19 @@ class GuardrailProviderSpec
       agentResponsePriorDecisions(spiPriorDecisions).asScala.toSeq shouldBe expectedPriorDecisions
     }
 
-    "map a prior Fail without its cause" in {
-      val spiFail = new SpiGuardrail.Fail("boom", Some(new IllegalStateException("boom")))
+    "map a prior Fail with its cause" in {
+      val cause = new IllegalStateException("boom")
+      val spiFail = new SpiGuardrail.Fail("boom", Some(cause))
 
       val fail = modelCallPriorDecisions(Seq(spiPriorDecision(spiFail))).get(0).decision().asInstanceOf[Decision.Fail]
       fail.reason() shouldBe "boom"
+      fail.cause() shouldBe theSameInstanceAs(cause)
+    }
+
+    "map a prior Fail that has no cause" in {
+      val spiFail = new SpiGuardrail.Fail("boom", None)
+
+      val fail = modelCallPriorDecisions(Seq(spiPriorDecision(spiFail))).get(0).decision().asInstanceOf[Decision.Fail]
       fail.cause() shouldBe null
     }
 
