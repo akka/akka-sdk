@@ -15,14 +15,13 @@ import scala.jdk.DurationConverters.JavaDurationOps
 import akka.annotation.InternalApi
 import akka.http.javadsl.model.HttpHeader
 import akka.javasdk.agent.RemoteMcpTools
-import akka.runtime.sdk.spi.SpiAgent
 
 /**
  * INTERNAL API
  */
 @InternalApi
 final case class RemoteMcpToolsImpl(
-    address: SpiAgent.McpServerAddress,
+    address: RemoteMcpToolsImpl.Address,
     toolNameFilter: Option[Predicate[String]],
     interceptor: Option[RemoteMcpTools.ToolInterceptor],
     additionalClientHeaders: Seq[HttpHeader],
@@ -30,7 +29,7 @@ final case class RemoteMcpToolsImpl(
     extends RemoteMcpTools {
 
   def this(serverUri: String) =
-    this(new SpiAgent.McpServerAddress.Url(serverUri), None, None, Seq.empty, Duration.Zero)
+    this(RemoteMcpToolsImpl.Url(serverUri), None, None, Seq.empty, Duration.Zero)
 
   override def withToolNameFilter(toolNameFilter: Predicate[String]): RemoteMcpTools =
     copy(toolNameFilter = Some(toolNameFilter))
@@ -60,10 +59,15 @@ final case class RemoteMcpToolsImpl(
 @InternalApi
 object RemoteMcpToolsImpl {
 
+  /** Where the server is: a URL from code, or the name of a server of the configuration. */
+  sealed trait Address
+  final case class Url(url: String) extends Address
+  final case class Named(name: String) extends Address
+
   /** The tools of a server of the configuration, by its name there. */
   def named(serverName: String): RemoteMcpToolsImpl = {
     if (serverName == null || serverName.isEmpty)
       throw new IllegalArgumentException("The name of a remote MCP server must not be empty")
-    RemoteMcpToolsImpl(new SpiAgent.McpServerAddress.Named(serverName), None, None, Seq.empty, Duration.Zero)
+    RemoteMcpToolsImpl(Named(serverName), None, None, Seq.empty, Duration.Zero)
   }
 }
