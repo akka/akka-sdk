@@ -20,7 +20,8 @@ include::example$doc-snippets/src/main/java/com/example/api/ExampleA2aEndpoint.j
 <1> The path of the endpoint. The default is the root path.
 <2> A skill that the Agent Card lists. A skill only describes what the agent can do.
 <3> The endpoint receives every message for the agent.
-<4> A session id for the agent that is scoped by the caller and the conversation.
+<4> The endpoint requires a JWT, so every caller has an identity.
+<5> A session id for the agent that is scoped by the caller and the conversation.
 
 The constructor accepts the same types as the constructor of an xref:sdk:mcp-endpoints.adoc[MCP endpoint], and `A2aRequestContext`.
 
@@ -28,7 +29,7 @@ The constructor accepts the same types as the constructor of an xref:sdk:mcp-end
 
 The runtime serves the Agent Card at `<path>/.well-known/agent-card.json`. The endpoint at the root path also serves the card at `/.well-known/agent-card.json`. The card has the name, description, version, provider, and skills from the annotation.
 
-A service can have several A2A endpoints. Each endpoint has its own path, and at most one endpoint is at the root path. Callers of an endpoint that is not at the root need the full URL of its card. The build fails when two A2A endpoints use the same path. The deployment of a service fails when two endpoints of any kind use the same path, including the card path of an A2A endpoint.
+A service can have several A2A endpoints. Each endpoint has its own path, and at most one endpoint is at the root path. Callers of an endpoint that is not at the root need the full URL of its card. The build fails when two A2A endpoints use the same path. The check ignores `disabledComponents`, so set `akka.javasdk.allow-duplicate-component-ids = true` to skip it when you disable one of the endpoints per environment. The deployment of a service fails when two endpoints of any kind use the same path, including the card path of an A2A endpoint.
 
 The interface URL in the card comes from the host of the request. It uses the `X-Forwarded-Proto` header for the scheme when the header is present.
 
@@ -55,5 +56,13 @@ A caller groups the messages of a conversation with a context id. The caller cho
 `requestContext()` has these values:
 
 * `contextId()` is the context id of the message. For the first message of a conversation, the runtime generates one and sends it to the caller in the reply.
-* `callerId()` is the identity of the caller. It is the issuer and subject of the JWT when the request has a JWT with a subject. Otherwise it is the name of the calling service. It is empty for an anonymous caller.
+* `callerId()` is the identity of the caller. It is the issuer and subject of the JWT when the request has a JWT with a subject. Otherwise it is the name of the calling service, or `self` for a call from the service itself. It is empty for an anonymous caller.
 * `sessionId()` is a session id for an agent. It depends on the caller and the context id, so one caller cannot use the session of another caller by sending the same context id. An anonymous caller has no identity to scope by, so every request of an anonymous caller gets a new session id.
+
+An A2A endpoint that is open to the internet without a `@JWT` only gets anonymous callers. Each message then starts a new session, so the agent has no history of the conversation. Add a `@JWT` to the endpoint to keep the history.
+
+== Testing A2A endpoints
+
+There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
+
+The testkit client sends no JWT. To test an endpoint with `@JWT`, add an `Authorization` header with a bearer token to the request.
