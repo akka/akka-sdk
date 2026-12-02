@@ -1,0 +1,67 @@
+package com.example;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import akka.http.javadsl.model.ContentTypes;
+import akka.http.javadsl.model.StatusCodes;
+import akka.javasdk.testkit.TestKitSupport;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+
+public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
+
+  private static final ObjectMapper mapper = new ObjectMapper();
+
+  @Test
+  public void serveAgentCard() throws Exception {
+    var response = httpClient.GET("/a2a/report/.well-known/agent-card.json").invoke();
+    assertThat(response.status()).isEqualTo(StatusCodes.OK);
+
+    var card = mapper.readTree(response.body().utf8String());
+    assertThat(card.get("name").asText()).isEqualTo("Report Generator");
+    assertThat(card.get("skills").get(0).get("id").asText()).isEqualTo("generate-report");
+  }
+
+  @Test
+  public void answerBlankTopicWithAReply() throws Exception {
+    assertThat(replyText(sendMessage(" "))).isEqualTo("Send the topic of the report.");
+  }
+
+  @Test
+  public void answerTopicWithAReport() throws Exception {
+    assertThat(replyText(sendMessage("solar"))).startsWith("Report: solar");
+  }
+
+  private JsonNode sendMessage(String text) throws Exception {
+    var body =
+      """
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "SendMessage",
+        "params": {
+          "message": {
+            "messageId": "m1",
+            "role": "ROLE_USER",
+            "parts": [{ "text": "%s" }]
+          }
+        }
+      }
+      """.formatted(text);
+
+    var response = httpClient
+      .POST("/a2a/report")
+      .addHeader("A2A-Version", "1.0")
+      .withRequestBody(ContentTypes.APPLICATION_JSON, body.getBytes(StandardCharsets.UTF_8))
+      .invoke();
+    assertThat(response.status()).isEqualTo(StatusCodes.OK);
+
+    return mapper.readTree(response.body().utf8String());
+  }
+
+  private static String replyText(JsonNode response) {
+    return response.get("result").get("message").get("parts").get(0).get("text").asText();
+  }
+}
