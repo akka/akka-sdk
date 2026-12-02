@@ -6,7 +6,7 @@ image:ROOT:endpoint.png[Endpoint,width=100,float=left] An A2A endpoint makes you
 
 An A2A endpoint is a class that you write. It receives the messages for the agent and translates between A2A messages and your components. Akka does not expose components to A2A callers directly.
 
-Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. The endpoint does not support streaming, push notifications, canceling a task, or listing tasks.
+Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. The endpoint does not support streaming, push notifications, canceling a task, listing tasks, messages to an existing task, task history, or status timestamps. A message with a task id gets the JSON-RPC error `TaskNotFoundError`.
 
 == A2A endpoint class
 
@@ -59,7 +59,7 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 
 The endpoint sends the task to the caller as you return it. It does not wait for the task to finish. The caller polls the task until it ends.
 
-`A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state and the parts of an optional message. An artifact is an output of the task. It has an id, an optional name, and parts.
+`A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state and the parts of an optional message. A caller cannot answer a task in the state `INPUT_REQUIRED` or `AUTH_REQUIRED` with a message. An artifact is an output of the task. It has an id, an optional name, and parts.
 
 === Reading a task
 
@@ -74,7 +74,7 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 <2> The progress of the workflow is the message of the status.
 <3> The report is the artifact of the completed task.
 
-A `GetTask` request carries only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `getTask`. Store the context id with the task, because the returned task needs it.
+`getTask` receives only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `getTask`. Store the context id with the task, because the returned task needs it.
 
 Any caller that the ACL allows can read a task by its id. Use task ids that are hard to guess, for example random UUIDs.
 
