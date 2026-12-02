@@ -62,9 +62,12 @@ import org.slf4j.LoggerFactory
       override val arguments: String,
       override val sessionId: String,
       override val origin: ToolCallGuardrail.ToolOrigin,
+      spiPriorDecisions: Seq[SpiGuardrail.PriorDecision],
       telemetryContext: Option[OtelContext],
       tracerFactory: () => Tracer)
       extends ToolCallGuardrail.CallContext {
+
+    override lazy val priorDecisions: java.util.List[Guardrail.PriorDecision] = toPriorDecisions(spiPriorDecisions)
 
     override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, tracerFactory)
   }
@@ -78,6 +81,7 @@ import org.slf4j.LoggerFactory
       override val agentId: String,
       override val sessionId: String,
       override val modelName: String,
+      spiPriorDecisions: Seq[SpiGuardrail.PriorDecision],
       telemetryContext: Option[OtelContext],
       tracerFactory: () => Tracer)
       extends ModelCallGuardrail.CallContext {
@@ -91,6 +95,8 @@ import org.slf4j.LoggerFactory
         .map(toMessage)
         .asJava
 
+    override lazy val priorDecisions: java.util.List[Guardrail.PriorDecision] = toPriorDecisions(spiPriorDecisions)
+
     override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, tracerFactory)
   }
 
@@ -102,9 +108,12 @@ import org.slf4j.LoggerFactory
       override val agentId: String,
       override val sessionId: String,
       override val modelName: String,
+      spiPriorDecisions: Seq[SpiGuardrail.PriorDecision],
       telemetryContext: Option[OtelContext],
       tracerFactory: () => Tracer)
       extends AgentResponseGuardrail.CallContext {
+
+    override lazy val priorDecisions: java.util.List[Guardrail.PriorDecision] = toPriorDecisions(spiPriorDecisions)
 
     override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, tracerFactory)
   }
@@ -218,16 +227,19 @@ import org.slf4j.LoggerFactory
             ctx.arguments,
             ctx.sessionId,
             toToolOrigin(ctx.origin),
+            ctx.priorDecisions,
             Option(ctx.telemetryContext),
             tracerFactory)))
   }
 
-  // An origin that this SDK does not know, or a null, maps to ToolOrigin.Unknown.
+  // An A2A origin, an origin that this SDK does not know, or a null, maps to ToolOrigin.Unknown.
   private def toToolOrigin(origin: SpiGuardrail.ToolOrigin): ToolCallGuardrail.ToolOrigin =
     knownOr[ToolCallGuardrail.ToolOrigin](new ToolCallGuardrail.ToolOrigin.Unknown()) {
       origin match {
         case SpiGuardrail.ToolOrigin.FunctionTool   => new ToolCallGuardrail.ToolOrigin.FunctionTool()
         case mcp: SpiGuardrail.ToolOrigin.RemoteMcp => new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint)
+        // waiting for A2A PRs in SDK
+        case _: SpiGuardrail.ToolOrigin.RemoteA2a => new ToolCallGuardrail.ToolOrigin.Unknown()
       }
     }
 
@@ -246,6 +258,7 @@ import org.slf4j.LoggerFactory
             ctx.agentId,
             ctx.sessionId,
             ctx.modelName,
+            ctx.priorDecisions,
             Option(ctx.telemetryContext),
             tracerFactory)))
   }
@@ -264,9 +277,44 @@ import org.slf4j.LoggerFactory
             ctx.agentId,
             ctx.sessionId,
             ctx.modelName,
+            ctx.priorDecisions,
             Option(ctx.telemetryContext),
             tracerFactory)))
   }
+
+  private def toPriorDecisions(
+      priorDecisions: Seq[SpiGuardrail.PriorDecision]): java.util.List[Guardrail.PriorDecision] =
+    java.util.List.copyOf(priorDecisions.map(toPriorDecision).asJava)
+
+  private def toPriorDecision(prior: SpiGuardrail.PriorDecision): Guardrail.PriorDecision =
+    new Guardrail.PriorDecision(
+      prior.name,
+      prior.category,
+      toBoundary(prior.boundary),
+      toDecision(prior.decision),
+      prior.reportOnly,
+      prior.toolCall.map(toPriorToolCall).toJava)
+
+  // A boundary that this SDK does not know, or a null, maps to UNKNOWN.
+  private[agent] def toBoundary(boundary: SpiGuardrail.Boundary): Guardrail.PriorDecision.Boundary =
+    knownOr(Guardrail.PriorDecision.Boundary.UNKNOWN) {
+      boundary match {
+        case SpiGuardrail.Boundary.BeforeModelCall     => Guardrail.PriorDecision.Boundary.BEFORE_MODEL_CALL
+        case SpiGuardrail.Boundary.BeforeToolCall      => Guardrail.PriorDecision.Boundary.BEFORE_TOOL_CALL
+        case SpiGuardrail.Boundary.BeforeAgentResponse => Guardrail.PriorDecision.Boundary.BEFORE_AGENT_RESPONSE
+      }
+    }
+
+  // Maps the decision of a prior decision. A Fail gets no cause.
+  private def toDecision(decision: SpiGuardrail.Decision): Decision =
+    decision match {
+      case allow: SpiGuardrail.Allow => new Allow(allow.reason)
+      case deny: SpiGuardrail.Deny   => new Deny(deny.reason)
+      case fail: SpiGuardrail.Fail   => new Fail(fail.reason)
+    }
+
+  private def toPriorToolCall(toolCall: SpiGuardrail.PriorDecision.ToolCall): Guardrail.PriorDecision.ToolCall =
+    new Guardrail.PriorDecision.ToolCall(toolCall.toolCallId, toolCall.toolName, toToolOrigin(toolCall.origin))
 
   // Maps a conversation entry from its SPI representation onto the public guardrail-facing ADT,
   // so guardrail implementations never see SPI types.
