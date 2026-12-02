@@ -5,12 +5,18 @@
 package akka.javasdk.impl.a2a;
 
 import akka.javasdk.a2a.A2aMessage;
+import akka.javasdk.a2a.A2aPart;
 import akka.javasdk.a2a.A2aReply;
+import akka.javasdk.a2a.A2aResponse;
+import akka.javasdk.a2a.A2aTask;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.JWT;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 public class TestA2aEndpoints {
 
@@ -49,6 +55,30 @@ public class TestA2aEndpoints {
     @Override
     public A2aReply onMessage(A2aMessage message) {
       return null;
+    }
+  }
+
+  @A2aEndpoint(name = "Task", description = "Answers with a task", version = "1.0.0")
+  public static class TaskEndpoint extends AbstractA2aEndpoint {
+    @Override
+    public A2aResponse onMessage(A2aMessage message) {
+      return task("t1", message.contextId(), A2aTask.State.WORKING);
+    }
+
+    @Override
+    public Optional<A2aTask> getTask(String taskId) {
+      return Optional.of(task(taskId, "ctx-1", A2aTask.State.COMPLETED));
+    }
+
+    private static A2aTask task(String taskId, String contextId, A2aTask.State state) {
+      return new A2aTask(
+          taskId,
+          contextId,
+          new A2aTask.Status(state, List.of(A2aPart.text("status text"))),
+          List.of(
+              new A2aTask.Artifact(
+                  "a1", Optional.of("report"), List.of(A2aPart.text("artifact text")))),
+          Map.of("k", "v"));
     }
   }
 

@@ -60,6 +60,8 @@ public interface A2aRequestContext {
   /**
    * The context id of the conversation. This is the context id of the message. The runtime
    * generates one for the first message of a conversation, and sends it to the caller in the reply.
+   *
+   * @throws IllegalStateException in {@link AbstractA2aEndpoint#getTask}
    */
   String contextId();
 
@@ -68,6 +70,8 @@ public interface A2aRequestContext {
    * the caller and the context id, so a caller cannot reach the session of another caller by
    * sending the same context id. An anonymous caller has no identity to scope by, so each request
    * of an anonymous caller gets a new session id.
+   *
+   * @throws IllegalStateException in {@link AbstractA2aEndpoint#getTask}
    */
   String sessionId();
 }

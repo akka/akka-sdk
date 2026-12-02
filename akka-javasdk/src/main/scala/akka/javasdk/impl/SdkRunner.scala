@@ -1880,8 +1880,8 @@ private final class Sdk(
           SpiffeContextImpl.fromSpiOpt(context.spiffeContext)
 
         override def callerId(): Optional[String] = call.callerId.toJava
-        override def contextId(): String = call.contextId
-        override def sessionId(): String = call.sessionId
+        override def contextId(): String = call.requireContextId()
+        override def sessionId(): String = call.requireSessionId()
       }
 
       val instance = wiredInstance("A2A Endpoint", a2aEndpointClass) {

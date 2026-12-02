@@ -5,6 +5,7 @@
 package akka.javasdk.a2a;
 
 import akka.annotation.InternalApi;
+import java.util.Optional;
 
 /**
  * Base class for A2A (Agent2Agent protocol) endpoints, annotated with {@link
@@ -48,7 +49,10 @@ public abstract class AbstractA2aEndpoint {
     this.context = context;
   }
 
-  /** Always available from {@link #onMessage}, not available from the constructor. */
+  /**
+   * Always available from {@link #onMessage} and {@link #getTask}, not available from the
+   * constructor.
+   */
   protected final A2aRequestContext requestContext() {
     if (context == null) {
       throw new IllegalStateException(
@@ -63,5 +67,15 @@ public abstract class AbstractA2aEndpoint {
    *
    * <p>Throwing an exception gives the caller an internal error without details.
    */
-  public abstract A2aReply onMessage(A2aMessage message);
+  public abstract A2aResponse onMessage(A2aMessage message);
+
+  /**
+   * Read a task by its id. Empty when there is no task with the id. Empty by default.
+   *
+   * <p>Any caller that the ACL allows can ask for any task id. Throwing an exception gives the
+   * caller an internal error without details.
+   */
+  public Optional<A2aTask> getTask(String taskId) {
+    return Optional.empty();
+  }
 }

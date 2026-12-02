@@ -23,6 +23,6 @@ final class TestRequestContext(call: A2aEndpointDescriptorFactory.CallContext) e
   override def allRequestHeaders(): util.List[HttpHeader] = util.List.of()
   override def getSpiffeContext(): Optional[SpiffeContext] = Optional.empty()
   override def callerId(): Optional[String] = Optional.ofNullable(call.callerId.orNull)
-  override def contextId(): String = call.contextId
-  override def sessionId(): String = call.sessionId
+  override def contextId(): String = call.requireContextId()
+  override def sessionId(): String = call.requireSessionId()
 }

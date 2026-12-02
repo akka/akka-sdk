@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The answer of an A2A endpoint to a message.
+ * The answer of an A2A endpoint to a message, without a task.
  *
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  */
-public record A2aReply(List<A2aPart> parts, Map<String, Object> metadata) {
+public record A2aReply(List<A2aPart> parts, Map<String, Object> metadata) implements A2aResponse {
 
   /** A reply with one text part. */
   public static A2aReply text(String text) {

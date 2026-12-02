@@ -5,11 +5,19 @@
 package akkajavasdk.components.a2a;
 
 import akka.javasdk.a2a.A2aMessage;
+import akka.javasdk.a2a.A2aPart;
 import akka.javasdk.a2a.A2aReply;
+import akka.javasdk.a2a.A2aResponse;
+import akka.javasdk.a2a.A2aTask;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @A2aEndpoint(
     path = "/a2a/test",
@@ -29,11 +37,26 @@ import akka.javasdk.annotations.a2a.A2aSkill;
 @Acl(allow = @Acl.Matcher(principal = Acl.Principal.ALL))
 public class TestA2aEndpoint extends AbstractA2aEndpoint {
 
+  private static final Map<String, A2aTask> tasks = new ConcurrentHashMap<>();
+
   @Override
-  public A2aReply onMessage(A2aMessage message) {
+  public A2aResponse onMessage(A2aMessage message) {
     if (message.text().equals("fail")) {
       throw new IllegalStateException("the endpoint failed");
     }
+
+    if (message.text().equals("task")) {
+      var task =
+          new A2aTask(
+              UUID.randomUUID().toString(),
+              message.contextId(),
+              new A2aTask.Status(A2aTask.State.WORKING, List.of(A2aPart.text("working on it"))),
+              List.of(),
+              Map.of());
+      tasks.put(task.taskId(), task);
+      return task;
+    }
+
     return A2aReply.text(
         "echo: "
             + message.text()
@@ -43,5 +66,20 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
             + requestContext().sessionId()
             + "|caller="
             + requestContext().callerId().orElse("none"));
+  }
+
+  @Override
+  public Optional<A2aTask> getTask(String taskId) {
+    return Optional.ofNullable(tasks.get(taskId))
+        .map(
+            task ->
+                new A2aTask(
+                    task.taskId(),
+                    task.contextId(),
+                    new A2aTask.Status(A2aTask.State.COMPLETED, List.of()),
+                    List.of(
+                        new A2aTask.Artifact(
+                            "a1", Optional.of("result"), List.of(A2aPart.text("the result")))),
+                    task.metadata()));
   }
 }

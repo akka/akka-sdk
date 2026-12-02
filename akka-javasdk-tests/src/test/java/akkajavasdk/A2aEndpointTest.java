@@ -31,6 +31,18 @@ public class A2aEndpointTest extends TestKitSupport {
             + "\"}]"
             + contextField
             + "}}}";
+    return post(path, body);
+  }
+
+  private JsonNode getTask(String path, String taskId) {
+    var body =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{\"id\":\""
+            + taskId
+            + "\"}}";
+    return post(path, body);
+  }
+
+  private JsonNode post(String path, String body) {
     var response =
         httpClient
             .POST(path)
@@ -105,6 +117,26 @@ public class A2aEndpointTest extends TestKitSupport {
     var second = replyText(sendMessage("/a2a/test", "hello", "ctx-1"));
     assertThat(first).endsWith("|caller=none");
     assertThat(first.split("\\|session=")[1]).isNotEqualTo(second.split("\\|session=")[1]);
+  }
+
+  @Test
+  public void pollATaskToCompletion() {
+    var started = sendMessage("/a2a/test", "task", "ctx-1").get("result").get("task");
+    assertThat(started.get("contextId").asText()).isEqualTo("ctx-1");
+    assertThat(started.get("status").get("state").asText()).isEqualTo("TASK_STATE_WORKING");
+
+    var taskId = started.get("id").asText();
+    var completed = getTask("/a2a/test", taskId).get("result");
+    assertThat(completed.get("id").asText()).isEqualTo(taskId);
+    assertThat(completed.get("status").get("state").asText()).isEqualTo("TASK_STATE_COMPLETED");
+    var artifact = completed.get("artifacts").get(0);
+    assertThat(artifact.get("parts").get(0).get("text").asText()).isEqualTo("the result");
+  }
+
+  @Test
+  public void answerUnknownTaskWithTaskNotFound() {
+    var response = getTask("/a2a/test", "unknown");
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
   }
 
   @Test

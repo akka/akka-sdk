@@ -688,17 +688,17 @@
         <dependency>
             <groupId>io.akka</groupId>
             <artifactId>akka-runtime-core_2.13</artifactId>
-            <version>1.7.8-48-6aed4873-SNAPSHOT</version>
+            <version>1.7.8-49-91f1d2c0-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>io.akka</groupId>
             <artifactId>akka-runtime-dev_2.13</artifactId>
-            <version>1.7.8-48-6aed4873-SNAPSHOT</version>
+            <version>1.7.8-49-91f1d2c0-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>io.akka</groupId>
             <artifactId>akka-sdk-spi_2.13</artifactId>
-            <version>1.7.8-48-6aed4873-SNAPSHOT</version>
+            <version>1.7.8-49-91f1d2c0-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>io.grpc</groupId>
