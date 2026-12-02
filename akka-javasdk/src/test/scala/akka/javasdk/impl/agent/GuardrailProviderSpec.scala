@@ -687,6 +687,17 @@ class GuardrailProviderSpec
         3.seconds)
       capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp")
 
+      // a server of the configuration, with its name
+      capturedToolCallContext = null
+      Await.result(
+        spiGuardrail.decide(
+          toolCallContext(
+            "some-tool",
+            new SpiGuardrail.ToolOrigin.RemoteMcp("https://tools.example.com", Some("tools")))),
+        3.seconds)
+      capturedToolCallContext.origin shouldBe
+      new ToolCallGuardrail.ToolOrigin.RemoteMcp("https://tools.example.com", java.util.Optional.of("tools"))
+
       capturedToolCallContext = null
       Await.result(
         spiGuardrail.decide(toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteA2a("claims", "lookup"))),
@@ -727,6 +738,10 @@ class GuardrailProviderSpec
       "RemoteMcp[endpoint=https://example.com:8443/mcp/sse]"
       render("http://exa mple.com/mcp") shouldBe "RemoteMcp[endpoint=<invalid URI>]"
       render("user:secret@localhost:8080/mcp?api_key=abc") shouldBe "RemoteMcp[endpoint=localhost:8080/mcp]"
+      new ToolCallGuardrail.ToolOrigin.RemoteMcp(
+        "https://tools.example.com",
+        java.util.Optional.of("tools")).toString shouldBe
+      "RemoteMcp[endpoint=https://tools.example.com, serverName=tools]"
     }
 
     "give an MCP endpoint the ToolCallGuardrails of each tool by name" in {

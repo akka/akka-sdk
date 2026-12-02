@@ -1155,7 +1155,12 @@ private[impl] final class AgentImpl(
             case reason: ToolCallExecutionFailure =>
               new ToolCallExecutionException(exc.getMessage, reason.toolName, exc.cause)
             case reason: McpToolCallExecutionFailure =>
-              new McpToolCallExecutionException(exc.getMessage, reason.toolName, reason.endpoint, exc.cause)
+              new McpToolCallExecutionException(
+                exc.getMessage,
+                reason.toolName,
+                reason.endpoint,
+                reason.serverName.toJava,
+                exc.cause)
 
             case reason: GuardrailFailure =>
               new Guardrail.GuardrailException(reason.explanation, exc.cause)
