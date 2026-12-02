@@ -34,6 +34,7 @@ import akka.javasdk.agent.ToolCallGuardrail
 import akka.runtime.sdk.spi.SpiAgent
 import akka.runtime.sdk.spi.SpiGuardrail
 import akka.runtime.sdk.spi.SpiJsonSchema
+import com.typesafe.config.Config
 import com.typesafe.config.ConfigException
 import com.typesafe.config.ConfigFactory
 import io.opentelemetry.api.OpenTelemetry
@@ -110,7 +111,8 @@ object GuardrailProviderSpec {
 
   private def toolCallContext(
       toolName: String,
-      origin: SpiGuardrail.ToolOrigin = SpiGuardrail.ToolOrigin.FunctionTool): SpiGuardrail.ToolCallContext =
+      origin: SpiGuardrail.ToolOrigin = SpiGuardrail.ToolOrigin.FunctionTool,
+      priorDecisions: Seq[SpiGuardrail.PriorDecision] = Nil): SpiGuardrail.ToolCallContext =
     new SpiGuardrail.ToolCallContext(
       toolName = toolName,
       toolCallId = "call-1",
@@ -118,7 +120,8 @@ object GuardrailProviderSpec {
       agentId = "tool-agent",
       sessionId = "session-1",
       origin = origin,
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = priorDecisions)
 
   // A ToolOrigin that this SDK does not know.
   private def unknownToolOrigin: SpiGuardrail.ToolOrigin = {
@@ -184,7 +187,8 @@ object GuardrailProviderSpec {
   private def agentResponseContext(
       response: String,
       thinking: Option[String] = None,
-      attributes: Map[String, AnyRef] = Map.empty): SpiGuardrail.AgentResponseContext =
+      attributes: Map[String, AnyRef] = Map.empty,
+      priorDecisions: Seq[SpiGuardrail.PriorDecision] = Nil): SpiGuardrail.AgentResponseContext =
     new SpiGuardrail.AgentResponseContext(
       response = response,
       thinking = thinking,
@@ -192,16 +196,84 @@ object GuardrailProviderSpec {
       agentId = "model-agent",
       sessionId = "session-1",
       modelName = "test-model",
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = priorDecisions)
 
-  private def modelCallContext(messages: Seq[SpiAgent.ContextMessage]): SpiGuardrail.ModelCallContext =
+  private def modelCallContext(
+      messages: Seq[SpiAgent.ContextMessage],
+      priorDecisions: Seq[SpiGuardrail.PriorDecision] = Nil): SpiGuardrail.ModelCallContext =
     new SpiGuardrail.ModelCallContext(
       systemMessage = "system prompt",
       messages = messages,
       agentId = "model-agent",
       sessionId = "session-1",
       modelName = "test-model",
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = priorDecisions)
+
+  private val mcpEndpoint = "http://example.com/mcp"
+
+  // An Allow before a model call and a report-only Deny before an MCP tool call.
+  private val spiPriorDecisions: Seq[SpiGuardrail.PriorDecision] = Seq(
+    new SpiGuardrail.PriorDecision(
+      name = "model guard",
+      category = "MODEL_POLICY",
+      boundary = SpiGuardrail.Boundary.BeforeModelCall,
+      decision = new SpiGuardrail.Allow("ok"),
+      reportOnly = false,
+      toolCall = None),
+    new SpiGuardrail.PriorDecision(
+      name = "tool guard",
+      category = "TOOL_POLICY",
+      boundary = SpiGuardrail.Boundary.BeforeToolCall,
+      decision = new SpiGuardrail.Deny("bad"),
+      reportOnly = true,
+      toolCall = Some(
+        new SpiGuardrail.PriorDecision.ToolCall("id-1", "search", new SpiGuardrail.ToolOrigin.RemoteMcp(mcpEndpoint)))))
+
+  private val expectedPriorDecisions: Seq[Guardrail.PriorDecision] = Seq(
+    new Guardrail.PriorDecision(
+      "model guard",
+      "MODEL_POLICY",
+      Guardrail.PriorDecision.Boundary.BEFORE_MODEL_CALL,
+      new Decision.Allow("ok"),
+      false,
+      java.util.Optional.empty()),
+    new Guardrail.PriorDecision(
+      "tool guard",
+      "TOOL_POLICY",
+      Guardrail.PriorDecision.Boundary.BEFORE_TOOL_CALL,
+      new Decision.Deny("bad"),
+      true,
+      java.util.Optional.of(
+        new Guardrail.PriorDecision.ToolCall(
+          "id-1",
+          "search",
+          new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcpEndpoint)))))
+
+  // A prior decision before a tool call with the given decision and origin.
+  private def spiPriorDecision(
+      decision: SpiGuardrail.Decision,
+      origin: SpiGuardrail.ToolOrigin = SpiGuardrail.ToolOrigin.FunctionTool): SpiGuardrail.PriorDecision =
+    new SpiGuardrail.PriorDecision(
+      name = "tool guard",
+      category = "TOOL_POLICY",
+      boundary = SpiGuardrail.Boundary.BeforeToolCall,
+      decision = decision,
+      reportOnly = true,
+      toolCall = Some(new SpiGuardrail.PriorDecision.ToolCall("id-1", "search", origin)))
+
+  // Binds the given guard class of this spec to the agent "prior-agent".
+  private def priorAgentConfig(guardClass: String): Config =
+    ConfigFactory.parseString(s"""
+      akka.javasdk.agent.guardrails {
+        "prior guard" {
+          class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$$guardClass"
+          agents = ["prior-agent"]
+          category = MODEL_POLICY
+        }
+      }
+    """)
 
   private def spiUserMessage(text: String): SpiAgent.ContextMessage =
     new SpiAgent.ContextMessage.UserMessage(Seq(new SpiAgent.TextMessageContent(text)), sanitized = false)
@@ -344,6 +416,39 @@ class GuardrailProviderSpec
     with OptionValues
     with LogCapturing {
   import GuardrailProviderSpec._
+
+  // The prior decisions that a ModelCallGuardrail sees for the given SPI history.
+  private def modelCallPriorDecisions(
+      priorDecisions: Seq[SpiGuardrail.PriorDecision]): java.util.List[Guardrail.PriorDecision] = {
+    val provider = new GuardrailProvider(system, priorAgentConfig("CapturingModelCallGuard"), testTracerFactory)
+    val spiGuardrail = provider.agentGuardrails("prior-agent", role = None).guardrails.modelCallGuardrails.head
+
+    capturedModelCallContext = null
+    Await.result(spiGuardrail.decide(modelCallContext(toolRoundMessages, priorDecisions)), 3.seconds)
+    capturedModelCallContext.priorDecisions()
+  }
+
+  // The prior decisions that a ToolCallGuardrail sees for the given SPI history.
+  private def toolCallPriorDecisions(
+      priorDecisions: Seq[SpiGuardrail.PriorDecision]): java.util.List[Guardrail.PriorDecision] = {
+    val provider = new GuardrailProvider(system, priorAgentConfig("CapturingToolCallGuard"), testTracerFactory)
+    val spiGuardrail = provider.agentGuardrails("prior-agent", role = None).toolCallGuardrails("some-tool").head
+
+    capturedToolCallContext = null
+    Await.result(spiGuardrail.decide(toolCallContext("some-tool", priorDecisions = priorDecisions)), 3.seconds)
+    capturedToolCallContext.priorDecisions()
+  }
+
+  // The prior decisions that an AgentResponseGuardrail sees for the given SPI history.
+  private def agentResponsePriorDecisions(
+      priorDecisions: Seq[SpiGuardrail.PriorDecision]): java.util.List[Guardrail.PriorDecision] = {
+    val provider = new GuardrailProvider(system, priorAgentConfig("CapturingResponseGuard"), testTracerFactory)
+    val spiGuardrail = provider.agentGuardrails("prior-agent", role = None).guardrails.agentResponseGuardrails.head
+
+    capturedResponseContext = null
+    Await.result(spiGuardrail.decide(agentResponseContext("reply", priorDecisions = priorDecisions)), 3.seconds)
+    capturedResponseContext.priorDecisions()
+  }
 
   "The GuardrailProvider" should {
     "validate" in {
@@ -555,7 +660,8 @@ class GuardrailProviderSpec
         agentId = "tool-agent",
         sessionId = "session-1",
         origin = SpiGuardrail.ToolOrigin.FunctionTool,
-        telemetryContext = Context.root())
+        telemetryContext = Context.root(),
+        priorDecisions = Nil)
 
       val decision = Await.result(spiGuardrail.decide(withoutId), 3.seconds)
       reasonOf(decision) shouldBe "tool-agent|some-tool||{}|session-1|FunctionTool[]"
@@ -2277,6 +2383,56 @@ class GuardrailProviderSpec
         spiGuard.settings.name shouldBe "default model-call jailbreak"
         spiGuard.datasetResourceDir shouldBe "guardrail/jailbreak"
         spiGuard.threshold shouldBe 0.75
+      }
+    }
+
+    "map the prior decisions of a model call context" in {
+      modelCallPriorDecisions(spiPriorDecisions).asScala.toSeq shouldBe expectedPriorDecisions
+    }
+
+    "map the prior decisions of a tool call context" in {
+      toolCallPriorDecisions(spiPriorDecisions).asScala.toSeq shouldBe expectedPriorDecisions
+    }
+
+    "map the prior decisions of an agent response context" in {
+      agentResponsePriorDecisions(spiPriorDecisions).asScala.toSeq shouldBe expectedPriorDecisions
+    }
+
+    "map a prior Fail without its cause" in {
+      val spiFail = new SpiGuardrail.Fail("boom", Some(new IllegalStateException("boom")))
+
+      val fail = modelCallPriorDecisions(Seq(spiPriorDecision(spiFail))).get(0).decision().asInstanceOf[Decision.Fail]
+      fail.reason() shouldBe "boom"
+      fail.cause() shouldBe null
+    }
+
+    "map the A2A origin of a prior decision to Unknown" in {
+      val a2aOrigin = new SpiGuardrail.ToolOrigin.RemoteA2a("remote-agent", "skill-1")
+
+      val prior = toolCallPriorDecisions(Seq(spiPriorDecision(new SpiGuardrail.Allow(""), a2aOrigin))).get(0)
+      prior.toolCall().get().origin() shouldBe new ToolCallGuardrail.ToolOrigin.Unknown()
+    }
+
+    "map each known boundary of a prior decision" in {
+      GuardrailProvider.toBoundary(SpiGuardrail.Boundary.BeforeModelCall) shouldBe
+      Guardrail.PriorDecision.Boundary.BEFORE_MODEL_CALL
+      GuardrailProvider.toBoundary(SpiGuardrail.Boundary.BeforeToolCall) shouldBe
+      Guardrail.PriorDecision.Boundary.BEFORE_TOOL_CALL
+      GuardrailProvider.toBoundary(SpiGuardrail.Boundary.BeforeAgentResponse) shouldBe
+      Guardrail.PriorDecision.Boundary.BEFORE_AGENT_RESPONSE
+    }
+
+    "map an unknown boundary of a prior decision to UNKNOWN" in {
+      GuardrailProvider.toBoundary(null) shouldBe Guardrail.PriorDecision.Boundary.UNKNOWN
+    }
+
+    "give an unmodifiable list of prior decisions" in {
+      val priorDecisionsOf: Seq[Seq[SpiGuardrail.PriorDecision] => java.util.List[Guardrail.PriorDecision]] =
+        Seq(modelCallPriorDecisions, toolCallPriorDecisions, agentResponsePriorDecisions)
+
+      priorDecisionsOf.foreach { priorDecisions =>
+        val decisions = priorDecisions(spiPriorDecisions)
+        an[UnsupportedOperationException] should be thrownBy decisions.add(expectedPriorDecisions.head)
       }
     }
 
