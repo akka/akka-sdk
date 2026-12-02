@@ -124,21 +124,23 @@ object GuardrailProviderSpec {
       priorDecisions = priorDecisions)
 
   // A ToolOrigin that this SDK does not know.
-  private def unknownToolOrigin: SpiGuardrail.ToolOrigin = {
+  private def unknownToolOrigin: SpiGuardrail.ToolOrigin =
+    unknownInstance(classOf[SpiGuardrail.ToolOrigin])
+
+  // A Boundary that this SDK does not know.
+  private def unknownBoundary: SpiGuardrail.Boundary =
+    unknownInstance(classOf[SpiGuardrail.Boundary])
+
+  private def unknownInstance[T](spiType: Class[T]): T = {
     val handler: InvocationHandler = (proxy: AnyRef, method: Method, args: Array[AnyRef]) =>
       method.getName match {
         case "equals"   => Boolean.box(proxy eq args(0))
         case "hashCode" => Int.box(System.identityHashCode(proxy))
-        case "toString" => "unknown ToolOrigin"
+        case "toString" => s"unknown ${spiType.getSimpleName}"
         case other      => throw new UnsupportedOperationException(other)
       }
 
-    Proxy
-      .newProxyInstance(
-        classOf[SpiGuardrail.ToolOrigin].getClassLoader,
-        Array(classOf[SpiGuardrail.ToolOrigin]),
-        handler)
-      .asInstanceOf[SpiGuardrail.ToolOrigin]
+    spiType.cast(Proxy.newProxyInstance(spiType.getClassLoader, Array[Class[_]](spiType), handler))
   }
 
   private def reasonOf(decision: SpiGuardrail.Decision): String =
@@ -2431,7 +2433,7 @@ class GuardrailProviderSpec
     }
 
     "map an unknown boundary of a prior decision to UNKNOWN" in {
-      GuardrailProvider.toBoundary(null) shouldBe Guardrail.PriorDecision.Boundary.UNKNOWN
+      GuardrailProvider.toBoundary(unknownBoundary) shouldBe Guardrail.PriorDecision.Boundary.UNKNOWN
     }
 
     "give an unmodifiable list of prior decisions" in {
