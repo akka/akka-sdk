@@ -140,6 +140,14 @@ public class A2aEndpointTest extends TestKitSupport {
   }
 
   @Test
+  public void failToReadContextIdAndSessionIdInGetTask() {
+    var task = getTask("/a2a/test", "request-context").get("result");
+    var text = task.get("artifacts").get(0).get("parts").get(0).get("text").asText();
+    assertThat(text)
+        .isEqualTo("caller=none|context=IllegalStateException|session=IllegalStateException");
+  }
+
+  @Test
   public void hideFailureOfEndpoint() {
     var response = sendMessage("/a2a/test", "fail", null);
     assertThat(response.get("error").get("code").asInt()).isEqualTo(-32603);

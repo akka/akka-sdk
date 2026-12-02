@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 @A2aEndpoint(
     path = "/a2a/test",
@@ -70,6 +71,24 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
 
   @Override
   public Optional<A2aTask> getTask(String taskId) {
+    if (taskId.equals("request-context")) {
+      var text =
+          "caller="
+              + requestContext().callerId().orElse("none")
+              + "|context="
+              + valueOrExceptionName(() -> requestContext().contextId())
+              + "|session="
+              + valueOrExceptionName(() -> requestContext().sessionId());
+
+      return Optional.of(
+          new A2aTask(
+              taskId,
+              "ctx-1",
+              new A2aTask.Status(A2aTask.State.COMPLETED, List.of()),
+              List.of(new A2aTask.Artifact("a1", Optional.empty(), List.of(A2aPart.text(text)))),
+              Map.of()));
+    }
+
     return Optional.ofNullable(tasks.get(taskId))
         .map(
             task ->
@@ -81,5 +100,13 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
                         new A2aTask.Artifact(
                             "a1", Optional.of("result"), List.of(A2aPart.text("the result")))),
                     task.metadata()));
+  }
+
+  private static String valueOrExceptionName(Supplier<String> value) {
+    try {
+      return value.get();
+    } catch (RuntimeException e) {
+      return e.getClass().getSimpleName();
+    }
   }
 }
