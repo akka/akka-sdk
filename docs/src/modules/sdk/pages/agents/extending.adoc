@@ -185,7 +185,7 @@ These rules apply:
 * A request to a server that the configuration does not define fails.
 * An agent with a deprecated `TextGuardrail` for MCP tools cannot use a server of the configuration. Use a `ToolCallGuardrail` instead.
 
-With `type = workload-identity`, the runtime sends the workload identity token of your service as a bearer token. Mount the token for the name of the server in the service descriptor, as described in <<Authenticating to a remote A2A agent with workload identity>>. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent and a remote MCP server with the same name use the same token. A local run and a test have no workload identity token, so set the type from an environment variable there.
+With `type = workload-identity`, the runtime sends the workload identity token of your service as a bearer token. Mount the token for the name of the server in the service descriptor, as described in <<Authenticating to a remote A2A agent with workload identity>>. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent and a remote MCP server with the same name use the same token. A local run has no workload identity token, so set the type from an environment variable there. In a test with the TestKit, the service starts without the token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
 
 [#returning_images_or_pdfs]
 == Returning images or PDFs from a function tool

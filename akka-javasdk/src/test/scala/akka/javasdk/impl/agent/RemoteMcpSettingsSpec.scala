@@ -85,5 +85,12 @@ class RemoteMcpSettingsSpec extends AnyWordSpec with Matchers {
         "must be greater than zero")
       invalid("""tools = "https://tools.example.com/mcp" """) should include("must be a configuration section")
     }
+
+    "leave out a bearer token without a value in a test" in {
+      val config = ConfigFactory.parseString(
+        """akka.javasdk.agent.mcp-client.servers.tools { url = "https://tools.example.com/mcp", auth { type = bearer } }""")
+      an[IllegalArgumentException] should be thrownBy RemoteMcpSettings.fromConfig(config)
+      RemoteMcpSettings.fromConfig(config, testMode = true)("tools").auth shouldBe SpiRemoteClientAuth.NoAuth
+    }
   }
 }

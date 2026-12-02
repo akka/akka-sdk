@@ -22,14 +22,14 @@ private[impl] object RemoteMcpSettings {
 
   private val servers = new RemoteClientConfig("remote MCP server", "akka.javasdk.agent.mcp-client.servers")
 
-  def fromConfig(applicationConf: Config): Map[String, SpiMcpClientSettings] =
+  def fromConfig(applicationConf: Config, testMode: Boolean = false): Map[String, SpiMcpClientSettings] =
     servers
       .sections(applicationConf)
-      .collect { case (name, c) if c.hasPath("url") => name -> serverSettings(name, c) }
+      .collect { case (name, c) if c.hasPath("url") => name -> serverSettings(name, c, testMode) }
       .toMap
 
-  private def serverSettings(name: String, c: Config): SpiMcpClientSettings = {
-    val auth = servers.auth(name, c)
+  private def serverSettings(name: String, c: Config, testMode: Boolean): SpiMcpClientSettings = {
+    val auth = servers.auth(name, c, testMode)
     servers.url(name, c, "url", auth)
     val url = c.getString("url")
     // With the legacy SSE transport the server chooses the URL that requests go to.
