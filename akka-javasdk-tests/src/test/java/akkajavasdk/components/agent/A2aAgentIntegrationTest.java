@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -160,7 +161,14 @@ public class A2aAgentIntegrationTest extends TestKitSupport {
 
   @Test
   public void shouldNotCombineTheSkillsWithALegacyModelGuardrail() {
-    modelCallsLookupSkill("status of claim 42", "claim 42");
+    var modelCalls = new AtomicInteger();
+    testModelProvider
+        .whenMessage(
+            s -> {
+              modelCalls.incrementAndGet();
+              return true;
+            })
+        .reply(new AiResponse("no skills"));
 
     assertThatThrownBy(
             () ->
@@ -171,6 +179,8 @@ public class A2aAgentIntegrationTest extends TestKitSupport {
                     .invoke("status of claim 42"))
         .isInstanceOf(RuntimeException.class);
 
+    // the request is rejected before the model sees it, and not sent without the skills
+    assertThat(modelCalls).hasValue(0);
     assertThat(received).isEmpty();
   }
 

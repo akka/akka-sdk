@@ -12,7 +12,7 @@ import scala.jdk.DurationConverters._
 import scala.util.control.NonFatal
 
 import akka.annotation.InternalApi
-import akka.runtime.sdk.spi.SpiA2aAuth
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import akka.runtime.sdk.spi.SpiA2aClientSettings
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigUtil
@@ -29,6 +29,9 @@ import com.typesafe.config.ConfigValueType
 private[impl] object RemoteA2aSettings {
 
   private val AgentsPath = "akka.javasdk.agent.a2a-client.agents"
+
+  // host or host:port, without a scheme, a path or a wildcard
+  private val HostPattern = """([^\s/:*?#@\[\]]+|\[[0-9a-fA-F:.]+\])(:\d{1,5})?""".r
 
   def fromConfig(applicationConf: Config): Map[String, SpiA2aClientSettings] =
     if (!applicationConf.hasPath(AgentsPath)) Map.empty
@@ -60,16 +63,24 @@ private[impl] object RemoteA2aSettings {
     val uri =
       try Some(new URI(cardUrl))
       catch { case NonFatal(_) => None }
-    if (!uri.exists(u =>
-        u.getHost != null && Option(u.getScheme).exists(s =>
-          s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"))))
+    // getHost is null for a host with an underscore, such as a compose service name, so the authority is checked too
+    val scheme = uri.flatMap(u => Option(u.getScheme)).map(_.toLowerCase(Locale.ROOT))
+    if (!(scheme.exists(s => s == "http" || s == "https") &&
+      uri.exists(u => u.getHost != null || Option(u.getRawAuthority).exists(_.nonEmpty))))
       throw invalid(name, s"[${keyPath(name, "card-url")}] must be an http or https URL")
 
-    new SpiA2aClientSettings(cardUrl, auth(name, c), allowedHosts(name, c), requestTimeout(name, c))
+    val agentAuth = auth(name, c)
+    if (scheme.contains("http") && agentAuth != SpiRemoteClientAuth.NoAuth)
+      throw invalid(
+        name,
+        s"[${keyPath(name, "auth")}] sets credentials, which only go over HTTPS, " +
+        s"but [${keyPath(name, "card-url")}] is not an https URL")
+
+    new SpiA2aClientSettings(cardUrl, agentAuth, allowedHosts(name, c), requestTimeout(name, c))
   }
 
-  private def auth(name: String, c: Config): SpiA2aAuth =
-    if (!c.hasPath("auth")) SpiA2aAuth.NoAuth
+  private def auth(name: String, c: Config): SpiRemoteClientAuth =
+    if (!c.hasPath("auth")) SpiRemoteClientAuth.NoAuth
     else {
       val a = c.getConfig("auth")
       def required(key: String): String = {
@@ -79,9 +90,9 @@ private[impl] object RemoteA2aSettings {
         value
       }
       required("type").toLowerCase(Locale.ROOT) match {
-        case "none"   => SpiA2aAuth.NoAuth
-        case "bearer" => new SpiA2aAuth.Bearer(required("token"))
-        case "header" => new SpiA2aAuth.Header(required("header-name"), required("header-value"))
+        case "none"   => SpiRemoteClientAuth.NoAuth
+        case "bearer" => new SpiRemoteClientAuth.Bearer(required("token"))
+        case "header" => new SpiRemoteClientAuth.Header(required("header-name"), required("header-value"))
         case other =>
           throw invalid(name, s"[${keyPath(name, "auth.type")}] is [$other], expected none, bearer or header")
       }
@@ -93,7 +104,7 @@ private[impl] object RemoteA2aSettings {
       c.getStringList("allowed-hosts").asScala.toSeq.map(_.trim).toSet.map(checkedHost(name, _))
 
   private def checkedHost(name: String, entry: String): String = {
-    if (entry.isEmpty || entry.exists(ch => ch == '/' || ch.isWhitespace))
+    if (!HostPattern.matches(entry))
       throw invalid(
         name,
         s"an entry of [${keyPath(name, "allowed-hosts")}] must be a host or host:port, without a scheme or a path")

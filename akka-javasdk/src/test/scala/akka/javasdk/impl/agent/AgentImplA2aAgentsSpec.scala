@@ -116,6 +116,14 @@ class AgentImplA2aAgentsSpec extends AnyWordSpec with Matchers {
       e.getMessage should include("card-url")
     }
 
+    "fail for the same agent added twice" in {
+      val e = the[IllegalArgumentException] thrownBy AgentImpl.validateA2aAgentsConfigured(
+        Seq(RemoteA2aAgent.named("claims"), RemoteA2aAgent.named("claims")),
+        config,
+        "my-agent")
+      e.getMessage should (include("claims") and include("more than once"))
+    }
+
     "fail for an agent that is not configured" in {
       an[IllegalArgumentException] should be thrownBy AgentImpl.validateA2aAgentsConfigured(
         Seq(RemoteA2aAgent.named("unknown")),

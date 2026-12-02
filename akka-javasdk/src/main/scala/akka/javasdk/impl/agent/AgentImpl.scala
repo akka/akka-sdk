@@ -474,11 +474,19 @@ private[impl] object AgentImpl {
       case other => throw new IllegalArgumentException(s"Unsupported remote mcp tools impl $other")
     }
 
-  /** Fails when a remote A2A agent has no card URL in the configuration of the service. */
+  private[impl] def validateA2aAgentNames(remoteA2aAgents: Seq[RemoteA2aAgent]): Unit =
+    remoteA2aAgents
+      .collect { case a: RemoteA2aAgentImpl => a.name }
+      .groupBy(identity)
+      .collectFirst { case (name, names) if names.size > 1 => name }
+      .foreach(name => throw new IllegalArgumentException(s"The remote A2A agent [$name] is added more than once"))
+
+  /** Fails when a remote A2A agent is added twice or has no card URL in the configuration of the service. */
   private[impl] def validateA2aAgentsConfigured(
       remoteA2aAgents: Seq[RemoteA2aAgent],
       applicationConfig: Config,
-      componentId: String): Unit =
+      componentId: String): Unit = {
+    validateA2aAgentNames(remoteA2aAgents)
     remoteA2aAgents.foreach {
       case remoteA2a: RemoteA2aAgentImpl =>
         val path = ConfigUtil.joinPath("akka", "javasdk", "agent", "a2a-client", "agents", remoteA2a.name, "card-url")
@@ -488,6 +496,7 @@ private[impl] object AgentImpl {
             s"Set [$path] in the configuration of the service.")
       case _ => ()
     }
+  }
 
   /** The runtime has no model request with both the legacy model guardrails and remote A2A agents. */
   private[impl] def rejectLegacyGuardrailsWithA2aAgents(
@@ -495,17 +504,14 @@ private[impl] object AgentImpl {
       a2aAgentDescriptors: Seq[SpiAgent.A2aAgentDescriptor]): Unit =
     if (a2aAgentDescriptors.nonEmpty)
       throw new IllegalArgumentException(
-        s"Agent [$componentId] uses a remote A2A agent and a deprecated TextGuardrail on the model request. " +
+        s"Agent [$componentId] uses a remote A2A agent and a deprecated TextGuardrail for the model request or the " +
+        "model response, which includes the default jailbreak guardrail. " +
         "Use a ModelCallGuardrail and an AgentResponseGuardrail instead of the TextGuardrail.")
 
   private[impl] def toSpiA2aAgents(
       remoteA2aAgents: Seq[RemoteA2aAgent],
       guardrails: AgentGuardrails): Seq[SpiAgent.A2aAgentDescriptor] = {
-    remoteA2aAgents
-      .collect { case a: RemoteA2aAgentImpl => a.name }
-      .groupBy(identity)
-      .collectFirst { case (name, names) if names.size > 1 => name }
-      .foreach(name => throw new IllegalArgumentException(s"The remote A2A agent [$name] is added more than once"))
+    validateA2aAgentNames(remoteA2aAgents)
     remoteA2aAgents.map {
       case remoteA2a: RemoteA2aAgentImpl =>
         new SpiAgent.A2aAgentDescriptor(
@@ -876,6 +882,7 @@ private[impl] final class AgentImpl(
             val sessionMemoryClient = deriveSessionMemoryClient(req.memoryProvider, telemetryContext)
             val additionalContext = toSpiContextMessages(sessionMemoryClient.getHistory(sessionId))
             val mcpToolEndpoints = toSpiMcpEndpoints(req.mcpTools)
+            AgentImpl.validateA2aAgentsConfigured(req.a2aAgents, config, componentId)
             val a2aAgentDescriptors = AgentImpl.toSpiA2aAgents(req.a2aAgents, guardrails)
 
             val allToolClasses =

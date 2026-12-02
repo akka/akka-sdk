@@ -8,7 +8,7 @@ import java.time.Duration
 
 import scala.concurrent.duration.DurationInt
 
-import akka.runtime.sdk.spi.SpiA2aAuth
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import akka.runtime.sdk.spi.SpiDeployedEventingSettings
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3BucketConfig
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3PathAccessStyle
@@ -61,7 +61,7 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
                 request-timeout = 7s
               }
               keyed {
-                card-url = "http://localhost:8000/card"
+                card-url = "https://localhost:8000/card"
                 auth { type = header, header-name = "x-api-key", header-value = "k" }
               }
               "odd.name".card-url = "http://localhost:1/card"
@@ -74,13 +74,13 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
 
         val claims = agents("claims")
         claims.cardUrl shouldBe "https://claims.example.com/card"
-        claims.auth shouldBe new SpiA2aAuth.Bearer("from-the-environment")
+        claims.auth shouldBe new SpiRemoteClientAuth.Bearer("from-the-environment")
         claims.allowedHosts shouldBe Set("rpc.example.com", "other.example.com:8443")
         claims.requestTimeout shouldBe Some(7.seconds)
 
-        agents("keyed").auth shouldBe new SpiA2aAuth.Header("x-api-key", "k")
+        agents("keyed").auth shouldBe new SpiRemoteClientAuth.Header("x-api-key", "k")
         agents("keyed").requestTimeout shouldBe None
-        agents("odd.name").auth shouldBe SpiA2aAuth.NoAuth
+        agents("odd.name").auth shouldBe SpiRemoteClientAuth.NoAuth
       } finally {
         System.clearProperty("A2A_TEST_TOKEN")
         ConfigFactory.invalidateCaches()
@@ -119,8 +119,47 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       failure("auth { type = header, header-name = x }") should include("auth.header-value")
       failure("auth { type = bearer, token = \"\" }") should include("auth.token")
       failure("allowed-hosts = [\"https://other.example.com/path\"]") should include("allowed-hosts")
+      failure("allowed-hosts = [\"*.example.com\"]") should include("allowed-hosts")
+      failure("allowed-hosts = [\"rpc.example.com:84a3\"]") should include("allowed-hosts")
       failure("request-timeout = 0s") should include("request-timeout")
       failure("request-timeout = -1s") should include("request-timeout")
+    }
+
+    "accept hosts with a port, an underscore or an IPv6 address in allowed-hosts and the card URL" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "http://claims_agent:9000/card"
+            allowed-hosts = ["claims_agent:9000", "rpc.example.com", "[::1]:8443"]
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+      val claims = SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims")
+      claims.cardUrl shouldBe "http://claims_agent:9000/card"
+      claims.allowedHosts shouldBe Set("claims_agent:9000", "rpc.example.com", "[::1]:8443")
+    }
+
+    "fail at start for credentials with an http card URL, naming the keys and not the URL" in {
+      Seq("auth { type = bearer, token = SECRET-TOKEN }", "auth { type = header, header-name = x, header-value = y }")
+        .foreach { auth =>
+          val config = ConfigFactory
+            .parseString(s"""akka.javasdk.agent.a2a-client.agents.claims {
+              card-url = "http://claims.example.com/card"
+              $auth
+            }""")
+            .withFallback(ConfigFactory.load())
+          val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+          e.getMessage should (include("[claims]") and include("auth") and include("card-url") and include("HTTPS"))
+          (e.getMessage should not).include("claims.example.com")
+          (e.getMessage should not).include("SECRET")
+        }
+    }
+
+    "accept an http card URL without credentials" in {
+      val config = ConfigFactory
+        .parseString("""akka.javasdk.agent.a2a-client.agents.claims.card-url = "http://localhost:8000/card"""")
+        .withFallback(ConfigFactory.load())
+      SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
     }
 
     "not show the card URL when it is not valid" in {

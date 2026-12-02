@@ -933,13 +933,15 @@ public class TestKit {
 
     /**
      * Mock a remote A2A agent. The testkit serves its agent card and answers calls to its skills,
-     * and configures the agent name so that {@code RemoteA2aAgent.named(name)} reaches the mock.
+     * and configures the agent name so that {@code RemoteA2aAgent.named(name)} reaches the mock. A
+     * later mock with the same name replaces the earlier one.
      *
      * @param mock The mocked remote agent.
      * @return The updated settings.
      */
     public Settings withMockedA2aAgent(MockA2aAgent mock) {
       var newMocks = new ArrayList<>(a2aMocks);
+      newMocks.removeIf(existing -> existing.name().equals(mock.name()));
       newMocks.add(mock);
       return new Settings(
           serviceName,

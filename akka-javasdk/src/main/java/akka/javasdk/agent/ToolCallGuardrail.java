@@ -117,7 +117,10 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
     /** The id of the agent performing the tool call. */
     String agentId();
 
-    /** The name of the tool about to be called. For an MCP tool, the name on the MCP server. */
+    /**
+     * The name of the tool about to be called. For an MCP tool, the name on the MCP server. For a
+     * skill of a remote A2A agent, the skill id.
+     */
     String toolName();
 
     /**
