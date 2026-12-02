@@ -141,6 +141,54 @@ For an MCP tool, `toolName()` returns the name of the tool on the MCP server.
 If the `RemoteMcpTools` has a `ToolInterceptor`, the runtime evaluates the guardrail after `interceptRequest`.
 The guardrail then sees the arguments that the interceptor returns.
 
+== Prior decisions
+
+The `CallContext` of each guardrail interface has a `priorDecisions()` method. It returns the history of the interaction: the decisions that guardrails made at earlier evaluation points.
+An interaction is one agent request, or one model loop run of an autonomous agent. Each model loop run starts with an empty history.
+An evaluation point is one model call, one tool call, or one agent response.
+
+Each decision is a link:{attachmentsdir}/api/akka/javasdk/agent/Guardrail.PriorDecision.html[`Guardrail.PriorDecision`] with the guardrail name, the category, the evaluation point, the `Decision`, the `report-only` setting, and the tool call, if any.
+
+This guardrail denies the next model call after a denial in a configured category:
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/StickyDenyGuard.java[StickyDenyGuard.java]
+----
+include::example$doc-snippets/src/main/java/com/example/guardrail/StickyDenyGuard.java[tag=prior-decisions]
+----
+<1> Read the category from the `sticky-category` property of the guardrail's config section.
+<2> Go through the prior decisions of the interaction.
+<3> Deny the model call when a guardrail in that category denied earlier.
+
+Set the property in the guardrail's configuration:
+
+[source,conf,indent=0]
+.src/main/resources/application.conf
+----
+akka.javasdk.agent.guardrails {
+  "sticky deny guard" {
+    class = "com.example.guardrail.StickyDenyGuard"
+    agents = ["planner-agent"]
+    category = PROMPT_INJECTION
+    sticky-category = TOXIC
+  }
+}
+----
+
+The history holds all decisions: `Allow`, `Deny`, and `Fail`. It includes the decisions of guardrails with `report-only = true` or `fail-mode = fail-open`.
+A `Deny` from a guardrail with `report-only = false` ends the interaction. A `Fail` from such a guardrail with `fail-mode = fail-closed` also ends it.
+A `Deny` in the history therefore comes from a guardrail with `report-only = true`.
+
+The order of the history is as follows:
+
+* The oldest evaluation point is first.
+* The runtime sorts the decisions of one evaluation point by guardrail name.
+* The decisions of tool calls in the same model reply follow the order of the calls in that reply.
+
+The runtime evaluates all guardrails of one evaluation point concurrently, so a guardrail does not see decisions of its own evaluation point.
+The runtime also runs the tool calls of one model reply concurrently, so a guardrail does not see decisions of the other tool calls in the same reply.
+It sees the decisions of earlier model calls and of earlier rounds of tool calls.
+
 == Configuring guardrails
 
 You enable guardrails in configuration, so you can enforce at deployment time that certain guardrails are always active.
