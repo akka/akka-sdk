@@ -136,7 +136,7 @@ akka.javasdk.http-client.servers.claims {
   }
 }
 ----
-<1> `none`, `bearer`, `header`, or `workload-identity`. For `header`, set `header-name` and `header-value`.
+<1> `none`, `bearer`, `header`, `workload-identity`, `oauth-client-assertion` or `oauth-token-exchange`. For `header`, set `header-name` and `header-value`. For the last two, see xref:sdk:agents/extending.adoc#oauth_token_endpoint[Authenticating with an access token from a token endpoint].
 
 These rules apply:
 
