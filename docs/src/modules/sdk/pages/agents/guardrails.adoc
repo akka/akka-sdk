@@ -144,33 +144,40 @@ The guardrail then sees the arguments that the interceptor returns.
 == Prior decisions
 
 The `CallContext` of each guardrail interface has a `priorDecisions()` method. It returns the history of the interaction: the decisions that guardrails made at earlier evaluation points.
-An interaction is one agent request, or one model loop run of an autonomous agent. Each model loop run starts with an empty history.
+An interaction is one agent request, or one iteration of an autonomous agent. Each iteration starts with an empty history.
 An evaluation point is one model call, one tool call, or one agent response.
+An agent response ends the interaction, so the history holds no agent response decisions.
 
 Each decision is a link:{attachmentsdir}/api/akka/javasdk/agent/Guardrail.PriorDecision.html[`Guardrail.PriorDecision`] with the guardrail name, the category, the evaluation point, the `Decision`, the `report-only` setting, and the tool call, if any.
 
-This guardrail denies the next model call after a denial in a configured category:
+A message can be harmless alone and harmful together with another message.
+For example, one tool returns a diagnosis without a name.
+The user message or a second tool result holds the name of the patient.
+This guardrail stores its labels in the reason of its `Allow` decisions.
+It denies the model call when the labels together identify a patient:
 
 [source,java,indent=0]
-.{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/StickyDenyGuard.java[StickyDenyGuard.java]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/ReidentificationGuard.java[ReidentificationGuard.java]
 ----
-include::example$doc-snippets/src/main/java/com/example/guardrail/StickyDenyGuard.java[tag=prior-decisions]
+include::example$doc-snippets/src/main/java/com/example/guardrail/ReidentificationGuard.java[tag=prior-decisions]
 ----
-<1> Read the category from the `sticky-category` property of the guardrail's config section.
-<2> Go through the prior decisions of the interaction.
-<3> Deny the model call when a guardrail in that category denied earlier.
+<1> Read the name of the xref:sdk:agents/classifiers.adoc[classifier] from the guardrail's configuration. The classifier labels a text as `identity`, `diagnosis`, or neither.
+<2> Collect the labels from the reasons of the earlier `Allow` decisions of this guardrail.
+<3> Classify the messages that are new to this model call: the user message, or the tool results.
+<4> Deny the model call when the labels hold both an identity and a diagnosis.
+<5> Return `Decision.Allow` with the labels as the reason. The guardrail reads them on the next model call.
 
-Set the property in the guardrail's configuration:
+Set the classifier in the guardrail's configuration:
 
 [source,conf,indent=0]
 .src/main/resources/application.conf
 ----
 akka.javasdk.agent.guardrails {
-  "sticky deny guard" {
-    class = "com.example.guardrail.StickyDenyGuard"
+  "reidentification guard" {
+    class = "com.example.guardrail.ReidentificationGuard"
     agents = ["planner-agent"]
-    category = PROMPT_INJECTION
-    sticky-category = TOXIC
+    category = PII
+    classifier = "patient-data"
   }
 }
 ----

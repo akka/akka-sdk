@@ -107,15 +107,14 @@ public sealed interface Guardrail
 
   /**
    * A decision that a guardrail made at an earlier evaluation point of the same interaction. An
-   * interaction is one agent request, or one model loop run of an autonomous agent.
+   * interaction is one agent request, or one iteration of an autonomous agent.
    *
    * @param name the configured name of the guardrail
    * @param category the configured category of the guardrail
    * @param boundary the evaluation point of the decision
    * @param decision the decision of the guardrail
    * @param reportOnly true when the guardrail has {@code report-only = true}
-   * @param toolCall the tool call of a decision before a tool call, or before the message of a
-   *     {@code broadcast}, {@code direct}, or {@code submit_turn} tool call. Empty otherwise.
+   * @param toolCall the tool call of a decision before a tool call. Empty otherwise.
    */
   record PriorDecision(
       String name,
@@ -141,10 +140,7 @@ public sealed interface Guardrail
       /** Before a tool call. */
       BEFORE_TOOL_CALL,
 
-      /**
-       * Before the final agent reply, or before the message of a {@code broadcast}, {@code direct},
-       * or {@code submit_turn} tool call.
-       */
+      /** Before an agent response. A history holds no decisions of this evaluation point. */
       BEFORE_AGENT_RESPONSE,
 
       /** A boundary that this version of the SDK does not know. */
