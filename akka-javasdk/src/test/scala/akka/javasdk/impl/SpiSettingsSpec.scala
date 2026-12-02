@@ -113,7 +113,8 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         .resolve()
       val message = intercept[IllegalArgumentException](SdkRunner.extractSpiSettings(config)).getMessage
       message should include("akka.javasdk.agent.a2a-client.agents.claims.auth.type")
-      message should include("expected none, bearer, header or workload-identity")
+      message should include(
+        "expected none, bearer, header, workload-identity, oauth-client-assertion or oauth-token-exchange")
     }
 
     "have no remote A2A agents by default" in {
@@ -272,6 +273,64 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
 
       settings.httpServerSettings("api").url shouldBe "https://api.example.com"
       settings.httpServerSettings("api").auth shouldBe new SpiRemoteClientAuth.Bearer("t")
+    }
+
+    "read the auth types that get an access token from a token endpoint" in {
+      def auth(block: String, testMode: Boolean = false) = SdkRunner
+        .extractSpiSettings(
+          ConfigFactory
+            .parseString(s"""
+              akka.javasdk.agent.a2a-client.agents.claims {
+                card-url = "https://claims.example.com/card"
+                auth $block
+              }""")
+            .withFallback(ConfigFactory.load()),
+          testMode)
+        .a2aAgentSettings("claims")
+        .auth
+      def invalid(block: String): String = (the[IllegalArgumentException] thrownBy auth(block)).getMessage
+
+      auth("""{
+        type = oauth-client-assertion
+        token-endpoint = "https://login.example.com/tenant/oauth2/v2.0/token"
+        client-id = client-1
+        scope = "api://claims/.default"
+      }""") shouldBe new SpiRemoteClientAuth.OAuthClientAssertion(
+        "https://login.example.com/tenant/oauth2/v2.0/token",
+        "client-1",
+        Some("api://claims/.default"),
+        None)
+      auth("""{
+        type = oauth-token-exchange
+        token-endpoint = "https://sts.example.com/v1/token"
+        audience = "//iam.example.com/providers/akka"
+        resource = "https://claims.example.com"
+      }""") shouldBe new SpiRemoteClientAuth.OAuthTokenExchange(
+        "https://sts.example.com/v1/token",
+        "//iam.example.com/providers/akka",
+        None,
+        Some("https://claims.example.com"))
+
+      invalid("""{ type = oauth-client-assertion, token-endpoint = "https://login.example.com/token" }""") should
+      include("auth.client-id")
+      invalid("""{ type = oauth-token-exchange, token-endpoint = "https://sts.example.com/token" }""") should
+      include("auth.audience")
+      invalid("""{ type = oauth-token-exchange, audience = a }""") should include("auth.token-endpoint")
+
+      // the workload identity token only goes to a token endpoint on HTTPS, and the message has no URL
+      Seq("http://login.example.com/SECRET-TENANT/token", "login.example.com/SECRET-TENANT", "/SECRET-TENANT").foreach {
+        url =>
+          val message = invalid(s"""{ type = oauth-client-assertion, token-endpoint = "$url", client-id = c }""")
+          message should include("auth.token-endpoint")
+          message should include("must be an https URL")
+          (message should not).include("SECRET-TENANT")
+      }
+
+      // in a test, a value that is not set leaves the credentials out
+      auth(
+        """{ type = oauth-client-assertion, token-endpoint = "https://login.example.com/token" }""",
+        testMode = true) shouldBe
+      SpiRemoteClientAuth.NoAuth
     }
 
     "not show the card URL when it is not valid" in {
