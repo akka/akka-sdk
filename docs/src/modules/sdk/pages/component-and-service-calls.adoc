@@ -144,11 +144,14 @@ These rules apply:
 * The `url` must not have a query or a fragment. With credentials, it must be an `https` URL.
 * The credentials replace a header of the same name that you add to a request.
 * A failure for an error response names the server and does not hold the URL of the request.
-* The client only adds the credentials to a request that goes to the scheme, the host and the port of the `url`. A request that you change to go elsewhere, for example with `modifyRequest`, fails.
+* A request of the client only goes to the scheme, the host and the port of the `url`, with or without credentials. A request that you change to go elsewhere fails, for example with `modifyRequest` or with a `Host` header.
+* A failure for a request path that is not valid names the server and does not hold the URL.
 * `httpClientForServer` fails for a name that the configuration does not define.
 * `httpClientFor("claims")` is not affected. It still reaches the Akka service with that name.
 
-With `type = workload-identity`, the client sends the workload identity token of your service as a bearer token. Your service stores no secret. Mount the token for the name of the server in the service descriptor, as described in xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity]. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A local run and a test have no workload identity token, so set another type there.
+With `type = workload-identity`, the client sends the workload identity token of your service as a bearer token. Your service stores no secret. Mount the token for the name of the server in the service descriptor, as described in xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity]. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server and an HTTP server with the same name use the same token. A local run has no workload identity token, so set another type there.
+
+In a test with the TestKit, the service starts without the workload identity token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
 
 To mock the server in a test, register a mock for the name, as described in <<Mocking HTTP services>>.
 
@@ -214,7 +217,8 @@ include::sdk:example$doc-snippets/src/main/resources/application.conf[tags=custo
 == Mocking HTTP and gRPC services in tests
 
 When integration testing a service that calls other services, the testkit can intercept lookups
-via `HttpClientProvider.httpClientFor(...)` and `GrpcClientProvider.grpcClientFor(...)` and route
+via `HttpClientProvider.httpClientFor(...)`, `HttpClientProvider.httpClientForServer(...)` and
+`GrpcClientProvider.grpcClientFor(...)` and route
 them to a user-provided mock instead of making real network calls.
 
 The mock lookups are only populated when the runtime is started by the testkit; the default runner

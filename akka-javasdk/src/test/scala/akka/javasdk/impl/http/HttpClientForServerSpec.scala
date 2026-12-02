@@ -80,7 +80,9 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
         Map(
           // The check for https is in RemoteHttpSettings, so a test can use a local server.
           "api" -> new SpiHttpClientSettings(serverUrl, new SpiRemoteClientAuth.Bearer("configured")),
-          "open" -> new SpiHttpClientSettings(serverUrl, SpiRemoteClientAuth.NoAuth)),
+          "open" -> new SpiHttpClientSettings(serverUrl, SpiRemoteClientAuth.NoAuth),
+          // a URL with a key in its path
+          "keyed" -> new SpiHttpClientSettings(s"$serverUrl/SECRET-KEY", SpiRemoteClientAuth.NoAuth)),
         credentials))
 
   private def requestsTo(path: String): Seq[Seq[String]] =
@@ -156,6 +158,87 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       credentials.calls.asScala shouldBe empty
     }
 
+    "fail a request with a Host header for another host, without the credentials" in {
+      val credentials = new Credentials
+      val client = provider(credentials).httpClientForServer("api")
+
+      val failure =
+        client.GET("/other-host").addHeader("Host", "evil.example.com").invokeAsync().asScala.failed.futureValue
+
+      failure shouldBe an[IllegalArgumentException]
+      failure.getMessage should include("[api]")
+      credentials.calls.asScala shouldBe empty
+      requestsTo("/other-host") shouldBe empty
+
+      // a Host header for the server itself is fine
+      client
+        .GET("/same-host")
+        .addHeader("Host", s"localhost:${binding.localAddress.getPort}")
+        .invokeAsync()
+        .asScala
+        .futureValue
+      requestsTo("/same-host") shouldBe Seq(Seq("Bearer token-1"))
+    }
+
+    "fail a changed request to a server without credentials too" in {
+      val failure = provider(new Credentials)
+        .httpClientForServer("open")
+        .GET("/moved-open")
+        .modifyRequest(request => request.withUri("http://other.example.com/moved-open"))
+        .invokeAsync()
+        .asScala
+        .failed
+        .futureValue
+
+      failure shouldBe an[IllegalArgumentException]
+      failure.getMessage should include("[open]")
+    }
+
+    "not show the URL of the server for a request path that is not valid" in {
+      val client = provider(new Credentials).httpClientForServer("keyed")
+
+      Seq("/claims/a b", "/claims/50%").foreach { path =>
+        val failure = intercept[IllegalArgumentException](client.GET(path))
+        failure.getMessage should include("[keyed]")
+        (failure.getMessage should not).include("SECRET-KEY")
+        (failure.getMessage should not).include("localhost")
+        failure.getCause shouldBe null
+      }
+    }
+
+    "not show the URL of the server in the toString of a request" in {
+      val request = provider(new Credentials).httpClientForServer("keyed").GET("/claims/7").addHeader("x-a", "b")
+
+      request.toString should include("[keyed]")
+      (request.toString should not).include("SECRET-KEY")
+      (request.toString should not).include("localhost")
+    }
+
+    "name the server and not its URL when the response has another content type than expected" in {
+      val client = provider(new Credentials).httpClientForServer("keyed")
+      val failures = Seq(
+        client.GET("/text").responseBodyAs(classOf[java.lang.Integer]).invokeAsync().asScala.failed.futureValue,
+        client.GET("/text").responseBodyAsListOf(classOf[String]).invokeAsync().asScala.failed.futureValue)
+
+      failures.foreach { failure =>
+        failure.getMessage should include("[keyed]")
+        failure.getMessage should include("content type")
+        (failure.getMessage should not).include("SECRET-KEY")
+        (failure.getMessage should not).include("localhost")
+      }
+    }
+
+    "keep the servers in a provider for a component, with a telemetry context and a caller header" in {
+      val credentials = new Credentials
+      val forComponent = provider(credentials)
+        .withCallerSpiffeHeader("spiffe://example.com/caller")
+        .withTelemetryContext(io.opentelemetry.context.Context.root())
+
+      forComponent.httpClientForServer("api").GET("/component").invokeAsync().asScala.futureValue
+
+      requestsTo("/component") shouldBe Seq(Seq("Bearer token-1"))
+    }
+
     "replace an Authorization header of the request with the credentials" in {
       val client = provider(new Credentials).httpClientForServer("api")
 
@@ -215,6 +298,22 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       mocked.asScala.toSeq.map(_.getHeader("Authorization").isPresent) shouldBe Seq(false)
       credentials.calls.asScala shouldBe empty
       requestsTo("/mocked") shouldBe empty
+    }
+
+    "use a mock for a server name that is not a host name" in {
+      val mock: java.util.function.Function[JHttpRequest, JHttpResponse] =
+        _ => JHttpResponse.create().withEntity("\"mocked\"")
+
+      Seq("my server", "claims:v1").foreach { name =>
+        provider(new Credentials, Map(name -> mock))
+          .httpClientForServer(name)
+          .GET("/mocked")
+          .invokeAsync()
+          .asScala
+          .futureValue
+          .status()
+          .isSuccess() shouldBe true
+      }
     }
 
     "not exist for a name that the configuration does not define" in {

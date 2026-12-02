@@ -18,6 +18,7 @@ import java.util.function.Function
 import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
+import scala.jdk.CollectionConverters.IterableHasAsScala
 import scala.jdk.CollectionConverters.SeqHasAsJava
 import scala.jdk.DurationConverters.JavaDurationOps
 import scala.jdk.FutureConverters.FutureOps
@@ -37,6 +38,7 @@ import akka.http.javadsl.model.HttpResponse
 import akka.http.javadsl.model.StatusCodes
 import akka.http.javadsl.model.Uri
 import akka.http.javadsl.model.headers.HttpCredentials
+import akka.http.scaladsl.model.IllegalUriException
 import akka.http.scaladsl.settings.ConnectionPoolSettings
 import akka.javasdk.JsonSupport
 import akka.javasdk.http.HttpClient
@@ -100,7 +102,14 @@ private[akka] final class HttpClientImpl private (
   override def DELETE(uri: String): RequestBuilder[ByteString] = forMethod(uri, HttpMethods.DELETE)
 
   private def forMethod(uri: String, method: HttpMethod): RequestBuilderImpl[ByteString] = {
-    val req = HttpRequest.create(baseUrl + uri).withMethod(method)
+    val req =
+      try HttpRequest.create(baseUrl + uri).withMethod(method)
+      catch {
+        // The message of the parser holds the URL of the server, which can hold a key.
+        case _: IllegalUriException if server.isDefined =>
+          throw new IllegalArgumentException(
+            s"The path of the request is not valid for the HTTP server [${server.get.name}] of the configuration")
+      }
     new RequestBuilderImpl[ByteString](
       http,
       materializer,
@@ -123,8 +132,8 @@ private[akka] final class HttpClientImpl private (
 private[akka] object HttpClientImpl {
 
   /**
-   * An HTTP server of the configuration. Its credentials are only added to a request that goes to the scheme, the host
-   * and the port of the server. Messages name the server and never hold its URL, which can hold a key.
+   * An HTTP server of the configuration. A request of its client only goes to the scheme, the host and the port of the
+   * server. Messages name the server and never hold its URL, which can hold a key.
    */
   final class NamedServer(val name: String, val url: Uri, val credentials: Option[() => Future[Seq[HttpHeader]]]) {
 
@@ -132,8 +141,19 @@ private[akka] object HttpClientImpl {
       val target = request.getUri
       target.getScheme.equalsIgnoreCase(url.getScheme) &&
       target.getHost.address().equalsIgnoreCase(url.getHost.address()) &&
-      target.getPort == url.getPort
+      target.getPort == url.getPort &&
+      hostHeaderAllowed(request)
     }
+
+    // Akka HTTP sends a Host header of the request in place of the authority of the URI.
+    private def hostHeaderAllowed(request: HttpRequest): Boolean =
+      request.getHeaders.asScala.forall {
+        case host: akka.http.scaladsl.model.headers.Host =>
+          host.host.address().equalsIgnoreCase(url.getHost.address()) && (host.port == 0 || host.port == url.getPort)
+        case other => !other.is("host")
+      }
+
+    override def toString: String = s"NamedServer($name)"
   }
 }
 
@@ -214,19 +234,22 @@ private[akka] final case class RequestBuilderImpl[R](
     }
 
     def callHttp(): CompletionStage[StrictResponse[R]] =
-      server.flatMap(s => s.credentials.map(s -> _)) match {
+      server match {
         case None => withProvidedHeaders()
         // The request can have been changed to go to another host. The credentials must not follow it.
-        case Some((s, _)) if !s.allowedFor(request) =>
+        case Some(s) if !s.allowedFor(request) =>
           CompletableFuture.failedFuture(
             new IllegalArgumentException(
-              s"The request does not go to the HTTP server [${s.name}] of the configuration, " +
-              "which its credentials are for"))
-        case Some((_, credentials)) =>
-          credentials().asJava.thenComposeAsync { headers =>
-            // The credentials replace a header of the same name on the request.
-            val withoutSameNames = headers.foldLeft(request)((r, header) => r.removeHeader(header.name()))
-            executeRequest(withoutSameNames.addHeaders(headers.asJava))
+              s"The request does not go to the HTTP server [${s.name}] of the configuration"))
+        case Some(s) =>
+          s.credentials match {
+            case None => executeRequest(request)
+            case Some(credentials) =>
+              credentials().asJava.thenComposeAsync { headers =>
+                // The credentials replace a header of the same name on the request.
+                val withoutSameNames = headers.foldLeft(request)((r, header) => r.removeHeader(header.name()))
+                executeRequest(withoutSameNames.addHeaders(headers.asJava))
+              }
           }
       }
 
@@ -308,6 +331,12 @@ private[akka] final case class RequestBuilderImpl[R](
           throw new RuntimeException(e)
       }
     }
+
+  // The request holds the URL of the server, which can hold a key.
+  override def toString: String = server match {
+    case Some(s) => s"RequestBuilder(${request.method.value} to the HTTP server [${s.name}] of the configuration)"
+    case None    => scala.runtime.ScalaRunTime._toString(this)
+  }
 
   private def requestTarget: String = server match {
     case Some(s) => s"the HTTP server [${s.name}] of the configuration"

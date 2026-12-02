@@ -21,14 +21,14 @@ private[impl] object RemoteHttpSettings {
 
   private val servers = new RemoteClientConfig("remote HTTP server", "akka.javasdk.http-client.servers")
 
-  def fromConfig(applicationConf: Config): Map[String, SpiHttpClientSettings] =
+  def fromConfig(applicationConf: Config, testMode: Boolean = false): Map[String, SpiHttpClientSettings] =
     servers
       .sections(applicationConf)
-      .collect { case (name, c) if c.hasPath("url") => name -> serverSettings(name, c) }
+      .collect { case (name, c) if c.hasPath("url") => name -> serverSettings(name, c, testMode) }
       .toMap
 
-  private def serverSettings(name: String, c: Config): SpiHttpClientSettings = {
-    val auth = servers.auth(name, c)
+  private def serverSettings(name: String, c: Config, testMode: Boolean): SpiHttpClientSettings = {
+    val auth = servers.auth(name, c, testMode)
     val uri = servers.url(name, c, "url", auth)
     // The path of a request is appended to the URL.
     if (uri.rawQueryString.isDefined || uri.fragment.isDefined)

@@ -60,6 +60,13 @@ class RemoteHttpSettingsSpec extends AnyWordSpec with Matchers {
       }
     }
 
+    "leave out a bearer token without a value in a test" in {
+      val config = ConfigFactory.parseString(
+        """akka.javasdk.http-client.servers.api { url = "https://api.example.com", auth { type = bearer } }""")
+      an[IllegalArgumentException] should be thrownBy RemoteHttpSettings.fromConfig(config)
+      RemoteHttpSettings.fromConfig(config, testMode = true)("api").auth shouldBe SpiRemoteClientAuth.NoAuth
+    }
+
     "reject a URL that is not http or https, and a server that is not a section" in {
       invalid("""api { url = "ftp://api.example.com" }""") should include("must be an http or https URL")
       invalid("""api = "https://api.example.com" """) should include("must be a configuration section")
