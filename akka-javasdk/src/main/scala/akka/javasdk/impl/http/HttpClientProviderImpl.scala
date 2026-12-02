@@ -9,6 +9,7 @@ import java.util.concurrent.Executor
 
 import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import akka.actor.typed.ActorSystem
@@ -93,7 +94,12 @@ private[akka] final class HttpClientProviderImpl(
         s"A provider for platform service [${platformService.get}] only accepts a bare service name, " +
         s"not the HTTP server [$serverName] of the configuration")
     httpMockLookup(serverName) match {
-      case Some(handler) => new MockHttpClientImpl(system, serverName, handler, sdkExecutor)
+      case Some(handler) =>
+        // The mock makes its URL from the name. A server name does not have to be a host name.
+        val host =
+          if (Try(Uri.create("http://" + serverName).getHost.address()).toOption.contains(serverName)) serverName
+          else "mocked-http-server"
+        new MockHttpClientImpl(system, host, handler, sdkExecutor)
       case None =>
         val server = servers.settings.getOrElse(
           serverName,
