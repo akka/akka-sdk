@@ -6,7 +6,7 @@ image:ROOT:endpoint.png[Endpoint,width=100,float=left] An A2A endpoint makes you
 
 An A2A endpoint is a class that you write. It receives the messages for the agent and translates between A2A messages and your components. Akka does not expose components to A2A callers directly.
 
-Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message. It does not support tasks, streaming, or push notifications.
+Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. The endpoint does not support streaming, push notifications, canceling a task, or listing tasks.
 
 == A2A endpoint class
 
@@ -43,6 +43,42 @@ A2A has no way for a caller to choose a skill. The endpoint gets all messages an
 `A2aReply` has the parts and the metadata of the answer. `A2aReply.text` and `A2aReply.data` create a reply with one part. `A2aPart` has methods to create parts of each kind.
 
 An exception from `onMessage` gives the caller an internal error without details. The runtime logs the exception.
+
+== Tasks
+
+A task is work that continues after the endpoint answers the message. To start a task, return an `A2aTask` from `onMessage`. This endpoint starts a xref:sdk:workflows.adoc[workflow] for each task and uses the id of the workflow as the task id.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=on-message]
+----
+<1> The endpoint can also answer a message with an `A2aReply`.
+<2> The caller reads the task with this id.
+<3> A working task without a status message.
+
+The endpoint sends the task to the caller as you return it. It does not wait for the task to finish. The caller polls the task until it ends.
+
+`A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state and the parts of an optional message. An artifact is an output of the task. It has an id, an optional name, and parts.
+
+=== Reading a task
+
+The runtime does not store tasks. When a caller sends `GetTask`, the runtime calls `getTask` on the endpoint. Override `getTask` to return the current state of the task.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=get-task]
+----
+<1> An empty result gives the caller the JSON-RPC error `TaskNotFoundError`. The default implementation of `getTask` returns an empty result.
+<2> The progress of the workflow is the message of the status.
+<3> The report is the artifact of the completed task.
+
+A `GetTask` request carries only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `getTask`. Store the context id with the task, because the returned task needs it.
+
+Any caller that the ACL allows can read a task by its id. Use task ids that are hard to guess, for example random UUIDs.
+
+An exception from `getTask` gives the caller an internal error without details.
 
 == Access control
 

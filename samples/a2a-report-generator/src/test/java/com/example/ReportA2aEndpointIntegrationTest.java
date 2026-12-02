@@ -8,6 +8,9 @@ import akka.javasdk.testkit.TestKitSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 
 public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
@@ -30,12 +33,38 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
-  public void answerTopicWithAReport() throws Exception {
-    assertThat(replyText(sendMessage("solar"))).startsWith("Report: solar");
+  public void answerTopicWithAWorkingTask() throws Exception {
+    var task = sendMessage("solar").get("result").get("task");
+
+    assertThat(task.get("id").asText()).isNotEmpty();
+    assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
+  }
+
+  @Test
+  public void completeTheTask() throws Exception {
+    var started = sendMessage("solar").get("result").get("task");
+    var taskId = started.get("id").asText();
+
+    Awaitility.await()
+      .atMost(30, TimeUnit.SECONDS)
+      .untilAsserted(() -> {
+        var task = getTask(taskId).get("result");
+
+        assertThat(taskState(task)).isEqualTo("TASK_STATE_COMPLETED");
+        assertThat(artifactText(task)).startsWith("Report: solar");
+        assertThat(task.get("contextId")).isEqualTo(started.get("contextId"));
+      });
+  }
+
+  @Test
+  public void answerUnknownTaskWithTaskNotFound() throws Exception {
+    var response = getTask(UUID.randomUUID().toString());
+
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
   }
 
   private JsonNode sendMessage(String text) throws Exception {
-    var body =
+    return post(
       """
       {
         "jsonrpc": "2.0",
@@ -49,8 +78,24 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
           }
         }
       }
-      """.formatted(text);
+      """.formatted(text)
+    );
+  }
 
+  private JsonNode getTask(String taskId) throws Exception {
+    return post(
+      """
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "GetTask",
+        "params": { "id": "%s" }
+      }
+      """.formatted(taskId)
+    );
+  }
+
+  private JsonNode post(String body) throws Exception {
     var response = httpClient
       .POST("/a2a/report")
       .addHeader("A2A-Version", "1.0")
@@ -63,5 +108,13 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
 
   private static String replyText(JsonNode response) {
     return response.get("result").get("message").get("parts").get(0).get("text").asText();
+  }
+
+  private static String taskState(JsonNode task) {
+    return task.get("status").get("state").asText();
+  }
+
+  private static String artifactText(JsonNode task) {
+    return task.get("artifacts").get(0).get("parts").get(0).get("text").asText();
   }
 }
