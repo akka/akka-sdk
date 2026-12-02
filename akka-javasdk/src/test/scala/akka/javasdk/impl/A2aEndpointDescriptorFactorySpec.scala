@@ -220,6 +220,34 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       textOf(task.artifacts.head.parts) shouldBe "artifact text"
     }
 
+    "convert each task state" in {
+      val expectedStates = Map[A2aTask.State, TaskState](
+        A2aTask.State.SUBMITTED -> TaskState.Submitted,
+        A2aTask.State.WORKING -> TaskState.Working,
+        A2aTask.State.INPUT_REQUIRED -> TaskState.InputRequired,
+        A2aTask.State.AUTH_REQUIRED -> TaskState.AuthRequired,
+        A2aTask.State.COMPLETED -> TaskState.Completed,
+        A2aTask.State.FAILED -> TaskState.Failed,
+        A2aTask.State.CANCELED -> TaskState.Canceled,
+        A2aTask.State.REJECTED -> TaskState.Rejected)
+
+      A2aTask.State.values().foreach { state =>
+        val status = new A2aTask.Status(state, util.List.of())
+        val descriptor = A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.RootEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.RootEndpoint {
+              override def getTask(taskId: String): Optional[A2aTask] =
+                Optional.of(new A2aTask(taskId, "ctx-1", status, util.List.of(), util.Map.of()))
+            })
+        val task = descriptor.instanceFactory(context()).getTask("t1").futureValue.get
+
+        withClue(s"$state: ") {
+          task.status.state shouldBe expectedStates(state)
+        }
+      }
+    }
+
     "have no tasks by default" in {
       claimsDescriptor.instanceFactory(context()).getTask("t1").futureValue shouldBe None
     }
