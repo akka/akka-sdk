@@ -12,6 +12,8 @@ import akka.javasdk.testkit.TestKitSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -23,6 +25,10 @@ public class A2aEndpointTest extends TestKitSupport {
   private static final ObjectMapper mapper = new ObjectMapper();
 
   private JsonNode sendMessage(String path, String text, String contextId) {
+    return sendMessage(path, text, contextId, null);
+  }
+
+  private JsonNode sendMessage(String path, String text, String contextId, String authorization) {
     var contextField = contextId == null ? "" : ",\"contextId\":\"" + contextId + "\"";
     var body =
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"SendMessage\",\"params\":{\"message\":"
@@ -31,10 +37,10 @@ public class A2aEndpointTest extends TestKitSupport {
             + "\"}]"
             + contextField
             + "}}}";
+    var request = httpClient.POST(path).addHeader("A2A-Version", "1.0");
+    if (authorization != null) request = request.addHeader("Authorization", authorization);
     var response =
-        httpClient
-            .POST(path)
-            .addHeader("A2A-Version", "1.0")
+        request
             .withRequestBody(ContentTypes.APPLICATION_JSON, body.getBytes(StandardCharsets.UTF_8))
             .invoke();
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
@@ -131,5 +137,39 @@ public class A2aEndpointTest extends TestKitSupport {
     assertThat(node.get("error").get("code").asInt()).isEqualTo(-32009);
     assertThat(node.get("error").get("data").get("supportedVersions").get(0).asText())
         .isEqualTo("1.0");
+  }
+
+  private static String bearerTokenWith(Map<String, ?> claims) throws Exception {
+    // algorithm none, no signature validation is done
+    var alg = Base64.getEncoder().encodeToString("{\"alg\": \"none\"}".getBytes());
+    return "Bearer "
+        + alg
+        + "."
+        + Base64.getEncoder().encodeToString(mapper.writeValueAsBytes(claims));
+  }
+
+  private String jwtReply(String subject, String contextId) throws Exception {
+    var token = bearerTokenWith(Map.of("iss", "my-issuer-123", "sub", subject));
+    return replyText(sendMessage("/a2a/jwt", "hello", contextId, token));
+  }
+
+  @Test
+  public void giveIdentifiedCallerASessionScopedByCallerAndContext() throws Exception {
+    var alice = jwtReply("alice", "ctx-1");
+    assertThat(alice).startsWith("caller=jwt:my-issuer-123:alice|session=");
+    assertThat(jwtReply("alice", "ctx-1")).isEqualTo(alice);
+    assertThat(jwtReply("alice", "ctx-2")).isNotEqualTo(alice);
+    assertThat(jwtReply("bob", "ctx-1")).isNotEqualTo(alice);
+  }
+
+  @Test
+  public void rejectCallWithoutTokenWhenEndpointHasJwt() {
+    var response =
+        httpClient
+            .POST("/a2a/jwt")
+            .addHeader("A2A-Version", "1.0")
+            .withRequestBody(ContentTypes.APPLICATION_JSON, "{}".getBytes(StandardCharsets.UTF_8))
+            .invoke();
+    assertThat(response.status().isFailure()).isTrue();
   }
 }

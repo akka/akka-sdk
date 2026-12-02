@@ -77,12 +77,15 @@ public class Validations {
 
   /**
    * Finds the A2A endpoints that share a path. The root path can be written as "/" or as an empty
-   * string, and a trailing "/" does not matter.
+   * string, a missing leading "/" is added, and a trailing "/" does not matter.
    *
    * @param typeDefs the classes to check, those without {@code @A2aEndpoint} are ignored
+   * @param allowDuplicates when true, the method returns an empty map
    * @return the error message for each class that shares its path with another class
    */
-  public static Map<String, String> duplicateA2aPathErrors(Collection<? extends TypeDef> typeDefs) {
+  public static Map<String, String> duplicateA2aPathErrors(
+      Collection<? extends TypeDef> typeDefs, boolean allowDuplicates) {
+    if (allowDuplicates) return new LinkedHashMap<>();
     Map<String, Map<String, TypeDef>> classesByPath = new TreeMap<>();
 
     for (TypeDef typeDef : typeDefs) {
@@ -91,11 +94,11 @@ public class Validations {
           .ifPresent(
               endpoint -> {
                 String path = endpoint.getStringValue("path").orElse("/").trim();
+                String trimmed = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
                 String normalized =
-                    path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+                    trimmed.isEmpty() ? "/" : trimmed.startsWith("/") ? trimmed : "/" + trimmed;
                 classesByPath
-                    .computeIfAbsent(
-                        normalized.isEmpty() ? "/" : normalized, key -> new TreeMap<>())
+                    .computeIfAbsent(normalized, key -> new TreeMap<>())
                     .putIfAbsent(typeDef.getQualifiedName(), typeDef);
               });
     }
@@ -320,8 +323,8 @@ public class Validations {
   /**
    * Validates that @JWT annotation is not used on non-endpoint components.
    *
-   * <p>@JWT is only allowed on classes annotated with @HttpEndpoint, @GrpcEndpoint or @McpEndpoint,
-   * and on methods within such classes.
+   * <p>@JWT is only allowed on classes annotated with @HttpEndpoint, @GrpcEndpoint, @McpEndpoint
+   * or @A2aEndpoint, and on methods within such classes.
    *
    * @param typeDef the component class to validate
    * @return a Validation result indicating success or failure

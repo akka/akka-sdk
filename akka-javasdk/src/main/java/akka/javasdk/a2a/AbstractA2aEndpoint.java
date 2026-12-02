@@ -15,6 +15,7 @@ import akka.annotation.InternalApi;
  *
  * <pre>{@code
  * @Acl(allow = @Acl.Matcher(principal = Acl.Principal.ALL))
+ * @JWT(validate = JWT.JwtMethodMode.BEARER_TOKEN, bearerTokenIssuers = "my-issuer")
  * @A2aEndpoint(name = "Claims", description = "Answers questions about claims", version = "1.0.0")
  * public class ClaimsA2aEndpoint extends AbstractA2aEndpoint {
  *   private final ComponentClient componentClient;

@@ -50,9 +50,12 @@ object A2aEndpointDescriptorFactory {
   def callContext(context: A2aEndpointConstructionContext, contextId: String): CallContext = {
     val callerId = context.jwt
       .flatMap { claims =>
-        claims.getStringClaim("sub").map(subject => s"jwt:${claims.getStringClaim("iss").getOrElse("")}:$subject")
+        claims
+          .getStringClaim("sub")
+          .map(subject => s"jwt:${escape(claims.getStringClaim("iss").getOrElse(""))}:${escape(subject)}")
       }
-      .orElse(context.principal.service.map(service => s"service:$service"))
+      .orElse(context.principal.service.map(service => s"service:${escape(service)}"))
+      .orElse(if (context.principal.source.contains("self")) Some("self") else None)
     // The caller picks the context id, so only a caller with an identity can have a session that lasts.
     val sessionId = callerId match {
       case Some(id) => sessionIdFor(id, contextId)
@@ -60,6 +63,9 @@ object A2aEndpointDescriptorFactory {
     }
     CallContext(callerId, contextId, sessionId)
   }
+
+  // ':' separates the parts of a caller id, so it must not appear inside a part
+  private def escape(part: String): String = part.replace("%", "%25").replace(":", "%3A")
 
   private[impl] def sessionIdFor(callerId: String, contextId: String): String = {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -83,6 +89,10 @@ object A2aEndpointDescriptorFactory {
     if (duplicateSkillIds.nonEmpty)
       throw ValidationException(
         s"A2A skills with duplicated ids exist in ${endpointClass.getName}: [${duplicateSkillIds.mkString(", ")}], make sure that each skill has a unique id")
+
+    if (annotation.providerOrganization().isBlank != annotation.providerUrl().isBlank)
+      throw ValidationException(
+        s"@A2aEndpoint on ${endpointClass.getName} must set both providerOrganization and providerUrl, or neither")
 
     val provider =
       if (annotation.providerOrganization().isBlank) None
@@ -119,7 +129,7 @@ object A2aEndpointDescriptorFactory {
       message.messageId,
       message.contextId,
       message.parts.map(toSdkPart).asJava,
-      message.metadata.asJava.asInstanceOf[java.util.Map[String, Object]])
+      toJavaMap(message.metadata))
 
   private def toSdkPart(part: A2aEndpointDescriptor.Part): A2aPart = {
     val content = part.content match {
@@ -127,12 +137,9 @@ object A2aEndpointDescriptorFactory {
       case data: DataContent => new A2aPart.Content.Data(toJava(data.value))
       case url: UrlContent   => new A2aPart.Content.Url(url.url)
       case raw: RawContent   => new A2aPart.Content.Raw(raw.base64)
+      case other             => new A2aPart.Content.Unknown(other.getClass.getSimpleName)
     }
-    new A2aPart(
-      content,
-      part.mediaType.toJava,
-      part.filename.toJava,
-      part.metadata.asJava.asInstanceOf[java.util.Map[String, Object]])
+    new A2aPart(content, part.mediaType.toJava, part.filename.toJava, toJavaMap(part.metadata))
   }
 
   // JSON values from the runtime are Scala maps and sequences
@@ -148,6 +155,12 @@ object A2aEndpointDescriptorFactory {
     case other => other.asInstanceOf[AnyRef]
   }
 
+  private def toJavaMap(map: Map[String, Any]): java.util.Map[String, Object] =
+    toJava(map).asInstanceOf[java.util.Map[String, Object]]
+
+  private def toScalaMap(map: java.util.Map[String, Object]): Map[String, Any] =
+    toScala(map).asInstanceOf[Map[String, Any]]
+
   private def toScala(value: Any): Any = value match {
     case map: java.util.Map[_, _]      => map.asScala.map { case (key, v) => key.toString -> toScala(v) }.toMap
     case list: java.util.Collection[_] => list.asScala.map(toScala).toVector
@@ -155,7 +168,7 @@ object A2aEndpointDescriptorFactory {
   }
 
   private def toSpiReply(reply: A2aReply): Reply =
-    new Reply(reply.parts().asScala.toSeq.map(toSpiPart), reply.metadata().asScala.toMap[String, Any])
+    new Reply(reply.parts().asScala.toSeq.map(toSpiPart), toScalaMap(reply.metadata()))
 
   private def toSpiPart(part: A2aPart): A2aEndpointDescriptor.Part = {
     val content: PartContent = part.content() match {
@@ -163,11 +176,13 @@ object A2aEndpointDescriptorFactory {
       case data: A2aPart.Content.Data => new DataContent(toScala(data.value()))
       case url: A2aPart.Content.Url   => new UrlContent(url.url())
       case raw: A2aPart.Content.Raw   => new RawContent(raw.base64())
+      case _: A2aPart.Content.Unknown =>
+        throw new IllegalArgumentException("A2aPart.Content.Unknown cannot be used in a reply")
     }
     new A2aEndpointDescriptor.Part(
       content,
       part.mediaType().toScala,
       part.filename().toScala,
-      part.metadata().asScala.toMap[String, Any])
+      toScalaMap(part.metadata()))
   }
 }
