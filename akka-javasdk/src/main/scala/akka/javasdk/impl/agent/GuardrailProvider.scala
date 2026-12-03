@@ -232,14 +232,12 @@ import org.slf4j.LoggerFactory
             tracerFactory)))
   }
 
-  // An A2A origin, an origin that this SDK does not know, or a null, maps to ToolOrigin.Unknown.
   private def toToolOrigin(origin: SpiGuardrail.ToolOrigin): ToolCallGuardrail.ToolOrigin =
     knownOr[ToolCallGuardrail.ToolOrigin](new ToolCallGuardrail.ToolOrigin.Unknown()) {
       origin match {
         case SpiGuardrail.ToolOrigin.FunctionTool   => new ToolCallGuardrail.ToolOrigin.FunctionTool()
         case mcp: SpiGuardrail.ToolOrigin.RemoteMcp => new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint)
-        // TODO: waiting for A2A PRs in SDK
-        case _: SpiGuardrail.ToolOrigin.RemoteA2a => new ToolCallGuardrail.ToolOrigin.Unknown()
+        case _: SpiGuardrail.ToolOrigin.RemoteA2a   => new ToolCallGuardrail.ToolOrigin.Unknown()
       }
     }
 
