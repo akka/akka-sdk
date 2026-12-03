@@ -59,6 +59,10 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         interactionId: String,
         from: Option[Instant],
         limit: Int): Future[Seq[SpiLedger.GuardrailDecisionRecord]] = unexpected
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
 
     private def unexpected[T]: Future[T] = Future.failed(new UnsupportedOperationException("not a flow read"))
   }
@@ -80,6 +84,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.OnInteraction,
       subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map.empty)
 
@@ -91,6 +96,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.Manual,
       subject = new SpiLedger.WorkflowSubject("workflow-1", "order-workflow"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map("interactionIds" -> "i1,i2"))
 
@@ -176,6 +182,12 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
     override def getFlowRecords(flowId: String, fromPosition: Long, limit: Int): Future[SpiLedger.FlowPage] =
       Future.successful(new SpiLedger.FlowPage(Seq.empty, fromPosition, hasMore = false))
+
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] =
+      Future.successful(Seq.empty)
   }
 
   "Mapping an interaction record" should {
@@ -235,6 +247,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         trigger = SpiLedger.EvaluationTrigger.OnInteraction,
         subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
         outcome = new SpiLedger.EvaluationNotApplicable("no tool call"),
+        flowId = None,
         timestamp = Instant.EPOCH,
         attributes = Map.empty)
 

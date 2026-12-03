@@ -221,6 +221,8 @@ private[ledger] object LedgerClientImpl {
             case _: SpiLedger.InteractionSubject => Some(() => toEvaluationRecord(evaluation))
             case _: SpiLedger.WorkflowSubject    => None
           }
+        // FlowRecord of this SDK has no classification record, so it is left out as a record of an unknown class is.
+        case _: SpiLedger.ClassificationRecord => None
       }
     }.map(_.apply())
 
@@ -328,6 +330,7 @@ private[ledger] object LedgerClientImpl {
         case SpiLedger.ToolOrigin.Unspecified       => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
         case SpiLedger.ToolOrigin.FunctionTool      => new GuardrailDecisionRecord.ToolOrigin.FunctionTool()
         case remote: SpiLedger.ToolOrigin.RemoteMcp => new GuardrailDecisionRecord.ToolOrigin.RemoteMcp(remote.endpoint)
+        case _: SpiLedger.ToolOrigin.RemoteA2a      => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
       }
     }
 
