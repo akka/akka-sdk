@@ -47,7 +47,7 @@ class RemoteHttpSettingsSpec extends AnyWordSpec with Matchers {
     "reject credentials for a URL that is not https, without showing the URL" in {
       val message = invalid("""api { url = "http://api.example.com/SECRET", auth { type = workload-identity } }""")
       message should include("akka.javasdk.http-client.servers.api.url")
-      message should include("must be an https URL")
+      message should include("is not an https URL")
       (message should not).include("SECRET")
     }
 
