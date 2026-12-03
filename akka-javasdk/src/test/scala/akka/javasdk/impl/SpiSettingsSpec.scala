@@ -6,10 +6,13 @@ package akka.javasdk.impl
 
 import java.time.Duration
 
+import scala.concurrent.duration.DurationInt
+
 import akka.runtime.sdk.spi.SpiDeployedEventingSettings
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3BucketConfig
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3PathAccessStyle
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3VirtualHostAccessStyle
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
 import org.scalatest.OptionValues
@@ -43,6 +46,150 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
   }
 
   "The SDK settings" should {
+    "pass the remote A2A agents of the service on to the runtime, with a token from the environment" in {
+      // `${?A2A_TEST_TOKEN}` is the form the docs use, it takes a system property here in place of an env var
+      System.setProperty("A2A_TEST_TOKEN", "from-the-environment")
+      try {
+        ConfigFactory.invalidateCaches()
+        val config = ConfigFactory
+          .parseString("""
+            akka.javasdk.agent.a2a-client.agents {
+              claims {
+                card-url = "https://claims.example.com/card"
+                auth { type = Bearer, token = ${?A2A_TEST_TOKEN} }
+                allowed-hosts = ["rpc.example.com", "other.example.com:8443"]
+                request-timeout = 7s
+              }
+              keyed {
+                card-url = "https://keyed.example.com/card"
+                auth { type = header, header-name = "x-api-key", header-value = "k" }
+              }
+              "odd.name".card-url = "http://localhost:1/card"
+            }
+            """)
+          .withFallback(ConfigFactory.load())
+          .resolve()
+        val agents = SdkRunner.extractSpiSettings(config).a2aAgentSettings
+        agents.keySet shouldBe Set("claims", "keyed", "odd.name")
+
+        val claims = agents("claims")
+        claims.cardUrl shouldBe "https://claims.example.com/card"
+        claims.auth shouldBe new SpiRemoteClientAuth.Bearer("from-the-environment")
+        claims.allowedHosts shouldBe Set("rpc.example.com", "other.example.com:8443")
+        claims.requestTimeout shouldBe Some(7.seconds)
+
+        agents("keyed").auth shouldBe new SpiRemoteClientAuth.Header("x-api-key", "k")
+        agents("keyed").requestTimeout shouldBe None
+        agents("odd.name").auth shouldBe SpiRemoteClientAuth.NoAuth
+      } finally {
+        System.clearProperty("A2A_TEST_TOKEN")
+        ConfigFactory.invalidateCaches()
+      }
+    }
+
+    "read the workload identity auth of a remote A2A agent" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth { type = workload-identity }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims").auth shouldBe
+      SpiRemoteClientAuth.WorkloadIdentity
+    }
+
+    "name the auth types in the error for an auth type that it does not know" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth { type = basic }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      val message = intercept[IllegalArgumentException](SdkRunner.extractSpiSettings(config)).getMessage
+      message should include("akka.javasdk.agent.a2a-client.agents.claims.auth.type")
+      message should include("expected none, bearer, header or workload-identity")
+    }
+
+    "have no remote A2A agents by default" in {
+      SdkRunner.extractSpiSettings(ConfigFactory.load()).a2aAgentSettings shouldBe empty
+    }
+
+    "treat a remote A2A agent without card-url as not configured" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = ${?A2A_NOT_SET_CARD_URL}
+            auth { type = bearer, token = ${?A2A_NOT_SET_TOKEN} }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      SdkRunner.extractSpiSettings(config).a2aAgentSettings shouldBe empty
+    }
+
+    "fail at start for a remote A2A agent that is not valid, naming the key" in {
+      def failure(agent: String): String = {
+        val config = ConfigFactory
+          .parseString(
+            s"akka.javasdk.agent.a2a-client.agents.claims { card-url = \"https://claims.example.com/card\"\n$agent }")
+          .withFallback(ConfigFactory.load())
+        val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+        e.getMessage
+      }
+
+      failure("auth.type = oauth") should (include("[claims]") and include("auth.type") and include("oauth"))
+      failure("auth.type = bearer") should (include("[claims]") and include("auth.token"))
+      failure("auth { type = header, header-name = x }") should include("auth.header-value")
+      failure("auth { type = bearer, token = \"\" }") should include("auth.token")
+      failure("allowed-hosts = [\"https://other.example.com/path\"]") should include("allowed-hosts")
+      failure("request-timeout = 0s") should include("request-timeout")
+      failure("request-timeout = -1s") should include("request-timeout")
+    }
+
+    "fail at start for a remote A2A agent with credentials and a card URL that is not https" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "http://claims.example.com/card"
+            auth { type = workload-identity }
+          }""")
+        .withFallback(ConfigFactory.load())
+      val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+      e.getMessage should (include("[claims]") and include("card-url") and include("must be an https URL"))
+      (e.getMessage should not).include("claims.example.com")
+    }
+
+    "not show the card URL when it is not valid" in {
+      Seq(
+        "ftp://claims.example.com/card?key=SECRET-KEY",
+        "https://claims.example.com/card?key=SECRET KEY",
+        "/card?key=SECRET-KEY")
+        .foreach { url =>
+          val config = ConfigFactory
+            .parseString(s"""akka.javasdk.agent.a2a-client.agents.claims.card-url = "$url" """)
+            .withFallback(ConfigFactory.load())
+          val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+          e.getMessage should (include("[claims]") and include("card-url"))
+          (e.getMessage should not).include("SECRET")
+          (e.getMessage should not).include("claims.example.com")
+        }
+    }
+
+    "fail at start when a remote A2A agent is not a configuration section" in {
+      val config = ConfigFactory
+        .parseString("akka.javasdk.agent.a2a-client.agents.claims = 5")
+        .withFallback(ConfigFactory.load())
+      val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+      e.getMessage shouldBe
+      "The remote A2A agent [claims] is not valid: [akka.javasdk.agent.a2a-client.agents.claims] must be a configuration section"
+    }
+
     "parse all valid google pub sub modes" in {
       val modes = Seq(
         "automatic" -> SpiDeployedEventingSettings.Automatic,

@@ -8,13 +8,13 @@ object Dependencies {
     val ProtocolVersionMinor = 1
   }
 
-  val AkkaRuntimeVersion = sys.props.getOrElse("akka-runtime.version", "1.7.8")
+  val AkkaRuntimeVersion = sys.props.getOrElse("akka-runtime.version", "1.7.8-49-91f1d2c0-SNAPSHOT")
 
   // NOTE: embedded SDK should have the AkkaVersion aligned, when updating RuntimeVersion, make sure to check
   // if AkkaVersion and AkkaHttpVersion are aligned
   // for prod code, they are marked as Provided, but testkit still requires the alignment
-  val AkkaVersion = "2.10.24"
-  val AkkaHttpVersion = "10.7.6" // Note: should at least the Akka HTTP version required by Akka gRPC
+  val AkkaVersion = "2.11.0"
+  val AkkaHttpVersion = "10.8.0" // Note: should at least the Akka HTTP version required by Akka gRPC
   val AkkaGrpcVersion = akka.grpc.gen.BuildInfo.version
   val GoogleProtobufVersion = akka.grpc.gen.BuildInfo.googleProtobufVersion
 
@@ -27,12 +27,12 @@ object Dependencies {
   val JacksonVersion = "2.22.4"
   val JacksonDatabindVersion = JacksonVersion
   val JacksonAnnotationsVersion = "2.22"
-  val Langchain4jVersion = "1.22.0"
-  val LogbackVersion = "1.6.6"
+  val Langchain4jVersion = "1.23.0"
+  val LogbackVersion = "1.6.8"
   val LogbackContribVersion = "0.1.5"
   val JUnitJupiterVersion = "6.1.3"
-  val OpenTelemetryVersion = "1.64.0"
-  val OpenTelemetrySemConv = "1.40.0"
+  val OpenTelemetryVersion = "1.67.0"
+  val OpenTelemetrySemConv = "1.44.0"
 
   val CommonsIoVersion = "2.11.0"
   val MunitVersion = "0.7.29"

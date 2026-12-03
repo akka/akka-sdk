@@ -78,7 +78,28 @@ class AgentImplMcpToolsSpec extends AnyWordSpec with Matchers {
     "use http://<service-name>/mcp as the endpoint of RemoteMcpTools.fromService" in {
       val endpoint = AgentImpl.toSpiMcpEndpoints(Seq(RemoteMcpTools.fromService("payments")), noGuardrails).head
 
-      endpoint.mcpEndpoint shouldBe "http://payments/mcp"
+      endpoint.address match {
+        case url: SpiAgent.McpServerAddress.Url => url.url shouldBe "http://payments/mcp"
+        case other                              => fail(s"expected a URL address, got [$other]")
+      }
+    }
+
+    "use the name of the server as the address of RemoteMcpTools.named" in {
+      val endpoint = AgentImpl
+        .toSpiMcpEndpoints(
+          Seq(RemoteMcpTools.named("tools").withTimeout(java.time.Duration.ofSeconds(5))),
+          noGuardrails)
+        .head
+
+      endpoint.address match {
+        case named: SpiAgent.McpServerAddress.Named => named.name shouldBe "tools"
+        case other                                  => fail(s"expected a named address, got [$other]")
+      }
+      endpoint.toolTimeout shouldBe Some(5.seconds)
+    }
+
+    "not accept an empty name in RemoteMcpTools.named" in {
+      intercept[IllegalArgumentException](RemoteMcpTools.named(""))
     }
 
     "give interceptRequest the tool name and return the arguments it returns" in {

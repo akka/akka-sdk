@@ -1,0 +1,112 @@
+/*
+ * Copyright (C) 2021-2026 Lightbend Inc. <https://www.lightbend.com>
+ */
+
+package akkajavasdk.components.a2a;
+
+import akka.javasdk.a2a.A2aAgentMessage;
+import akka.javasdk.a2a.A2aPart;
+import akka.javasdk.a2a.A2aResponse;
+import akka.javasdk.a2a.A2aTask;
+import akka.javasdk.a2a.A2aUserMessage;
+import akka.javasdk.a2a.AbstractA2aEndpoint;
+import akka.javasdk.annotations.Acl;
+import akka.javasdk.annotations.a2a.A2aEndpoint;
+import akka.javasdk.annotations.a2a.A2aSkill;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+@A2aEndpoint(
+    path = "/a2a/test",
+    name = "Test agent",
+    description = "An agent for the tests",
+    version = "1.2.3",
+    providerOrganization = "Example Inc",
+    providerUrl = "https://example.com",
+    skills = {
+      @A2aSkill(
+          id = "echo",
+          name = "Echo",
+          description = "Echoes the text of the message",
+          tags = {"test"},
+          examples = {"Say hello"})
+    })
+@Acl(allow = @Acl.Matcher(principal = Acl.Principal.ALL))
+public class TestA2aEndpoint extends AbstractA2aEndpoint {
+
+  private static final Map<String, A2aTask> tasks = new ConcurrentHashMap<>();
+
+  @Override
+  public A2aResponse onMessage(A2aUserMessage message) {
+    if (message.text().equals("fail")) {
+      throw new IllegalStateException("the endpoint failed");
+    }
+
+    if (message.text().equals("task")) {
+      var task =
+          new A2aTask(
+              UUID.randomUUID().toString(),
+              message.contextId(),
+              new A2aTask.Status(A2aTask.State.WORKING, List.of(A2aPart.text("working on it"))),
+              List.of(),
+              Map.of());
+      tasks.put(task.taskId(), task);
+      return task;
+    }
+
+    return A2aAgentMessage.text(
+        "echo: "
+            + message.text()
+            + "|context="
+            + requestContext().contextId()
+            + "|session="
+            + requestContext().sessionId()
+            + "|caller="
+            + requestContext().callerId().orElse("none"));
+  }
+
+  @Override
+  public Optional<A2aTask> getTask(String taskId) {
+    if (taskId.equals("request-context")) {
+      var text =
+          "caller="
+              + requestContext().callerId().orElse("none")
+              + "|context="
+              + valueOrExceptionName(() -> requestContext().contextId())
+              + "|session="
+              + valueOrExceptionName(() -> requestContext().sessionId());
+
+      return Optional.of(
+          new A2aTask(
+              taskId,
+              "ctx-1",
+              new A2aTask.Status(A2aTask.State.COMPLETED, List.of()),
+              List.of(new A2aTask.Artifact("a1", Optional.empty(), List.of(A2aPart.text(text)))),
+              Map.of()));
+    }
+
+    return Optional.ofNullable(tasks.get(taskId))
+        .map(
+            task ->
+                new A2aTask(
+                    task.taskId(),
+                    task.contextId(),
+                    new A2aTask.Status(A2aTask.State.COMPLETED, List.of()),
+                    List.of(
+                        new A2aTask.Artifact(
+                            "a1", Optional.of("result"), List.of(A2aPart.text("the result")))),
+                    task.metadata()));
+  }
+
+  private static String valueOrExceptionName(Supplier<String> value) {
+    try {
+      return value.get();
+    } catch (RuntimeException e) {
+      return e.getClass().getSimpleName();
+    }
+  }
+}
