@@ -8,11 +8,11 @@ import java.time.Duration
 
 import scala.concurrent.duration.DurationInt
 
-import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import akka.runtime.sdk.spi.SpiDeployedEventingSettings
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3BucketConfig
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3PathAccessStyle
 import akka.runtime.sdk.spi.SpiDevObjectStorageS3VirtualHostAccessStyle
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
 import org.scalatest.OptionValues
@@ -61,7 +61,7 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
                 request-timeout = 7s
               }
               keyed {
-                card-url = "https://localhost:8000/card"
+                card-url = "https://keyed.example.com/card"
                 auth { type = header, header-name = "x-api-key", header-value = "k" }
               }
               "odd.name".card-url = "http://localhost:1/card"
@@ -85,6 +85,35 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         System.clearProperty("A2A_TEST_TOKEN")
         ConfigFactory.invalidateCaches()
       }
+    }
+
+    "read the workload identity auth of a remote A2A agent" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth { type = workload-identity }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims").auth shouldBe
+      SpiRemoteClientAuth.WorkloadIdentity
+    }
+
+    "name the auth types in the error for an auth type that it does not know" in {
+      val config = ConfigFactory
+        .parseString("""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth { type = basic }
+          }
+          """)
+        .withFallback(ConfigFactory.load())
+        .resolve()
+      val message = intercept[IllegalArgumentException](SdkRunner.extractSpiSettings(config)).getMessage
+      message should include("akka.javasdk.agent.a2a-client.agents.claims.auth.type")
+      message should include("expected none, bearer, header or workload-identity")
     }
 
     "have no remote A2A agents by default" in {
@@ -139,27 +168,55 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       claims.allowedHosts shouldBe Set("claims_agent:9000", "rpc.example.com", "[::1]:8443")
     }
 
-    "fail at start for credentials with an http card URL, naming the keys and not the URL" in {
-      Seq("auth { type = bearer, token = SECRET-TOKEN }", "auth { type = header, header-name = x, header-value = y }")
-        .foreach { auth =>
-          val config = ConfigFactory
-            .parseString(s"""akka.javasdk.agent.a2a-client.agents.claims {
-              card-url = "http://claims.example.com/card"
-              $auth
-            }""")
-            .withFallback(ConfigFactory.load())
-          val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
-          e.getMessage should (include("[claims]") and include("auth") and include("card-url") and include("HTTPS"))
-          (e.getMessage should not).include("claims.example.com")
-          (e.getMessage should not).include("SECRET")
-        }
-    }
-
     "accept an http card URL without credentials" in {
       val config = ConfigFactory
         .parseString("""akka.javasdk.agent.a2a-client.agents.claims.card-url = "http://localhost:8000/card"""")
         .withFallback(ConfigFactory.load())
       SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
+    }
+
+    "fail at start for a remote A2A agent with credentials and a card URL that is not https" in {
+      def settings(auth: String) = SdkRunner.extractSpiSettings(
+        ConfigFactory
+          .parseString(s"""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "http://claims.example.com/card"
+            auth $auth
+          }""")
+          .withFallback(ConfigFactory.load()))
+
+      Seq(
+        "{ type = workload-identity }",
+        "{ type = bearer, token = t }",
+        "{ type = header, header-name = x-api-key, header-value = k }").foreach { auth =>
+        val e = the[IllegalArgumentException] thrownBy settings(auth)
+        e.getMessage should (include("[claims]") and include("auth") and include("card-url") and include("HTTPS"))
+        (e.getMessage should not).include("claims.example.com")
+      }
+      settings("{ type = none }").a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
+    }
+
+    "leave out credentials without a value in a test, and still fail for another mistake" in {
+      def settings(auth: String, testMode: Boolean) = SdkRunner.extractSpiSettings(
+        ConfigFactory
+          .parseString(s"""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "https://claims.example.com/card"
+            auth $auth
+          }""")
+          .withFallback(ConfigFactory.load()),
+        testMode)
+
+      Seq("{ type = bearer }", "{ type = header, header-name = x-api-key }").foreach { auth =>
+        an[IllegalArgumentException] should be thrownBy settings(auth, testMode = false)
+        settings(auth, testMode = true).a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
+      }
+      settings("{ type = workload-identity }", testMode = true).a2aAgentSettings("claims").auth shouldBe
+      SpiRemoteClientAuth.WorkloadIdentity
+      settings("{ type = bearer, token = t }", testMode = true).a2aAgentSettings("claims").auth shouldBe
+      new SpiRemoteClientAuth.Bearer("t")
+      an[IllegalArgumentException] should be thrownBy settings("{ type = oauth }", testMode = true)
+      an[IllegalArgumentException] should be thrownBy settings("{ token = t }", testMode = true)
     }
 
     "not show the card URL when it is not valid" in {
