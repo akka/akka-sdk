@@ -326,6 +326,29 @@ You can use this for other things than jailbreak attempt detection.
 
 == Testing
 
+=== Testing a guardrail in isolation
+
+Use link:{attachmentsdir}/testkit/akka/javasdk/testkit/GuardrailTestKit.html[`GuardrailTestKit`] to call the `decide` method of a guardrail directly.
+`GuardrailTestKit.guardrailContext` builds the `GuardrailContext` for the constructor.
+`modelCall()`, `toolCall`, and `agentResponse` return builders of a `CallContext`.
+Each builder has default values, and its `with` methods replace them.
+
+This test checks the `ReidentificationGuard` from <<Prior decisions>>:
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/test/java/com/example/guardrail/ReidentificationGuardIntegrationTest.java[ReidentificationGuardIntegrationTest.java]
+----
+include::example$doc-snippets/src/test/java/com/example/guardrail/ReidentificationGuardIntegrationTest.java[tag=test]
+----
+<1> Build the guardrail with its name, its config section, and a classifier client. `getClassifierClient()` comes from `TestKitSupport` and uses the classifiers configured for the test.
+<2> Call `decide` for the first model call. The classifier labels the user message as `identity`.
+<3> Build the decision of the first model call as a `PriorDecision`.
+<4> The tool result in the second model call holds a diagnosis. With the `identity` label from the prior decision, the guardrail denies the call.
+
+A guardrail that does not use a classifier needs no `TestKitSupport`. Build its context with `GuardrailTestKit.guardrailContext(name, config)` in a plain JUnit test.
+
+=== Testing a guardrail in an agent
+
 Guardrails run in integration tests the same way they run in production. Configure the guardrail in `src/test/resources/application.conf`, run the agent with `TestKitSupport`, and use a `TestModelProvider` to produce text that triggers or passes the guardrail. A denied interaction surfaces as a `GuardrailException`, which the agent handles as shown in <<Handling a denied interaction>>.
 
 To test a guardrail that reads `thinking()` or `attributes()` of a `Guardrail.Message.AiMessage`, reply with a `TestModelProvider.AiResponse` built with `withThinking` and `withAttributes`. Both methods apply to a text reply and to a tool request reply. The agent keeps only `String` and `List<String>` attribute values in session memory.
