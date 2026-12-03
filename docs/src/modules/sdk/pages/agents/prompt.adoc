@@ -52,8 +52,11 @@ An agent that has no `ContentLoader` handles an `http://` or `https://` URL of a
 | `ollama`
 | The service downloads the image and sends its content to the model. The `ollama` model provider does not support PDFs.
 
-| Other model providers
+| Other built-in model providers
 | The service sends the URL to the model provider. The model provider fetches the image or the PDF.
+
+| Custom model provider
+| The custom model receives the URL and decides how to handle it.
 |===
 
 The URL must be reachable from where it is fetched:

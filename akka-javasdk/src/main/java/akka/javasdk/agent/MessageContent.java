@@ -133,9 +133,10 @@ public sealed interface MessageContent {
    *   <li>The service loads an {@code object://bucket/key} URI from object storage.
    *   <li>The {@link ContentLoader} of the agent loads any other URI when the agent has one.
    *   <li>Without a {@link ContentLoader}, the service downloads an {@code http(s)://} URL for the
-   *       Bedrock and Ollama model providers. The URL must be reachable from the service. For other
-   *       model providers the service sends the URL to the model provider, and the model provider
-   *       fetches it. The URL must be reachable from the model provider.
+   *       Bedrock and Ollama model providers. The URL must be reachable from the service. For the
+   *       other built-in model providers the service sends the URL to the model provider, and the
+   *       model provider fetches it. The URL must be reachable from the model provider. A custom
+   *       model provider receives the URL and decides how to handle it.
    * </ul>
    *
    * <p>{@code file:} URIs are not supported. The session memory stores the URI and not the image.
@@ -315,10 +316,11 @@ public sealed interface MessageContent {
    *   <li>The service loads an {@code object://bucket/key} URI from object storage.
    *   <li>The {@link ContentLoader} of the agent loads any other URI when the agent has one.
    *   <li>Without a {@link ContentLoader}, the service downloads an {@code http(s)://} URL for the
-   *       Bedrock model provider. The URL must be reachable from the service. For other model
-   *       providers the service sends the URL to the model provider, and the model provider fetches
-   *       it. The URL must be reachable from the model provider. The Ollama model provider does not
-   *       support PDFs.
+   *       Bedrock model provider. The URL must be reachable from the service. For the other
+   *       built-in model providers the service sends the URL to the model provider, and the model
+   *       provider fetches it. The URL must be reachable from the model provider. The Ollama model
+   *       provider does not support PDFs. A custom model provider receives the URL and decides how
+   *       to handle it.
    * </ul>
    *
    * <p>{@code file:} URIs are not supported. The session memory stores the URI and not the PDF.
