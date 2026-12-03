@@ -61,6 +61,39 @@ public class WorkloadIdentityStartTest {
 
   @Test
   @Timeout(value = 2, unit = TimeUnit.MINUTES)
+  public void shouldStartATestWithAWarningWhenACredentialHasNoValue() {
+    // As for a token from an environment variable that a test does not set.
+    String withoutValues =
+        """
+        akka.javasdk.agent.a2a-client.agents.no-token {
+          card-url = "https://no-token.example.com/card"
+          auth { type = bearer }
+        }
+        """;
+    Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+    ListAppender<ILoggingEvent> logged = new ListAppender<>();
+    logged.start();
+    root.addAppender(logged);
+    try {
+      TestKit testKit =
+          new TestKit(
+                  TestKit.Settings.DEFAULT.withEphemeralPort().withAdditionalConfig(withoutValues))
+              .start();
+      testKit.stop();
+      assertThat(List.copyOf(logged.list))
+          .anySatisfy(
+              event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getFormattedMessage())
+                    .contains("remote A2A agent", "[no-token]", "auth.token");
+              });
+    } finally {
+      root.detachAppender(logged);
+    }
+  }
+
+  @Test
+  @Timeout(value = 2, unit = TimeUnit.MINUTES)
   public void shouldStartWhenTheWorkloadIdentityTokenIsMounted(@TempDir Path tokenDir)
       throws IOException {
     Files.createDirectories(tokenDir.resolve("claims"));
