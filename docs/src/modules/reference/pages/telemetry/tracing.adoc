@@ -1909,7 +1909,7 @@ Flow attributes::
 | `akka.flow.id`
 | string
 | Yes
-| The id of a multi-component flow. It is a random UUID, generated when the flow starts and propagated in baggage. Set on spans that start new root traces (e.g. peer agent commands) so all linked traces sharing a flow can be queried by this single attribute.
+| The id of a multi-component flow. It is a random UUID, generated when the flow starts and propagated in baggage. Set on the lifecycle command and capability command spans of autonomous agents, so all traces of a flow can be queried by this single attribute.
 
 |===
 
@@ -2249,7 +2249,7 @@ Flow attributes::
 | `akka.flow.id`
 | string
 | Yes
-| The id of a multi-component flow. It is a random UUID, generated when the flow starts and propagated in baggage. Set on spans that start new root traces (e.g. peer agent commands) so all linked traces sharing a flow can be queried by this single attribute.
+| The id of a multi-component flow. It is a random UUID, generated when the flow starts and propagated in baggage. Set on the lifecycle command and capability command spans of autonomous agents, so all traces of a flow can be queried by this single attribute.
 
 |===
 
