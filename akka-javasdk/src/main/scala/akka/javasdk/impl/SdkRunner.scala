@@ -110,6 +110,7 @@ import akka.javasdk.impl.evaluation.EvaluatorSettings
 import akka.javasdk.impl.evaluation.GuardedEvaluationClient
 import akka.javasdk.impl.eventsourcedentity.EventSourcedEntityImpl
 import akka.javasdk.impl.grpc.GrpcClientProviderImpl
+import akka.javasdk.impl.grpc.RemoteGrpcSettings
 import akka.javasdk.impl.http.HttpClientProviderImpl
 import akka.javasdk.impl.http.HttpRequestContextImpl
 import akka.javasdk.impl.http.JwtClaimsImpl
@@ -316,7 +317,8 @@ object SdkRunner {
       ledgerSettings,
       a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
       mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode),
-      httpServerSettings = RemoteHttpSettings.fromConfig(applicationConf, testMode))
+      httpServerSettings = RemoteHttpSettings.fromConfig(applicationConf, testMode),
+      grpcServerSettings = RemoteGrpcSettings.fromConfig(applicationConf, testMode))
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
@@ -769,7 +771,8 @@ private final class Sdk(
     userServiceConfig,
     deploymentInfo,
     remoteIdentification.map(ri => GrpcClientProviderImpl.AuthHeaders(ri.headerName, ri.headerValue)),
-    grpcMockLookup)
+    grpcMockLookup,
+    new GrpcClientProviderImpl.Servers(spiSettings.grpcServerSettings, remoteClientCredentials))
 
   private lazy val overrideModelProvider = new OverrideModelProvider
   private lazy val overrideDecisionModelProvider = new OverrideDecisionModelProvider
