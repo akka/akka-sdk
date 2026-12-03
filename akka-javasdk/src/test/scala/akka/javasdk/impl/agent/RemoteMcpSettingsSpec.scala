@@ -63,7 +63,7 @@ class RemoteMcpSettingsSpec extends AnyWordSpec with Matchers {
     "reject credentials for a URL that is not https" in {
       val message =
         invalid("""tools { url = "http://tools.example.com/mcp?key=SECRET", auth { type = workload-identity } }""")
-      message should include("must be an https URL")
+      message should include("is not an https URL")
       (message should not).include("SECRET")
     }
 
