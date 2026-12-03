@@ -24,6 +24,10 @@ import akka.javasdk.impl.Settings
 import akka.runtime.sdk.spi.DeploymentInfo
 import akka.runtime.sdk.spi.SpiHttpClientSettings
 import akka.runtime.sdk.spi.SpiRemoteClientAuth
+import akka.http.javadsl.model.HttpEntities
+import akka.http.javadsl.model.{ ContentTypes => JContentTypes }
+import akka.stream.scaladsl.Source
+import akka.util.ByteString
 import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
@@ -41,8 +45,11 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       request.entity.discardBytes()
       // "/flaky" fails for its first request
       val failed = path == "/fails" || (path == "/flaky" && requestsTo(path).size == 1)
+      // "/revoked..." answers 401 to its first request, "/refused..." to every request
+      val unauthorized = path.startsWith("/refused") || (path.startsWith("/revoked") && requestsTo(path).size == 1)
       Future.successful(
-        if (failed) HttpResponse(StatusCodes.InternalServerError, entity = "failed")
+        if (unauthorized) HttpResponse(StatusCodes.Unauthorized, entity = "unauthorized")
+        else if (failed) HttpResponse(StatusCodes.InternalServerError, entity = "failed")
         else HttpResponse(entity = "\"ok\""))
     }
     .futureValue
@@ -55,8 +62,15 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
   }
 
   // The runtime side: a new token for each call, and a record of the names that were asked for.
-  private final class Credentials(available: Boolean = true) extends SpiRemoteClientCredentials {
+  private final class Credentials(available: Boolean = true, renew: Boolean = false)
+      extends SpiRemoteClientCredentials {
     val calls = new ConcurrentLinkedQueue[String]()
+    // server name and Authorization values of each report of a 401
+    val rejections = new ConcurrentLinkedQueue[(String, Seq[String])]()
+    override def rejected(serverName: String, headers: Seq[akka.http.scaladsl.model.HttpHeader]): Boolean = {
+      rejections.add((serverName, headers.map(_.value())))
+      renew
+    }
     private val produced = new AtomicInteger(0)
     override def headers(serverName: String): Future[Seq[akka.http.scaladsl.model.HttpHeader]] = {
       calls.add(serverName)
@@ -253,6 +267,57 @@ class HttpClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       client.GET("/flaky").withRetry(1).responseBodyAs(classOf[String]).invokeAsync().asScala.futureValue
 
       requestsTo("/flaky") shouldBe Seq(Seq("Bearer token-1"), Seq("Bearer token-2"))
+    }
+
+    "send the request again with new credentials when the server answers 401 and the runtime renews them" in {
+      val credentials = new Credentials(renew = true)
+      val client = provider(credentials).httpClientForServer("api")
+
+      client.GET("/revoked").responseBodyAs(classOf[String]).invokeAsync().asScala.futureValue.body shouldBe "\"ok\""
+
+      requestsTo("/revoked") shouldBe Seq(Seq("Bearer token-1"), Seq("Bearer token-2"))
+      credentials.rejections.asScala.toSeq shouldBe Seq("api" -> Seq("Bearer token-1"))
+    }
+
+    "send the request once more at most when the server answers 401 to the new credentials too" in {
+      val credentials = new Credentials(renew = true)
+      val client = provider(credentials).httpClientForServer("api")
+
+      val failure = client.GET("/refused").responseBodyAs(classOf[String]).invokeAsync().asScala.failed.futureValue
+
+      failure.getMessage should include("401")
+      requestsTo("/refused") shouldBe Seq(Seq("Bearer token-1"), Seq("Bearer token-2"))
+      credentials.rejections.asScala.toSeq shouldBe Seq("api" -> Seq("Bearer token-1"))
+    }
+
+    "report a 401 and not send the request again when the runtime has no new credentials" in {
+      val credentials = new Credentials(renew = false)
+      val client = provider(credentials).httpClientForServer("api")
+
+      client.GET("/refused-static").responseBodyAs(classOf[String]).invokeAsync().asScala.failed.futureValue
+
+      requestsTo("/refused-static") shouldBe Seq(Seq("Bearer token-1"))
+      credentials.rejections.asScala.toSeq shouldBe Seq("api" -> Seq("Bearer token-1"))
+    }
+
+    "report a 401 and not send a request with a streamed body again" in {
+      val credentials = new Credentials(renew = true)
+      val client = provider(credentials).httpClientForServer("api")
+
+      client
+        .POST("/revoked-stream")
+        .modifyRequest(_.withEntity(HttpEntities
+          .createChunked(JContentTypes.TEXT_PLAIN_UTF8, Source.single(ByteString("streamed")).asJava)))
+        .responseBodyAs(classOf[String])
+        .invokeAsync()
+        .asScala
+        .failed
+        .futureValue
+        .getMessage should include("401")
+
+      requestsTo("/revoked-stream") shouldBe Seq(Seq("Bearer token-1"))
+      // the next request gets new credentials
+      credentials.rejections.asScala.toSeq shouldBe Seq("api" -> Seq("Bearer token-1"))
     }
 
     "not send the request when the runtime has no credentials" in {

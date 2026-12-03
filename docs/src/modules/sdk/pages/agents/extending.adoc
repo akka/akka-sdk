@@ -441,6 +441,7 @@ The workload identity pool provider must trust the issuer of the Akka region. Se
 * The runtime only sends the workload identity token to the configured token endpoint. It does not read a token endpoint from the remote side.
 * The runtime reuses an access token until shortly before it expires. Each remote agent or server by name has its own access token.
 * When the token endpoint rejects the request, the call to the remote side fails. The error names the remote agent or server, the HTTP status and the error code of the token endpoint.
+* When the remote side answers 401, the runtime drops the access token, gets a new one and sends the request once more. A second 401 fails the call. The same applies to the token of `type = workload-identity`, which the runtime then reads again. The runtime does this at most once in 30 seconds for each remote agent or server.
 
 [#configuring_tool_call_limits]
 == Configuring tool call limits
