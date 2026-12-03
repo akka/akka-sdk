@@ -179,7 +179,7 @@ include::example$autonomous-agent-playground/src/test/java/demo/docs/AttachmentS
 
 For the built-in URI schemes the runtime resolves the reference automatically, with no extra configuration:
 
-* `http(s)://` is fetched over HTTP. Some models can fetch public URLs themselves, but resolving them in the runtime works regardless of the model.
+* `http(s)://` is fetched by the service or by the model provider, depending on the model provider. See xref:sdk:agents/prompt.adoc#media-url[Images and PDFs given by URL].
 * `object://bucket/key` is loaded from a configured xref:sdk:integrations/object-storage.adoc[object storage] bucket.
 
 For object storage, build the reference with `ImageUrlMessageContent.create(bucket, key)` or `PdfUrlMessageContent.create(bucket, key)` and attach it to the task:

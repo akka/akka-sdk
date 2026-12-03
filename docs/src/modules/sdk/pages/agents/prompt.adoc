@@ -37,6 +37,36 @@ include::example$doc-snippets/src/main/java/com/example/application/ImageProcess
 
 NOTE: Not all AI models support vision or PDF capabilities. Ensure your configured model provider supports the input types before using multimodal messages.
 
+[#media-url]
+=== Images and PDFs given by URL
+
+An agent that has no `ContentLoader` handles an `http://` or `https://` URL of an image or a PDF according to the model provider. Either the service downloads the content and sends it to the model, or the service sends the URL and the model provider fetches it.
+
+[cols="1,3"]
+|===
+| Model provider | Handling of an `http(s)://` URL
+
+| `bedrock`
+| The service downloads the image or the PDF and sends its content to the model.
+
+| `ollama`
+| The service downloads the image and sends its content to the model. The `ollama` model provider does not support PDFs.
+
+| Other model providers
+| The service sends the URL to the model provider. The model provider fetches the image or the PDF.
+|===
+
+The URL must be reachable from where it is fetched:
+
+* When the service downloads the content, the URL must be reachable from the network of the service. The download follows redirects. The request fails when the response is not successful, when the content is larger than 10 MB, or when the download takes longer than 60 seconds.
+* When the model provider fetches the URL, the URL must be publicly reachable. A `localhost` URL or a URL in a private network does not work. This also applies to local development.
+
+The session memory stores the URL and not the content. The agent sends the URL again on each later request of the session, and the content is fetched again. Keep the URL valid for as long as the session is in use.
+
+`file:` URIs are not supported. For content that is not publicly reachable, use xref:sdk:agents/prompt.adoc#object-storage-content[object storage] or a xref:sdk:agents/prompt.adoc#custom-content-loading[custom `ContentLoader`]. The agent passes each URI that is not an `object://` URI to the `ContentLoader` when it has one, for all model providers.
+
+WARNING: With the `bedrock` and `ollama` model providers, the service sends a request to the URL from inside its own network. Only pass URLs of servers that you trust. Do not pass on a URL that an end user provides without validating it.
+
 [#object-storage-content]
 === Loading content from object storage
 
@@ -71,7 +101,7 @@ The same pattern works for PDFs using `PdfUrlMessageContent.create(bucket, key)`
 [#custom-content-loading]
 === Custom content loading
 
-Some AI models are able to fetch images or PDF from publicly accessible URLs. When you need to load content from authenticated endpoints, private storage systems, or custom sources, you can implement a custom `ContentLoader`.
+Without a `ContentLoader`, the service or the model provider fetches a URL as described in xref:sdk:agents/prompt.adoc#media-url[Images and PDFs given by URL]. When you need to load content from authenticated endpoints, private storage systems, or custom sources, you can implement a custom `ContentLoader`.
 
 The `ContentLoader` interface provides a single `load` method that receives a `LoadableMessageContent`. Use pattern matching to handle each content type, fetch the data, and return it along with the appropriate MIME type:
 
