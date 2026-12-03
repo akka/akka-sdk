@@ -359,10 +359,10 @@ Some remote sides do not accept the workload identity token of your service dire
 * `oauth-client-assertion` sends a client credentials request with the workload identity token as the client assertion, as RFC 7523 describes. Microsoft Entra ID uses this request for a federated credential.
 * `oauth-token-exchange` sends a token exchange with the workload identity token as the subject token, as RFC 8693 describes. The Security Token Service of Google Cloud uses this request.
 
-A setup has two audiences. Do not mix them up:
+A setup has values in two places. Do not mix them up:
 
-* The `audience` of the token mount in the service descriptor is for the token endpoint, which receives the workload identity token.
-* The `scope`, the `resource` or the `audience` in the `auth` block is for the remote side, which receives the access token.
+* The `audience` of the token mount in the service descriptor is what the token endpoint expects in the workload identity token.
+* The values in the `auth` block go in the request to the token endpoint. They say which access token your service asks for. The `scope` and the `resource` name what the access token is for. The authorization server defines what the `audience` of a token exchange means.
 
 The same `auth` block works for a remote A2A agent, a remote MCP server and an HTTP server of `HttpClientProvider.httpClientForServer`.
 
@@ -401,11 +401,13 @@ On the remote side, the authorization server must trust the workload identity to
 
 ==== Token exchange
 
+This example is an HTTP server of `HttpClientProvider.httpClientForServer`, a Google Cloud API. The access token of the Security Token Service of Google Cloud is for Google Cloud APIs. Do not send it to another remote side.
+
 [source,hocon,indent=0]
 .application.conf
 ----
-akka.javasdk.agent.a2a-client.agents.claims {
-  card-url = "https://claims.example.com/.well-known/agent-card.json"
+akka.javasdk.http-client.servers.storage {
+  url = "https://storage.googleapis.com"
   auth {
     type = oauth-token-exchange
     token-endpoint = "https://sts.googleapis.com/v1/token" // <1>
@@ -415,10 +417,22 @@ akka.javasdk.agent.a2a-client.agents.claims {
 }
 ----
 <1> The token endpoint of the authorization server. It must be an `https` URL.
-<2> Where the access token is used. For Google Cloud it is the full resource name of the workload identity pool provider.
-<3> Optional. You can also set `resource`, when the authorization server needs it.
+<2> Required. The authorization server defines its meaning. For Google Cloud it is the full resource name of the workload identity pool provider, which belongs to the token endpoint and not to the remote side.
+<3> Optional for the runtime. Google Cloud requires a scope. You can also set `resource`, when the authorization server needs it.
 
-Mount the workload identity token as for the client assertion, with the audience that the token endpoint expects. For Google Cloud, the workload identity pool provider defines the audience that it accepts. The provider must trust the issuer of the Akka region.
+[source,yaml]
+----
+name: my-service
+service:
+  volumeMounts:
+  - mountPath: /var/run/secrets/akka-remote-clients/storage
+    workloadIdentityToken:
+      path: token
+      audience: https://iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/<pool-id>/providers/<provider-id> <1>
+----
+<1> The audience that the token endpoint expects. A workload identity pool provider of Google Cloud defines the audiences that it accepts. By default it accepts its own resource name with the prefix `https:`.
+
+The workload identity pool provider must trust the issuer of the Akka region. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and for the access of the service to Google Cloud resources.
 
 ==== Rules
 
