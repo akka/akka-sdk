@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * A message from an A2A caller.
+ * A message from the A2A caller.
  *
  * @param messageId set by the caller
  * @param contextId the context id of the conversation. The caller sets it to group the messages of
@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
  *     in the reply.
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  */
-public record A2aMessage(
+public record A2aUserMessage(
     String messageId, String contextId, List<A2aPart> parts, Map<String, Object> metadata) {
 
   /**

@@ -4,8 +4,8 @@
 
 package com.example;
 
-import akka.javasdk.a2a.A2aMessage;
-import akka.javasdk.a2a.A2aReply;
+import akka.javasdk.a2a.A2aUserMessage;
+import akka.javasdk.a2a.A2aAgentMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 
@@ -14,32 +14,32 @@ public class DuplicateA2aEndpointPaths {
   @A2aEndpoint(path = "/a2a/claims", name = "First", description = "First", version = "1.0.0")
   public static class First extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("first");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("first");
     }
   }
 
   @A2aEndpoint(path = "/a2a/claims/", name = "Second", description = "Second", version = "1.0.0")
   public static class Second extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("second");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("second");
     }
   }
 
   @A2aEndpoint(name = "Root", description = "Root", version = "1.0.0")
   public static class DefaultRoot extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("root");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("root");
     }
   }
 
   @A2aEndpoint(path = "", name = "Other root", description = "Other root", version = "1.0.0")
   public static class EmptyRoot extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("root");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("root");
     }
   }
 }

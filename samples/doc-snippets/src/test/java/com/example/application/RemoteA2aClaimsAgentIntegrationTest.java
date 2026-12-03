@@ -18,16 +18,16 @@ public class RemoteA2aClaimsAgentIntegrationTest extends TestKitSupport {
   // tag::mock-a2a-agent[]
   @Override
   protected TestKit.Settings testKitSettings() {
-    return TestKit.Settings.DEFAULT
-      .withModelProvider(RemoteA2aClaimsAgent.class, model)
-      .withMockedA2aAgent( // <1>
-        MockA2aAgent.named("claims") // <2>
-          .withSkill(
-            "lookup-claim", // <3>
-            "Looks up a claim by id",
-            message -> "Claim 42 is open" // <4>
-          )
-      );
+    return TestKit.Settings.DEFAULT.withModelProvider(
+      RemoteA2aClaimsAgent.class,
+      model
+    ).withMockedA2aAgent( // <1>
+      MockA2aAgent.named("claims").withSkill( // <2>
+        "lookup-claim", // <3>
+        "Looks up a claim by id",
+        message -> "Claim 42 is open" // <4>
+      )
+    );
   }
 
   // end::mock-a2a-agent[]

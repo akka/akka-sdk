@@ -1,9 +1,9 @@
 package com.example.api;
 
 import akka.javasdk.CommandException;
-import akka.javasdk.a2a.A2aMessage;
+import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.A2aPart;
-import akka.javasdk.a2a.A2aReply;
+import akka.javasdk.a2a.A2aAgentMessage;
 import akka.javasdk.a2a.A2aResponse;
 import akka.javasdk.a2a.A2aTask;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
@@ -44,11 +44,11 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
 
   // tag::on-message[]
   @Override
-  public A2aResponse onMessage(A2aMessage message) {
+  public A2aResponse onMessage(A2aUserMessage message) {
     var topic = message.text();
 
     if (topic.isBlank()) {
-      return A2aReply.text("Send the topic of the report."); // <1>
+      return A2aAgentMessage.text("Send the topic of the report."); // <1>
     }
 
     var taskId = UUID.randomUUID().toString(); // <2>
@@ -66,12 +66,25 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   // tag::get-task[]
   @Override
   public Optional<A2aTask> getTask(String taskId) {
+    if (!isUuid(taskId)) {
+      return Optional.empty(); // <1>
+    }
+
     try {
       var state = componentClient.forWorkflow(taskId).method(ReportWorkflow::get).invoke();
 
       return Optional.of(toTask(taskId, state));
     } catch (CommandException e) {
       return Optional.empty(); // <1>
+    }
+  }
+
+  private static boolean isUuid(String taskId) {
+    try {
+      UUID.fromString(taskId);
+      return true;
+    } catch (IllegalArgumentException e) {
+      return false;
     }
   }
 

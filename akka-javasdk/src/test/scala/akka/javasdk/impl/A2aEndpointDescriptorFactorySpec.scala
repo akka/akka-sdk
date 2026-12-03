@@ -156,7 +156,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) => {
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aMessage): akka.javasdk.a2a.A2aReply = {
+            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
               val parts = message.parts()
               parts.get(0).metadata().get("k") shouldBe "v"
               parts.get(1).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Data(
@@ -165,7 +165,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
               parts.get(2).mediaType().get() shouldBe "text/plain"
               parts.get(2).filename().get() shouldBe "f.txt"
               message.metadata().get("skillId") shouldBe "status"
-              akka.javasdk.a2a.A2aReply.of(
+              akka.javasdk.a2a.A2aAgentMessage.of(
                 akka.javasdk.a2a.A2aPart.data(java.util.Map.of("answer", java.util.List.of(Integer.valueOf(42)))),
                 akka.javasdk.a2a.A2aPart.url("https://x/g.txt").withMediaType("text/plain").withFilename("g.txt"))
             }

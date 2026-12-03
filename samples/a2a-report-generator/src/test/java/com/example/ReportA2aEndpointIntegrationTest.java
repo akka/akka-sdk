@@ -8,6 +8,7 @@ import akka.javasdk.testkit.TestKitSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.awaitility.Awaitility;
@@ -61,6 +62,15 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     var response = getTask(UUID.randomUUID().toString());
 
     assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
+  }
+
+  @Test
+  public void answerInvalidTaskIdWithTaskNotFound() throws Exception {
+    for (var taskId : List.of("a|b", "a".repeat(253))) {
+      var response = getTask(taskId);
+
+      assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
+    }
   }
 
   private JsonNode sendMessage(String text) throws Exception {

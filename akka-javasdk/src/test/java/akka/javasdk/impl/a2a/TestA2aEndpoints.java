@@ -4,11 +4,11 @@
 
 package akka.javasdk.impl.a2a;
 
-import akka.javasdk.a2a.A2aMessage;
+import akka.javasdk.a2a.A2aAgentMessage;
 import akka.javasdk.a2a.A2aPart;
-import akka.javasdk.a2a.A2aReply;
 import akka.javasdk.a2a.A2aResponse;
 import akka.javasdk.a2a.A2aTask;
+import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.JWT;
@@ -39,8 +39,8 @@ public class TestA2aEndpoints {
       })
   public static class ClaimsEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text(
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text(
           "session="
               + requestContext().sessionId()
               + ",context="
@@ -53,7 +53,7 @@ public class TestA2aEndpoints {
   @A2aEndpoint(name = "Root", description = "Root agent", version = "1.0.0")
   public static class RootEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
       return null;
     }
   }
@@ -61,7 +61,7 @@ public class TestA2aEndpoints {
   @A2aEndpoint(name = "Task", description = "Answers with a task", version = "1.0.0")
   public static class TaskEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aResponse onMessage(A2aMessage message) {
+    public A2aResponse onMessage(A2aUserMessage message) {
       return task("t1", message.contextId(), A2aTask.State.WORKING);
     }
 
@@ -92,8 +92,8 @@ public class TestA2aEndpoints {
       })
   public static class DuplicateSkillsEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("ok");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
     }
   }
 }

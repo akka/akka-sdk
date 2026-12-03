@@ -25,13 +25,13 @@ import java.util.Optional;
  *   }
  *
  *   @Override
- *   public A2aReply onMessage(A2aMessage message) {
+ *   public A2aAgentMessage onMessage(A2aUserMessage message) {
  *     var answer = componentClient
  *         .forAgent()
  *         .inSession(requestContext().sessionId())
  *         .method(ClaimStatusAgent::ask)
  *         .invoke(message.text());
- *     return A2aReply.text(answer);
+ *     return A2aAgentMessage.text(answer);
  *   }
  * }
  * }</pre>
@@ -67,7 +67,7 @@ public abstract class AbstractA2aEndpoint {
    *
    * <p>Throwing an exception gives the caller an internal error without details.
    */
-  public abstract A2aResponse onMessage(A2aMessage message);
+  public abstract A2aResponse onMessage(A2aUserMessage message);
 
   /**
    * Read a task by its id. Empty when there is no task with the id. Empty by default.

@@ -36,11 +36,11 @@ The interface URL in the card comes from the host of the request. It uses the `X
 
 A2A has no way for a caller to choose a skill. The endpoint gets all messages and decides what handles each one. Use the text of the message, or your own convention in the message metadata, to route a message to a component.
 
-=== Messages and replies
+=== Messages
 
-`A2aMessage` has the id of the message, the context id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
+`A2aUserMessage` is the message from the caller. It has the id of the message, the context id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
 
-`A2aReply` has the parts and the metadata of the answer. `A2aReply.text` and `A2aReply.data` create a reply with one part. `A2aPart` has methods to create parts of each kind.
+`A2aAgentMessage` is the message from the agent that answers the caller. It has the parts and the metadata of the answer. `A2aAgentMessage.text` and `A2aAgentMessage.data` create a message with one part. `A2aPart` has methods to create parts of each kind.
 
 An exception from `onMessage` gives the caller an internal error without details. The runtime logs the exception.
 
@@ -53,7 +53,7 @@ A task is work that continues after the endpoint answers the message. To start a
 ----
 include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=on-message]
 ----
-<1> The endpoint can also answer a message with an `A2aReply`.
+<1> The endpoint can also answer a message with an `A2aAgentMessage`.
 <2> The caller reads the task with this id.
 <3> A working task without a status message.
 
@@ -70,7 +70,7 @@ The runtime does not store tasks. When a caller sends `GetTask`, the runtime cal
 ----
 include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=get-task]
 ----
-<1> An empty result gives the caller the JSON-RPC error `TaskNotFoundError`. The default implementation of `getTask` returns an empty result.
+<1> An empty result gives the caller the JSON-RPC error `TaskNotFoundError`. The task ids are UUIDs, so the endpoint does not call the workflow with another id. The default implementation of `getTask` returns an empty result.
 <2> The progress of the workflow is the message of the status.
 <3> The report is the artifact of the completed task.
 

@@ -5,4 +5,4 @@
 package akka.javasdk.a2a;
 
 /** The response of an A2A endpoint to a message. */
-public sealed interface A2aResponse permits A2aReply, A2aTask {}
+public sealed interface A2aResponse permits A2aAgentMessage, A2aTask {}

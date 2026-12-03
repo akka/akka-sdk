@@ -4,11 +4,11 @@
 
 package akkajavasdk.components.a2a;
 
-import akka.javasdk.a2a.A2aMessage;
+import akka.javasdk.a2a.A2aAgentMessage;
 import akka.javasdk.a2a.A2aPart;
-import akka.javasdk.a2a.A2aReply;
 import akka.javasdk.a2a.A2aResponse;
 import akka.javasdk.a2a.A2aTask;
+import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
@@ -41,7 +41,7 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
   private static final Map<String, A2aTask> tasks = new ConcurrentHashMap<>();
 
   @Override
-  public A2aResponse onMessage(A2aMessage message) {
+  public A2aResponse onMessage(A2aUserMessage message) {
     if (message.text().equals("fail")) {
       throw new IllegalStateException("the endpoint failed");
     }
@@ -58,7 +58,7 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
       return task;
     }
 
-    return A2aReply.text(
+    return A2aAgentMessage.text(
         "echo: "
             + message.text()
             + "|context="

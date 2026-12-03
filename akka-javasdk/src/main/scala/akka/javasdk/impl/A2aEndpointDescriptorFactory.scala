@@ -14,9 +14,9 @@ import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters._
 
 import akka.annotation.InternalApi
-import akka.javasdk.a2a.A2aMessage
+import akka.javasdk.a2a.A2aUserMessage
 import akka.javasdk.a2a.A2aPart
-import akka.javasdk.a2a.A2aReply
+import akka.javasdk.a2a.A2aAgentMessage
 import akka.javasdk.a2a.A2aResponse
 import akka.javasdk.a2a.A2aTask
 import akka.javasdk.a2a.AbstractA2aEndpoint
@@ -110,7 +110,7 @@ object A2aEndpointDescriptorFactory {
           val response = instanceFactory(context, call).onMessage(toSdkMessage(message))
           if (response == null)
             throw new IllegalStateException(
-              s"A2A endpoint [${endpointClass.getName}] returned null from onMessage, it must return a reply or a task")
+              s"A2A endpoint [${endpointClass.getName}] returned null from onMessage, it must return a message or a task")
           toSpiResponse(response)
         }
       }
@@ -143,8 +143,8 @@ object A2aEndpointDescriptorFactory {
       provided = false)
   }
 
-  private def toSdkMessage(message: A2aEndpointDescriptor.Message): A2aMessage =
-    new A2aMessage(
+  private def toSdkMessage(message: A2aEndpointDescriptor.Message): A2aUserMessage =
+    new A2aUserMessage(
       message.messageId,
       message.contextId,
       message.parts.map(toSdkPart).asJava,
@@ -184,12 +184,12 @@ object A2aEndpointDescriptorFactory {
   }
 
   private def toSpiResponse(response: A2aResponse): Response = response match {
-    case reply: A2aReply => toSpiReply(reply)
-    case task: A2aTask   => toSpiTask(task)
+    case message: A2aAgentMessage => toSpiReply(message)
+    case task: A2aTask            => toSpiTask(task)
   }
 
-  private def toSpiReply(reply: A2aReply): Reply =
-    new Reply(toSpiParts(reply.parts()), reply.metadata().asScala.toMap[String, Any])
+  private def toSpiReply(message: A2aAgentMessage): Reply =
+    new Reply(toSpiParts(message.parts()), message.metadata().asScala.toMap[String, Any])
 
   private def toSpiTask(task: A2aTask): Task =
     new Task(
