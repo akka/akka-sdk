@@ -69,6 +69,10 @@ public class WorkloadIdentityStartTest {
           card-url = "https://no-token.example.com/card"
           auth { type = bearer }
         }
+        akka.javasdk.agent.mcp-client.servers.no-token-tools {
+          url = "https://no-token.example.com/mcp"
+          auth { type = bearer }
+        }
         """;
     Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
     ListAppender<ILoggingEvent> logged = new ListAppender<>();
@@ -87,6 +91,11 @@ public class WorkloadIdentityStartTest {
                 assertThat(event.getFormattedMessage())
                     .contains("remote A2A agent", "[no-token]", "auth.token");
               });
+      assertThat(List.copyOf(logged.list))
+          .anySatisfy(
+              event ->
+                  assertThat(event.getFormattedMessage())
+                      .contains("remote MCP server", "[no-token-tools]", "auth.token"));
     } finally {
       root.detachAppender(logged);
     }
