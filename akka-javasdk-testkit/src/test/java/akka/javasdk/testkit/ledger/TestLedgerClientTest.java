@@ -78,6 +78,11 @@ public class TestLedgerClientTest {
 
   private static EvaluationRecord interactionEvaluation(
       String id, String interactionId, Instant timestamp) {
+    return interactionEvaluation(id, interactionId, Optional.empty(), timestamp);
+  }
+
+  private static EvaluationRecord interactionEvaluation(
+      String id, String interactionId, Optional<String> flowId, Instant timestamp) {
     return new EvaluationRecord(
         id,
         "quality-evaluator",
@@ -87,7 +92,7 @@ public class TestLedgerClientTest {
         Map.of(),
         new EvaluationRecord.Outcome.Verdict(Evaluation.passed("ok")),
         timestamp,
-        Optional.empty());
+        flowId);
   }
 
   private static GuardrailDecisionRecord decision(
@@ -231,6 +236,24 @@ public class TestLedgerClientTest {
             .seed(interaction)
             .seed(evaluation)
             .seed(interactionEvaluation("e2", "unknown-interaction", Instant.ofEpochSecond(3)));
+
+    assertEquals(List.of(interaction, evaluation), ledger.getFlowRecords("flow-1").records());
+  }
+
+  @Test
+  public void readsAnEvaluationByItsFlowIdWithoutItsInteraction() {
+    var interaction =
+        interaction(
+            "i1", "coordinator-agent", "c1", Optional.of("flow-1"), Instant.ofEpochSecond(1));
+    var evaluation =
+        interactionEvaluation(
+            "e1", "unseeded-interaction", Optional.of("flow-1"), Instant.ofEpochSecond(2));
+    var ledger =
+        TestLedgerClient.create()
+            .seed(interaction)
+            .seed(evaluation)
+            .seed(
+                interactionEvaluation("e2", "i1", Optional.of("flow-2"), Instant.ofEpochSecond(3)));
 
     assertEquals(List.of(interaction, evaluation), ledger.getFlowRecords("flow-1").records());
   }
