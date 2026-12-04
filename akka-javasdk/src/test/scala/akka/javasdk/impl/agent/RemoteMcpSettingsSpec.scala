@@ -75,7 +75,7 @@ class RemoteMcpSettingsSpec extends AnyWordSpec with Matchers {
 
     "reject an auth type that it does not know, and a bearer without a token" in {
       invalid("""tools { url = "https://tools.example.com/mcp", auth { type = basic } }""") should include(
-        "expected none, bearer, header or workload-identity")
+        "expected none, bearer, header, workload-identity, oauth-client-assertion or oauth-token-exchange")
       invalid("""tools { url = "https://tools.example.com/mcp", auth { type = bearer } }""") should include(
         "akka.javasdk.agent.mcp-client.servers.tools.auth.token")
     }
