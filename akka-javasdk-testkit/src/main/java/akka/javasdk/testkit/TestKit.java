@@ -964,9 +964,10 @@ public class TestKit {
 
     /**
      * Mock an HTTP service for calls made through {@link HttpClientProvider#httpClientFor(String)}
-     * with the given service name. The handler runs synchronously on the SDK dispatcher (virtual
-     * threads), so blocking in the handler is safe. Calls for service names that are not mocked
-     * continue to go through normal resolution.
+     * with the given service name, or through {@link
+     * HttpClientProvider#httpClientForServer(String)} with the given server name. The handler runs
+     * synchronously on the SDK dispatcher (virtual threads), so blocking in the handler is safe.
+     * Calls for service names that are not mocked continue to go through normal resolution.
      *
      * <p>The mock also applies to a service with that name in a platform service, reached through
      * {@code forPlatformService}.
