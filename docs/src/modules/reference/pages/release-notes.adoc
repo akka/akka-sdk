@@ -10,6 +10,13 @@ Current versions
 * Akka CLI {akka-cli-version}
 * A glance of all Akka libraries and their current versions is presented at https://doc.akka.io/libraries/akka-dependencies/current[Akka library versions].
 
+== December 2026
+
+* xref:release-notes/runtime/1.7.9.adoc[Akka Runtime 1.7.9]
+- Backoff between restarts of a consumer or view that keeps failing.
+- Gemini thinking tokens count as output tokens.
+- Fixes for autonomous agents, entity deletion, views, and multi-region replication.
+
 == November 2026
 
 * [[sdk-3-7-3]]https://github.com/akka/akka-sdk/releases/tag/v3.7.3[Akka SDK 3.7.3,window="new"]
