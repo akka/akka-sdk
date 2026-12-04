@@ -85,7 +85,7 @@ class ConsumerImplSpec
       serializer,
       ignoreUnknown = false,
       bytesDescriptor(consumerClass),
-      new RegionInfo("", () => Set.empty),
+      new RegionInfo(""),
       unhandledExceptionReporter)
 
   private def throwingMessage = new SpiConsumer.Message(
