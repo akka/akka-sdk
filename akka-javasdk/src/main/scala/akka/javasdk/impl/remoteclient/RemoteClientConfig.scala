@@ -74,7 +74,7 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
   /**
    * @param testMode
    *   a test often has no value for a credential, such as a token from an environment variable. In a test, a credential
-   *   without a value is a warning, and the remote client has no credentials.
+   *   without a value is a warning, and the remote client has no credentials. The name of a header is not a credential.
    */
   def auth(name: String, client: Config, testMode: Boolean = false): SpiRemoteClientAuth =
     if (!client.hasPath("auth")) SpiRemoteClientAuth.NoAuth
@@ -83,19 +83,22 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
       def value(key: String): Option[String] = Option.when(a.hasPath(key))(a.getString(key)).filter(_.nonEmpty)
       def notSet(key: String): String = s"[${keyPath(name, s"auth.$key")}] is not set or is empty"
 
-      def withValues(keys: String*)(auth: Seq[String] => SpiRemoteClientAuth): SpiRemoteClientAuth =
-        keys.find(value(_).isEmpty) match {
-          case None => auth(keys.flatMap(value))
-          case Some(key) if testMode =>
+      def required(key: String): String = value(key).getOrElse(throw invalid(name, notSet(key)))
+      def withCredential(key: String)(auth: String => SpiRemoteClientAuth): SpiRemoteClientAuth =
+        value(key) match {
+          case Some(credential) => auth(credential)
+          case None if testMode =>
             log.warn("The {} [{}] has no credentials in this test: {}", kind, name, notSet(key))
             SpiRemoteClientAuth.NoAuth
-          case Some(key) => throw invalid(name, notSet(key))
+          case None => throw invalid(name, notSet(key))
         }
 
-      value("type").getOrElse(throw invalid(name, notSet("type"))).toLowerCase(Locale.ROOT) match {
+      required("type").toLowerCase(Locale.ROOT) match {
         case "none"   => SpiRemoteClientAuth.NoAuth
-        case "bearer" => withValues("token")(v => new SpiRemoteClientAuth.Bearer(v.head))
-        case "header" => withValues("header-name", "header-value")(v => new SpiRemoteClientAuth.Header(v(0), v(1)))
+        case "bearer" => withCredential("token")(new SpiRemoteClientAuth.Bearer(_))
+        case "header" =>
+          val headerName = required("header-name")
+          withCredential("header-value")(new SpiRemoteClientAuth.Header(headerName, _))
         case "workload-identity" => SpiRemoteClientAuth.WorkloadIdentity
         case other =>
           throw invalid(
@@ -104,7 +107,13 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
       }
     }
 
-  /** The URL of `key`, an absolute http or https URL. Credentials only go over HTTPS. */
+  /**
+   * The URL of `key`, an absolute http or https URL. Credentials only go over HTTPS.
+   *
+   * @param auth
+   *   the credentials in use. In a test they can be absent while the configuration sets an auth type, and the URL must
+   *   then be an https URL too, as in a deployment.
+   */
   def url(name: String, client: Config, key: String, auth: SpiRemoteClientAuth): Uri = {
     val uri =
       try Uri(client.getString(key))
@@ -118,7 +127,9 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
         name,
         s"[${keyPath(name, key)}] must be an http or https URL with a host and an optional port, " +
         "and without user info")
-    if (auth != SpiRemoteClientAuth.NoAuth && uri.scheme != "https")
+    val authType = Option.when(client.hasPath("auth.type"))(client.getString("auth.type").toLowerCase(Locale.ROOT))
+    val setsCredentials = auth != SpiRemoteClientAuth.NoAuth || authType.exists(t => t.nonEmpty && t != "none")
+    if (setsCredentials && uri.scheme != "https")
       throw invalid(
         name,
         s"[${keyPath(name, "auth")}] sets credentials, which only go over HTTPS, " +

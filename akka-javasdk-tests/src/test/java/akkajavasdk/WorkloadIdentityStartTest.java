@@ -102,13 +102,21 @@ public class WorkloadIdentityStartTest {
     String tokenDirProperty = "akka.runtime.remote-clients.workload-identity-token-dir";
     System.setProperty(tokenDirProperty, tokenDir.toString());
     ConfigFactory.invalidateCaches();
+    Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+    ListAppender<ILoggingEvent> logged = new ListAppender<>();
+    logged.start();
+    root.addAppender(logged);
     try {
       TestKit testKit =
           new TestKit(
                   TestKit.Settings.DEFAULT.withEphemeralPort().withAdditionalConfig(REMOTE_AGENT))
               .start();
       testKit.stop();
+      // the runtime found the token, so it does not warn about a missing one
+      assertThat(List.copyOf(logged.list))
+          .noneSatisfy(event -> assertThat(event.getFormattedMessage()).contains("AK-01214"));
     } finally {
+      root.detachAppender(logged);
       System.clearProperty(tokenDirProperty);
       ConfigFactory.invalidateCaches();
     }

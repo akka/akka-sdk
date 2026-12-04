@@ -196,11 +196,12 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
 
       Seq(
         "{ type = workload-identity }",
-        "{ type = bearer, token = t }",
-        "{ type = header, header-name = x-api-key, header-value = k }").foreach { auth =>
+        "{ type = bearer, token = SECRET-TOKEN }",
+        "{ type = header, header-name = x-api-key, header-value = SECRET-VALUE }").foreach { auth =>
         val e = the[IllegalArgumentException] thrownBy settings(auth)
         e.getMessage should (include("[claims]") and include("auth") and include("card-url") and include("HTTPS"))
         (e.getMessage should not).include("claims.example.com")
+        (e.getMessage should not).include("SECRET")
       }
       settings("{ type = none }").a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
     }
@@ -226,6 +227,29 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       new SpiRemoteClientAuth.Bearer("t")
       an[IllegalArgumentException] should be thrownBy settings("{ type = oauth }", testMode = true)
       an[IllegalArgumentException] should be thrownBy settings("{ token = t }", testMode = true)
+      // the name of a header is not a credential
+      (the[IllegalArgumentException] thrownBy settings(
+        "{ type = header, header-value = k }",
+        testMode = true)).getMessage should include("auth.header-name")
+    }
+
+    "fail in a test for a card URL that is not https, also when the credentials have no value" in {
+      def settings(auth: String) = SdkRunner.extractSpiSettings(
+        ConfigFactory
+          .parseString(s"""
+          akka.javasdk.agent.a2a-client.agents.claims {
+            card-url = "http://claims.example.com/card"
+            auth $auth
+          }""")
+          .withFallback(ConfigFactory.load()),
+        testMode = true)
+
+      // a deployment that sets the value fails at start, so the test fails too
+      Seq("{ type = bearer }", "{ type = header, header-name = x-api-key }").foreach { auth =>
+        (the[IllegalArgumentException] thrownBy settings(auth)).getMessage should
+        (include("card-url") and include("HTTPS"))
+      }
+      settings("{ type = none }").a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
     }
 
     "not show the card URL when it is not valid" in {
