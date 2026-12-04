@@ -135,7 +135,12 @@ private[akka] object HttpClientImpl {
    * An HTTP server of the configuration. A request of its client only goes to the scheme, the host and the port of the
    * server. Messages name the server and never hold its URL, which can hold a key.
    */
-  final class NamedServer(val name: String, val url: Uri, val credentials: Option[() => Future[Seq[HttpHeader]]]) {
+  final class NamedServer(
+      val name: String,
+      val url: Uri,
+      val credentials: Option[() => Future[Seq[HttpHeader]]],
+      // Reports that the server answered 401 to these credentials. True when new credentials are worth a second request.
+      val rejected: Seq[HttpHeader] => Boolean = _ => false) {
 
     def allowedFor(request: HttpRequest): Boolean = {
       val target = request.getUri
@@ -245,16 +250,27 @@ private[akka] final case class RequestBuilderImpl[R](
           s.credentials match {
             case None => executeRequest(request)
             case Some(credentials) =>
-              credentials().asJava.thenComposeAsync { headers =>
-                // The credentials replace a header of the same name on the request.
-                val withoutSameNames = headers.foldLeft(request)((r, header) => r.removeHeader(header.name()))
-                executeRequest(withoutSameNames.addHeaders(headers.asJava))
-              }
+              def send(secondRequest: Boolean): CompletionStage[HttpResponse] =
+                credentials().asJava.thenComposeAsync { headers =>
+                  // The credentials replace a header of the same name on the request.
+                  val withoutSameNames = headers.foldLeft(request)((r, header) => r.removeHeader(header.name()))
+                  sendRequest(withoutSameNames.addHeaders(headers.asJava)).thenComposeAsync { response =>
+                    // The runtime drops a token that the server rejected. A server answers 401 before it handles
+                    // the request, so a second request with a new token does not repeat an effect. A streamed
+                    // body cannot be sent twice.
+                    if (!secondRequest && response.status == StatusCodes.UNAUTHORIZED &&
+                      s.rejected(headers) && request.entity.isStrict) {
+                      response.discardEntityBytes(materializer)
+                      send(secondRequest = true)
+                    } else CompletableFuture.completedFuture(response)
+                  }
+                }
+              parseResponse(send(secondRequest = false))
           }
       }
 
-    def executeRequest(request: HttpRequest): CompletionStage[StrictResponse[R]] = {
-      val response: CompletionStage[HttpResponse] = requestSender match {
+    def sendRequest(request: HttpRequest): CompletionStage[HttpResponse] =
+      requestSender match {
         case Some(sender) => sender(request)
         case None =>
           connectionPoolSettings match {
@@ -263,13 +279,16 @@ private[akka] final case class RequestBuilderImpl[R](
             case None => http.singleRequest(request)
           }
       }
+
+    def executeRequest(request: HttpRequest): CompletionStage[StrictResponse[R]] = parseResponse(sendRequest(request))
+
+    def parseResponse(response: CompletionStage[HttpResponse]): CompletionStage[StrictResponse[R]] =
       response.thenComposeAsync(
         (response: HttpResponse) =>
           response.entity
             .toStrict(timeout.toMillis, materializer)
             .thenApplyAsync((entity: HttpEntity.Strict) => bodyParser.apply(response, entity.getData), sdkExecutor),
         sdkExecutor)
-    }
 
     retrySettings match {
       case Some(settings) => Patterns.retry(() => callHttp(), settings, materializer.system)
