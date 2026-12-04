@@ -292,8 +292,6 @@ The service does not start when the token is not mounted. The error names the re
 
 A local run has no workload identity token, so the service does not start there with `type = workload-identity`. Set the type from an environment variable, and use `none` or `bearer` for a local run.
 
-A test with the TestKit has no workload identity token either. There the service starts and logs a warning, and a call to the remote agent fails. Mock the remote agent in the test, see xref:sdk:agents/testing.adoc#mocking_a2a_agents[Mocking a remote A2A agent]. In a test, a `bearer` token or a `header` value that is not set is also only a warning, and the remote agent then gets no credentials.
-
 [source,hocon,indent=0]
 .application.conf
 ----
@@ -308,6 +306,8 @@ akka.javasdk.agent.a2a-client.agents.claims {
 ----
 <1> For a local run, set `CLAIMS_AGENT_AUTH_TYPE` to `none` or to `bearer`.
 <2> Only used with `bearer`.
+
+A test with the TestKit has no workload identity token either. There the service starts and logs a warning, and a call to the remote agent fails. Mock the remote agent in the test, see xref:sdk:agents/testing.adoc#mocking_a2a_agents[Mocking a remote A2A agent]. In a test, a `bearer` token or a `header` value that is not set is also only a warning, and the remote agent then gets no credentials.
 
 [#configuring_tool_call_limits]
 == Configuring tool call limits
