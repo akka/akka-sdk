@@ -249,10 +249,11 @@ These rules apply:
 * The `host` is a host name or an IPv4 address, without a scheme, a port or a path.
 * With credentials, `use-tls` must be `true`. The client does not add credentials to a call on a connection without TLS, and that call fails with `UNAUTHENTICATED`.
 * For `type = header`, `header-name` must be a name that gRPC accepts for a text header.
-* The token of `type = workload-identity` is mounted for the name of the server, in the same way as for an HTTP server. A remote A2A agent, a remote MCP server, an HTTP server and a gRPC server with the same name use the same token.
-* When the server answers `UNAUTHENTICATED` to a workload identity token or an access token, the runtime drops that token. The call fails, and a later call gets a new token.
+* When the server answers `UNAUTHENTICATED` to a workload identity token or an access token, the runtime drops that token. The call fails, and a later call gets a new token. The runtime drops a token at most once in 30 seconds for each server. A call within that time gets the same token.
 * `grpcClientForServer` fails for a name that the configuration does not define.
-* `grpcClientFor("claims")` is not affected. It still reaches the Akka service with that name.
+* `grpcClientFor(ClaimsServiceClient.class, "claims")` is not affected. It still reaches the Akka service with that name.
+
+With `type = workload-identity`, the client sends the workload identity token of your service as a bearer token. Your service stores no secret. Mount the token for the name of the server in the service descriptor, as described in xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity]. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server, an HTTP server and a gRPC server with the same name use the same token. A local run has no workload identity token, so set another type there.
 
 In a test with the TestKit, the service starts without the workload identity token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
 

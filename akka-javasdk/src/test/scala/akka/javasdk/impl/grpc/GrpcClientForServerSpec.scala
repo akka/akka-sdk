@@ -4,10 +4,16 @@
 
 package akka.javasdk.impl.grpc
 
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.nio.file.Files
+import java.security.KeyStore
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.TrustManagerFactory
 
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters._
@@ -28,10 +34,20 @@ import io.grpc.CallCredentials
 import io.grpc.CallOptions
 import io.grpc.Channel
 import io.grpc.ClientCall
+import io.grpc.HandlerRegistry
 import io.grpc.Metadata
 import io.grpc.MethodDescriptor
 import io.grpc.SecurityLevel
+import io.grpc.ServerCall
+import io.grpc.ServerCallHandler
+import io.grpc.ServerMethodDefinition
 import io.grpc.Status
+import io.grpc.StatusRuntimeException
+import io.grpc.netty.shaded.io.grpc.netty.GrpcSslContexts
+import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder
+import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
+import io.grpc.netty.shaded.io.netty.handler.ssl.SslContextBuilder
+import io.grpc.stub.ClientCalls
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
 
@@ -187,6 +203,97 @@ class GrpcClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
 
       call(Status.UNAUTHENTICATED)
       credentials.rejections.asScala.toSeq shouldBe Seq("claims" -> Seq("Bearer token-3"))
+    }
+
+    "report an UNAUTHENTICATED answer of a server over TLS, with the settings of the client" in {
+      // a key and a certificate for localhost, made for this test
+      val keyStoreFile = Files.createTempFile("grpc-client-for-server-spec", ".p12")
+      Files.delete(keyStoreFile)
+      val keytool = new ProcessBuilder(
+        java.nio.file.Paths.get(System.getProperty("java.home"), "bin", "keytool").toString,
+        "-genkeypair",
+        "-alias",
+        "server",
+        "-keyalg",
+        "RSA",
+        "-keysize",
+        "2048",
+        "-validity",
+        "2",
+        "-dname",
+        "CN=localhost",
+        "-ext",
+        "san=dns:localhost",
+        "-storetype",
+        "PKCS12",
+        "-keystore",
+        keyStoreFile.toString,
+        "-storepass",
+        "changeit").inheritIO().start()
+      keytool.waitFor() shouldBe 0
+      val keyStore = KeyStore.getInstance("PKCS12")
+      val in = Files.newInputStream(keyStoreFile)
+      try keyStore.load(in, "changeit".toCharArray)
+      finally {
+        in.close()
+        Files.delete(keyStoreFile)
+      }
+      val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm)
+      keyManagers.init(keyStore, "changeit".toCharArray)
+      val trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm)
+      trustManagers.init(keyStore)
+
+      val bytes = new MethodDescriptor.Marshaller[Array[Byte]] {
+        override def stream(value: Array[Byte]): InputStream = new ByteArrayInputStream(value)
+        override def parse(stream: InputStream): Array[Byte] = stream.readAllBytes()
+      }
+      val method = MethodDescriptor
+        .newBuilder(bytes, bytes)
+        .setType(MethodDescriptor.MethodType.UNARY)
+        .setFullMethodName("test.Claims/Lookup")
+        .build()
+      // a server that does not accept the credentials of any call
+      val received = new ConcurrentLinkedQueue[String]()
+      val server = NettyServerBuilder
+        .forPort(0)
+        .sslContext(GrpcSslContexts.configure(SslContextBuilder.forServer(keyManagers)).build())
+        .fallbackHandlerRegistry(new HandlerRegistry {
+          override def lookupMethod(methodName: String, authority: String): ServerMethodDefinition[_, _] =
+            ServerMethodDefinition.create(
+              method,
+              new ServerCallHandler[Array[Byte], Array[Byte]] {
+                override def startCall(call: ServerCall[Array[Byte], Array[Byte]], headers: Metadata)
+                    : ServerCall.Listener[Array[Byte]] = {
+                  received.add(String.valueOf(headers.get(authorization)))
+                  call.close(Status.UNAUTHENTICATED, new Metadata())
+                  new ServerCall.Listener[Array[Byte]] {}
+                }
+              })
+        })
+        .build()
+        .start()
+
+      val credentials = new Credentials
+      val settings = provider(credentials).grpcClientForServer(client, "claims").settings
+      // the channel and the call options as the client makes them from its settings, with the test server in place
+      val channel = settings
+        .channelBuilderOverrides(NettyChannelBuilder.forAddress("localhost", server.getPort))
+        .sslContext(GrpcSslContexts.forClient().trustManager(trustManagers).build())
+        .build()
+      try {
+        val failure = intercept[StatusRuntimeException](
+          ClientCalls.blockingUnaryCall(
+            channel,
+            method,
+            CallOptions.DEFAULT.withCallCredentials(settings.callCredentials.get),
+            Array.emptyByteArray))
+        failure.getStatus.getCode shouldBe Status.Code.UNAUTHENTICATED
+        received.asScala.toSeq shouldBe Seq("Bearer token-1")
+        credentials.rejections.asScala.toSeq shouldBe Seq("claims" -> Seq("Bearer token-1"))
+      } finally {
+        channel.shutdownNow()
+        server.shutdownNow()
+      }
     }
 
     "keep one client for a server, apart from a service with the same name" in {
