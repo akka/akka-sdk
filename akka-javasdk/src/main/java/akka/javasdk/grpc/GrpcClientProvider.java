@@ -37,6 +37,9 @@ public interface GrpcClientProvider {
    * credentials of the server. The client adds the credentials to each call. Credentials only go
    * over TLS.
    *
+   * <p>A mock registered in the test kit for the name and the client interface applies, as for a
+   * service name.
+   *
    * <p>The client lifecycle is managed by the runtime, service code should not call {@code close()}
    * on the client.
    *

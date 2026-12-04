@@ -4,6 +4,8 @@
 
 package akka.javasdk.impl.grpc
 
+import java.util.Locale
+
 import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import com.typesafe.config.ConfigFactory
 import org.scalatest.matchers.should.Matchers
@@ -80,6 +82,17 @@ class RemoteGrpcSettingsSpec extends AnyWordSpec with Matchers {
             auth { type = header, header-name = "$headerName", header-value = "k" }
           }""") should include("akka.javasdk.grpc-client.servers.claims.auth.header-name")
       }
+    }
+
+    "accept a header name in upper case with any default locale" in {
+      val default = Locale.getDefault
+      // in Turkish, the lower case of I is a dotless i, which is not a character of a header name
+      Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+      try servers("""claims {
+          host = "grpc.example.com"
+          auth { type = header, header-name = "X-API-KEY", header-value = "k" }
+        }""")("claims").auth shouldBe new SpiRemoteClientAuth.Header("X-API-KEY", "k")
+      finally Locale.setDefault(default)
     }
 
     "in a test, read a server without a credential value as a server without credentials" in {

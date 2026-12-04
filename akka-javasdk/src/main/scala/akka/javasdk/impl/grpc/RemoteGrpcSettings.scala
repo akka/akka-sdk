@@ -4,6 +4,8 @@
 
 package akka.javasdk.impl.grpc
 
+import java.util.Locale
+
 import akka.annotation.InternalApi
 import akka.javasdk.impl.remoteclient.RemoteClientConfig
 import akka.runtime.sdk.spi.SpiGrpcClientSettings
@@ -51,7 +53,7 @@ private[impl] object RemoteGrpcSettings {
         s"but [${servers.keyPath(name, "use-tls")}] is false")
     auth match {
       case header: SpiRemoteClientAuth.Header =>
-        val headerName = header.name.toLowerCase
+        val headerName = header.name.toLowerCase(Locale.ROOT)
         if (!HeaderName.matches(headerName) || headerName.endsWith("-bin"))
           throw servers.invalid(
             name,
