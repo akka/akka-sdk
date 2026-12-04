@@ -1,0 +1,19 @@
+= Akka Runtime 1.7.9
+:page-summary: Runtime 1.7.9 backs off between restarts of a consumer or view that keeps failing, and counts Gemini thinking tokens as output tokens. It also ends the tasks of an autonomous agent that stops, and fixes the time-to-live of deleted entities.
+
+include::ROOT:partial$include.adoc[]
+
+Released 2026-12-10.
+
+== Changes
+
+* Consumers and views: a consumer or view that keeps failing backs off between restarts, up to the maximum backoff of 30 seconds. A failure later than 200 milliseconds after a restart no longer resets the backoff and the failure count. The restart log counts the consecutive failures, instead of `failure [1]` for each failure. After repeated failures, the runtime logs the restart at `ERROR` level. Check alerts on the error logs of services with a failing consumer or view.
+* Agents: the output token count of a Gemini model includes the thinking tokens. This applies to metrics, traces, and the ledger. The `akka.billing.ai.tokens` metric increases for Gemini models that use thinking. The `gen_ai.client.token.usage` metric also records the thinking tokens with `gen_ai.token.type` set to `reasoning`.
+* Observability: the `akka.entity.deleted` metric has the component type of the deleted instance. The runtime no longer records the deletion of a Key Value Entity or a Workflow with `akka.component.type` set to `event-sourced-entity`. For a Workflow, `akka.component.id` is the component id without the `_w_` prefix. Check dashboards and alerts that use this metric.
+* Akka CLI: the runtime reads the time window of `akka service components entities list-ids` in short steps, starting with the most recent events. A wide `--time-window` no longer runs one long database query. When the read reaches its time limit of 5 seconds, the command returns the ids it found until then.
+* Akka CLI: the `get-state` commands for a deleted Event Sourced Entity, Key Value Entity, or Workflow return an empty state with `deleted` set to `true`, not a `NOT_FOUND` error. For a deleted Workflow, the response has the sequence number of the Workflow, not `0`.
+* Autonomous agents: when you terminate an agent with `terminate()`, or when the agent stops by itself, the agent ends the tasks it holds. It fails the task in progress and cancels the tasks that have not started. The tasks no longer stay in progress or assigned. Clients that wait for a result, parent agents, and dependent tasks get an outcome.
+* Agents: logs, error messages, and trace attributes show the URL of a remote MCP server without the user info, query, and fragment. A key in the URL of the server no longer appears in the logs or in the tool failure that the model receives.
+* Views: after a migration from Kalix, an update of a view row that the Kalix protobuf SDK stored as JSON no longer fails with `AK-00132`.
+* Entity deletion: the cleanup of a deleted entity removes the time-to-live (TTL) of the entity. The TTL of a deleted entity no longer deletes a new entity with the same id.
+* Multi-region replication: after `akka project settings down-region` or `bring-up-region` returns, one node of the service no longer applies the previous settings for up to 500 milliseconds.
