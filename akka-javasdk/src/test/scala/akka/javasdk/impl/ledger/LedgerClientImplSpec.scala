@@ -80,6 +80,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.OnInteraction,
       subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map.empty)
 
@@ -91,6 +92,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.Manual,
       subject = new SpiLedger.WorkflowSubject("workflow-1", "order-workflow"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map("interactionIds" -> "i1,i2"))
 
@@ -235,6 +237,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         trigger = SpiLedger.EvaluationTrigger.OnInteraction,
         subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
         outcome = new SpiLedger.EvaluationNotApplicable("no tool call"),
+        flowId = None,
         timestamp = Instant.EPOCH,
         attributes = Map.empty)
 

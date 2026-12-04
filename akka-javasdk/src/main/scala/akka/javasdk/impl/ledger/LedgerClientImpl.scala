@@ -221,6 +221,8 @@ private[ledger] object LedgerClientImpl {
             case _: SpiLedger.InteractionSubject => Some(() => toEvaluationRecord(evaluation))
             case _: SpiLedger.WorkflowSubject    => None
           }
+        // FIXME map the classification to a FlowRecord, see #2248
+        case _: SpiLedger.ClassificationRecord => None
       }
     }.map(_.apply())
 
