@@ -206,10 +206,14 @@ private[impl] final class ConsumerImpl[C <: Consumer](
   }
 
   private def handleUnexpectedException(message: Message, ex: Throwable): Effect = {
+    val messageType = message.record
+      .map(_.getClass.getName)
+      .orElse(message.payload.map(_.contentType))
+      .getOrElse("none")
+
     ErrorHandling.withCorrelationId { correlationId =>
       log.error(
-        s"Failure during handling message of type [${message.payload.fold("none")(
-          _.contentType)}] from Consumer component [${consumerClass.getSimpleName}].",
+        s"Failure during handling message of type [$messageType] from Consumer component [${consumerClass.getSimpleName}].",
         ex)
       UnhandledExceptionReporting.report(
         unhandledExceptionReporter,
