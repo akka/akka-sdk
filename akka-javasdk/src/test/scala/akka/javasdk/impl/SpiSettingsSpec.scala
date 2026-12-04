@@ -310,6 +310,29 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         "//iam.example.com/providers/akka",
         None,
         Some("https://claims.example.com"))
+      // both types read both optional values
+      auth("""{
+        type = oauth-client-assertion
+        token-endpoint = "https://login.example.com/tenant/oauth2/v2.0/token"
+        client-id = client-1
+        scope = "api://claims/.default"
+        resource = "https://claims.example.com"
+      }""") shouldBe new SpiRemoteClientAuth.OAuthClientAssertion(
+        "https://login.example.com/tenant/oauth2/v2.0/token",
+        "client-1",
+        Some("api://claims/.default"),
+        Some("https://claims.example.com"))
+      auth("""{
+        type = oauth-token-exchange
+        token-endpoint = "https://sts.example.com/v1/token"
+        audience = "//iam.example.com/providers/akka"
+        scope = "https://www.example.com/auth/platform"
+        resource = "https://claims.example.com"
+      }""") shouldBe new SpiRemoteClientAuth.OAuthTokenExchange(
+        "https://sts.example.com/v1/token",
+        "//iam.example.com/providers/akka",
+        Some("https://www.example.com/auth/platform"),
+        Some("https://claims.example.com"))
 
       invalid("""{ type = oauth-client-assertion, token-endpoint = "https://login.example.com/token" }""") should
       include("auth.client-id")
