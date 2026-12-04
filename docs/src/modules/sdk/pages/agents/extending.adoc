@@ -366,7 +366,7 @@ A setup has values in two places. Do not mix them up:
 
 The same `auth` block works for a remote A2A agent, a remote MCP server and an HTTP server of `HttpClientProvider.httpClientForServer`.
 
-==== Client assertion
+==== Getting an access token with a client assertion
 
 [source,hocon,indent=0]
 .application.conf
@@ -399,7 +399,7 @@ service:
 
 On the remote side, the authorization server must trust the workload identity token of your service. For Microsoft Entra ID, create a federated credential for the application, with the issuer of the Akka region, the subject of your service and the audience `api://AzureADTokenExchange`. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer, the subject and the commands.
 
-==== Token exchange
+==== Getting an access token with a token exchange
 
 This example is an HTTP server of `HttpClientProvider.httpClientForServer`, a Google Cloud API. The access token of the Security Token Service of Google Cloud is for Google Cloud APIs. Do not send it to another remote side.
 
@@ -434,9 +434,10 @@ service:
 
 The workload identity pool provider must trust the issuer of the Akka region. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and for the access of the service to Google Cloud resources.
 
-==== Rules
+==== Rules for an access token from a token endpoint
 
-* The service does not start when the token is not mounted, as for `type = workload-identity`. The same rules apply for a local run and for a test.
+* The service does not start when the token is not mounted. A local run has no workload identity token, so use another type there. See xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity].
+* A test with the TestKit has no workload identity token either. There the service starts and logs a warning, and a call to the remote side fails. In a test, a `token-endpoint`, a `client-id` or an `audience` that is not set is also only a warning, and the remote side then gets no credentials.
 * The runtime only sends the workload identity token to the configured token endpoint. It does not read a token endpoint from the remote side.
 * The runtime reuses an access token until shortly before it expires. Each remote agent or server by name has its own access token.
 * When the token endpoint rejects the request, the call to the remote side fails. The error names the remote agent or server, the HTTP status and the error code of the token endpoint.
