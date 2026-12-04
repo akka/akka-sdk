@@ -11,7 +11,7 @@ This page describes the general configuration steps and lists the connectivity a
 The Kafka cluster must satisfy the following:
 
 * *Network reachability* — The cluster's bootstrap servers must be reachable from Akka. For clusters running in a private network, this typically means exposing public endpoints with a firewall allow-list, or arranging a peering/VPN solution.
-* *Broker port* — Akka restricts outbound traffic to a fixed allow-list of ports. The standard Kafka port `9092` is open by default, as are the ports used by the managed providers covered by the dedicated guides (for example `9093` for Azure Event Hubs, `9096` and `9196` for AWS MSK, `12976` for Aiven). If your cluster listens on a port that is not on this list, contact mailto:support@akka.io[] to have it added before configuring the broker.
+* *Broker port* — Akka restricts outbound traffic to the ports allowed by the project network policy. A new project allows a default list of ports, which includes the standard Kafka port `9092`, `9093` for Azure Event Hubs, and `9096` and `9196` for AWS MSK. If your cluster listens on another port, add an egress rule for it with `akka projects network-policy add egress-rule --port <port>`. See xref:operations:projects/network-policies.adoc[Manage network policies].
 * *TLS* — All authenticated connections from Akka use TLS. The broker must present a certificate trusted by either a public CA or a CA certificate that you provide as an Akka secret.
 * *SASL authentication* — Akka authenticates using one of the supported SASL mechanisms (see <<_supported_authentication>>). Anonymous/plaintext access is not supported for production brokers.
 
@@ -96,7 +96,16 @@ An optional description can be added with the parameter `--description` to provi
 
 . Open the network path
 +
-If the broker port is not in the Akka outbound allow-list (see <<_requirements>>), contact mailto:support@akka.io[] to have it added. Clusters that are not reachable on a public, generally-routable endpoint also need a peering or VPN solution arranged with support.
+If the project network policy does not allow the broker port (see <<_requirements>>), add an egress rule for it:
++
+[source, command window]
+----
+akka projects network-policy add egress-rule --port <port>
+----
++
+You need the `project.networkPolicy.update` permission, which the project `admin` role includes. Running services use the new rule after they restart. See xref:operations:projects/network-policies.adoc[Manage network policies].
++
+Clusters that are not reachable on a public, generally-routable endpoint also need a peering or VPN solution arranged with support.
 
 The broker config can be inspected using:
 
