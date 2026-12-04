@@ -94,6 +94,7 @@ import akka.javasdk.impl.agent.GuardrailProvider.AgentGuardrails
 import akka.javasdk.impl.agent.OverrideModelProvider
 import akka.javasdk.impl.agent.PromptTemplateClient
 import akka.javasdk.impl.agent.RemoteA2aSettings
+import akka.javasdk.impl.agent.RemoteMcpSettings
 import akka.javasdk.impl.agent.autonomous.AgentDefinitionImpl
 import akka.javasdk.impl.agent.autonomous.CapabilityConverter
 import akka.javasdk.impl.agent.autonomous.capability.TaskAcceptanceImpl
@@ -311,7 +312,8 @@ object SdkRunner {
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
       ledgerSettings,
-      RemoteA2aSettings.fromConfig(applicationConf, testMode))
+      a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
+      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode))
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
@@ -1301,6 +1303,7 @@ private final class Sdk(
         }
 
         AgentImpl.validateA2aAgentsConfigured(agentDefinition.a2aAgents.asScala.toSeq, applicationConfig, componentId)
+        AgentImpl.validateMcpServersConfigured(agentDefinition.mcpTools.asScala.toSeq, applicationConfig, componentId)
 
         val allSpiTaskDefinitions: Seq[SpiTask.SpiTaskDefinition] =
           agentDefinition.capabilities.asScala.toSeq

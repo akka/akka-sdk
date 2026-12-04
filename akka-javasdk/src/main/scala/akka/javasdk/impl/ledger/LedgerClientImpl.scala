@@ -327,9 +327,10 @@ private[ledger] object LedgerClientImpl {
   private def toToolOrigin(origin: SpiLedger.ToolOrigin): GuardrailDecisionRecord.ToolOrigin =
     knownOr[GuardrailDecisionRecord.ToolOrigin](new GuardrailDecisionRecord.ToolOrigin.Unspecified()) {
       origin match {
-        case SpiLedger.ToolOrigin.Unspecified       => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
-        case SpiLedger.ToolOrigin.FunctionTool      => new GuardrailDecisionRecord.ToolOrigin.FunctionTool()
-        case remote: SpiLedger.ToolOrigin.RemoteMcp => new GuardrailDecisionRecord.ToolOrigin.RemoteMcp(remote.endpoint)
+        case SpiLedger.ToolOrigin.Unspecified  => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
+        case SpiLedger.ToolOrigin.FunctionTool => new GuardrailDecisionRecord.ToolOrigin.FunctionTool()
+        case remote: SpiLedger.ToolOrigin.RemoteMcp =>
+          new GuardrailDecisionRecord.ToolOrigin.RemoteMcp(remote.endpoint, remote.serverName.toJava)
         case a2a: SpiLedger.ToolOrigin.RemoteA2a =>
           new GuardrailDecisionRecord.ToolOrigin.RemoteA2a(a2a.agentName, a2a.skillId)
       }

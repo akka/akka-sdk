@@ -226,8 +226,9 @@ import org.slf4j.LoggerFactory
   private def toToolOrigin(origin: SpiGuardrail.ToolOrigin): ToolCallGuardrail.ToolOrigin =
     knownOr[ToolCallGuardrail.ToolOrigin](new ToolCallGuardrail.ToolOrigin.Unknown()) {
       origin match {
-        case SpiGuardrail.ToolOrigin.FunctionTool   => new ToolCallGuardrail.ToolOrigin.FunctionTool()
-        case mcp: SpiGuardrail.ToolOrigin.RemoteMcp => new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint)
+        case SpiGuardrail.ToolOrigin.FunctionTool => new ToolCallGuardrail.ToolOrigin.FunctionTool()
+        case mcp: SpiGuardrail.ToolOrigin.RemoteMcp =>
+          new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint, mcp.serverName.toJava)
         case a2a: SpiGuardrail.ToolOrigin.RemoteA2a =>
           new ToolCallGuardrail.ToolOrigin.RemoteA2a(a2a.agentName, a2a.skillId)
       }

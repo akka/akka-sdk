@@ -243,6 +243,23 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       settings("{ type = none }").a2aAgentSettings("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
     }
 
+    "pass the remote MCP servers of the service on to the runtime" in {
+      val settings = SdkRunner.extractSpiSettings(
+        ConfigFactory
+          .parseString("""
+            akka.javasdk.agent.mcp-client.servers.tools {
+              url = "https://tools.example.com/mcp"
+              auth { type = workload-identity }
+              request-timeout = 7s
+            }""")
+          .withFallback(ConfigFactory.load()))
+
+      val tools = settings.mcpServerSettings("tools")
+      tools.url shouldBe "https://tools.example.com/mcp"
+      tools.auth shouldBe SpiRemoteClientAuth.WorkloadIdentity
+      tools.requestTimeout shouldBe Some(7.seconds)
+    }
+
     "not show the card URL when it is not valid" in {
       Seq(
         "ftp://claims.example.com/card?key=SECRET-KEY",
