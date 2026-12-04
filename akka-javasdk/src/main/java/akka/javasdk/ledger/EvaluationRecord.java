@@ -44,7 +44,7 @@ public record EvaluationRecord(
   /**
    * @deprecated Use the constructor with the flow id.
    */
-  @Deprecated(since = "3.8.0")
+  @Deprecated(since = "3.7.4")
   public EvaluationRecord(
       String evaluationId,
       String evaluatorComponentId,
