@@ -157,10 +157,10 @@ public @interface Consume {
      * <p>Note: The platform service is part of the identifier for tracking progress. Setting or
      * changing it starts over from the beginning of the event stream.
      *
-     * <p>In dev mode, the producing service is looked up by name only. In the test kit, a mocked
-     * stream is registered by service name and stream id, and also applies to a service with that
-     * name in a platform service. A deployment outside the Akka platform fails at start with this
-     * setting.
+     * <p>In development mode, the producing service is looked up by name only. In the test kit, a
+     * mocked stream is registered by service name and stream id, and also applies to a service with
+     * that name in a platform service. A deployment outside the Akka platform fails at start with
+     * this setting.
      */
     String platformService() default "";
 
@@ -225,8 +225,8 @@ public @interface Consume {
    *       again.
    *   <li>The consumer receives allow decisions of guardrails, unless the service turns off allow
    *       records.
-   *   <li>The consumer receives no records when {@code akka.javasdk.agent.ledger.enabled} is {@code
-   *       false}.
+   *   <li>Outside development mode, the consumer receives no records when {@code
+   *       akka.javasdk.agent.ledger.enabled} is {@code false}.
    * </ul>
    */
   @Target(ElementType.TYPE)

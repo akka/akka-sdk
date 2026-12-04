@@ -134,7 +134,7 @@ The ledger consumer has these delivery guarantees:
 * A handler that you add later receives only the records after the current offset of the consumer. The consumer does not receive the earlier records of that kind.
 * The consumer skips a record that this version of the SDK does not know, such as an evaluation of a new kind of subject. An SDK upgrade does not deliver the skipped records again.
 * The consumer receives allow decisions of guardrails by default. Set `guardrail-allow` to `false` to stop the runtime from recording and delivering them. See xref:sdk:evaluators.adoc#_optional_ledger_records[Optional ledger records].
-* The consumer receives no records when `akka.javasdk.agent.ledger.enabled` is `false`, because the runtime writes no records. The service logs a warning at startup.
+* Outside development mode, the consumer receives no records when `akka.javasdk.agent.ledger.enabled` is `false`, because the runtime writes no records. The service logs a warning at startup.
 
 `@Consume.StartFrom` also works on a new ledger consumer. It sets a later start point. See xref:consuming-producing.adoc#_starting_from_the_latest_events_or_a_timestamp[Starting from the latest events or a timestamp].
 
