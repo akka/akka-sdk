@@ -127,6 +127,21 @@ public sealed interface MessageContent {
   /**
    * Image content within a user message, referenced by URI.
    *
+   * <p>The URI is resolved as follows:
+   *
+   * <ul>
+   *   <li>The service loads an {@code object://bucket/key} URI from object storage.
+   *   <li>The {@link ContentLoader} of the agent loads any other URI when the agent has one.
+   *   <li>Without a {@link ContentLoader}, the service downloads an {@code http(s)://} URL for the
+   *       Bedrock and Ollama model providers. The URL must be reachable from the service. For the
+   *       other built-in model providers the service sends the URL to the model provider, and the
+   *       model provider fetches it. The URL must be reachable from the model provider. A custom
+   *       model provider receives the URL and decides how to handle it.
+   * </ul>
+   *
+   * <p>{@code file:} URIs are not supported. The session memory stores the URI and not the image.
+   * Each later request of the session resolves the URI again.
+   *
    * @param uri The URI pointing to the image
    * @param detailLevel The level of detail for image processing
    * @param mimeType The mimeType of the image, e.g. 'image/jpeg', 'image/png'
@@ -166,7 +181,8 @@ public sealed interface MessageContent {
      *
      * @param uri The URI string pointing to the image. Supports {@code http(s)://} as well as
      *     custom schemes resolved by a {@link ContentLoader} and {@code object://bucket/key} backed
-     *     by object storage.
+     *     by object storage. See {@link ImageUrlMessageContent} for who fetches an {@code
+     *     http(s)://} URL.
      * @return A new ImageUrlMessageContent instance with AUTO detail level
      */
     public static ImageUrlMessageContent fromUri(String uri) {
@@ -294,6 +310,22 @@ public sealed interface MessageContent {
   /**
    * PDF content within a user message, referenced by URI.
    *
+   * <p>The URI is resolved as follows:
+   *
+   * <ul>
+   *   <li>The service loads an {@code object://bucket/key} URI from object storage.
+   *   <li>The {@link ContentLoader} of the agent loads any other URI when the agent has one.
+   *   <li>Without a {@link ContentLoader}, the service downloads an {@code http(s)://} URL for the
+   *       Bedrock model provider. The URL must be reachable from the service. For the other
+   *       built-in model providers the service sends the URL to the model provider, and the model
+   *       provider fetches it. The URL must be reachable from the model provider. The Ollama model
+   *       provider does not support PDFs. A custom model provider receives the URL and decides how
+   *       to handle it.
+   * </ul>
+   *
+   * <p>{@code file:} URIs are not supported. The session memory stores the URI and not the PDF.
+   * Each later request of the session resolves the URI again.
+   *
    * @param uri The URI pointing to the PDF
    */
   record PdfUrlMessageContent(URI uri) implements LoadableMessageContent {
@@ -317,7 +349,8 @@ public sealed interface MessageContent {
      *
      * @param uri The URI string pointing to the PDF. Supports {@code http(s)://} as well as custom
      *     schemes resolved by a {@link ContentLoader} and {@code object://bucket/key} backed by
-     *     object storage.
+     *     object storage. See {@link PdfUrlMessageContent} for who fetches an {@code http(s)://}
+     *     URL.
      * @return A new PdfUrlMessageContent instance
      */
     public static PdfUrlMessageContent fromUri(String uri) {
