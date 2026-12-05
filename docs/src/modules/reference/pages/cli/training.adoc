@@ -156,7 +156,7 @@ A session is a raw conversation corpus. A curation judges raw sessions into a tr
 
 == Evaluation
 
-`akka optimize eval` covers datasets, experiments and the evaluators that score them.
+`akka optimize eval` covers the datasets, experiments and evaluators of an offline evaluation. See xref:optimize:evaluate/offline-evaluations.adoc[] and xref:optimize:evaluate/offline-evaluation-datasets.adoc[].
 
 [cols="2,3", options="header"]
 |===
@@ -173,13 +173,34 @@ A session is a raw conversation corpus. A curation judges raw sessions into a tr
 | One dataset: what it holds, what scores it, and every version it has had.
 
 | `akka optimize eval datasets items ID --version V`
-| The items in one version of a dataset.
+| The items in one version of a dataset. `--status` lists the `archived` items, or `all`, instead of the active ones.
+
+| `akka optimize eval datasets item get ID ITEM`
+| One whole item of a dataset.
+
+| `akka optimize eval datasets item add ID -f ITEM.json`
+| Add one item to a dataset, as a new version.
+
+| `akka optimize eval datasets item add ID --from-exchange EXCHANGE_ID`
+| Add an item made from an exchange that the gateway recorded. Repeat `--from-exchange` to add several items as one version.
+
+| `akka optimize eval datasets item set ID ITEM -f ITEM.json`
+| Replace one item of a dataset, as a new version.
+
+| `akka optimize eval datasets item archive ID ITEM`
+| Archive one item of a dataset, as a new version.
+
+| `akka optimize eval datasets item unarchive ID ITEM`
+| Make an archived item active again.
 
 | `akka optimize eval datasets imports get ID`
 | How far an import has got.
 
 | `akka optimize eval experiments apply -f FILE`
 | Start an experiment.
+
+| `akka optimize eval experiments wait EXPERIMENT`
+| Wait for an experiment to finish.
 
 | `akka optimize eval experiments get ID`
 | How far an experiment has got, and what it has found.
@@ -195,6 +216,9 @@ A session is a raw conversation corpus. A curation judges raw sessions into a tr
 
 | `akka optimize eval experiments history NAME`
 | Every run of a recurring experiment, most recent first.
+
+| `akka optimize eval experiments cancel ID`
+| Stop a running experiment, keeping what it measured.
 
 | `akka optimize eval evaluators list`
 | Registered evaluators, their kind and their version.
@@ -221,4 +245,6 @@ include::inference:partial$aao-inference-notice.adoc[]
 * xref:reference:cli/akka-cli/akka_optimize.adoc[akka optimize command reference]
 * xref:reference:cli/cost-and-traffic.adoc[Cost and traffic commands]
 * xref:concepts:evaluation.adoc[Evaluation]
+* xref:optimize:evaluate/offline-evaluations.adoc[]
+* xref:optimize:evaluate/offline-evaluation-datasets.adoc[]
 * xref:sdk:evaluators.adoc[Evaluators]

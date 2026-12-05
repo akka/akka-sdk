@@ -146,9 +146,13 @@ These commands train and evaluate models. They are an add-on to Akka Automated O
 | Acts on
 | Tasks are in
 
-| xref:reference:cli/training.adoc[`akka optimize training`, `trained-models`, `datasets`, and `eval`]
-| Training runs, the models they produce, the datasets they use, and evaluations.
+| xref:reference:cli/training.adoc[`akka optimize training`, `trained-models`, and `datasets`]
+| Training runs, the models they produce, and the datasets they use.
 | xref:optimize:cli.adoc[]
+
+| xref:reference:cli/training.adoc#_evaluation[`akka optimize eval`]
+| Offline evaluations: their datasets, their experiments, and the evaluators that score them.
+| xref:optimize:evaluate/offline-evaluations.adoc[]
 
 | xref:reference:cli/akka-cli/akka_optimize_registry.adoc[`akka optimize registry`]
 | The artifact registry: named models, datasets, and bundles.
