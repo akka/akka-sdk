@@ -13,6 +13,8 @@ import scala.jdk.FutureConverters._
 
 import akka.actor.testkit.typed.scaladsl.LogCapturing
 import akka.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
+import akka.http.javadsl.model.HttpEntities
+import akka.http.javadsl.model.{ ContentTypes => JContentTypes }
 import akka.http.javadsl.model.{ HttpRequest => JHttpRequest }
 import akka.http.javadsl.model.{ HttpResponse => JHttpResponse }
 import akka.http.scaladsl.Http
@@ -24,11 +26,9 @@ import akka.javasdk.impl.Settings
 import akka.runtime.sdk.spi.DeploymentInfo
 import akka.runtime.sdk.spi.SpiHttpClientSettings
 import akka.runtime.sdk.spi.SpiRemoteClientAuth
-import akka.http.javadsl.model.HttpEntities
-import akka.http.javadsl.model.{ ContentTypes => JContentTypes }
+import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import akka.stream.scaladsl.Source
 import akka.util.ByteString
-import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
 
