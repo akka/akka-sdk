@@ -20,8 +20,7 @@ public class RemoteMcpNamedServerAgent extends Agent {
     return effects()
       .systemMessage(SYSTEM_MESSAGE)
       .mcpTools(
-        RemoteMcpTools.named("tools") // <1>
-          .withAllowedToolNames("search")
+        RemoteMcpTools.named("tools").withAllowedToolNames("search") // <1>
       )
       .userMessage(message)
       .responseAs(AgentResponse.class)
