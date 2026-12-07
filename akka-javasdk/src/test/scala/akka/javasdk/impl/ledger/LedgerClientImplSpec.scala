@@ -39,6 +39,10 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
     }
 
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] = unexpected
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
     override def getEvaluation(evaluationId: String): Future[SpiLedger.EvaluationRecord] = unexpected
     override def getClassification(classificationId: String): Future[SpiLedger.ClassificationRecord] = unexpected
     override def getEvaluations(
@@ -143,6 +147,11 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
   /** An SPI ledger client that holds no records. */
   private class EmptySpiLedgerClient extends SpiLedgerClient {
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = Future.successful(Nil)
+
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] =
       Future.failed(new NoSuchElementException(interactionId))
 
@@ -386,6 +395,19 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
           "RefundTools_refund",
           new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com")))
       record.timestamp() shouldEqual Instant.EPOCH
+    }
+
+    "carry the agent and the skill of a remote A2A agent as the tool origin" in {
+      val record = LedgerClientImpl.toGuardrailDecisionRecord(
+        spiGuardrailDecisionRecord(
+          controlId = None,
+          toolCall = Some(
+            new SpiLedger.GuardrailToolCall(
+              toolCallId = Some("call-1"),
+              toolName = "claims__lookup",
+              origin = new SpiLedger.ToolOrigin.RemoteA2a("claims", "lookup")))))
+
+      record.toolCall().get().origin() shouldEqual new GuardrailDecisionRecord.ToolOrigin.RemoteA2a("claims", "lookup")
     }
 
     "carry empty optionals when the guardrail decided on no tool call and declares no control id" in {

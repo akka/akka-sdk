@@ -25,7 +25,14 @@ import java.util.concurrent.CompletionStage;
  */
 public non-sealed interface ToolCallGuardrail extends Guardrail {
 
-  /** Where the called tool runs: {@link FunctionTool}, {@link RemoteMcp} or {@link Unknown}. */
+  /**
+   * Where the called tool runs: {@link FunctionTool}, {@link RemoteMcp}, {@link RemoteA2a} or
+   * {@link Unknown}.
+   *
+   * <p>A later SDK version can add kinds. A {@code switch} over the origin needs a {@code default}
+   * case, as a guardrail compiled against an earlier version fails with a {@code MatchException} on
+   * a kind that it does not know.
+   */
   sealed interface ToolOrigin {
 
     /** A function tool of the agent. */
@@ -78,6 +85,20 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
       }
     }
 
+    /**
+     * A skill of a remote A2A agent.
+     *
+     * @param agentName the logical name of the remote agent, as you pass it to {@link
+     *     RemoteA2aAgent#named}
+     * @param skillId the id of the skill in the agent card of the remote agent
+     */
+    record RemoteA2a(String agentName, String skillId) implements ToolOrigin {
+      public RemoteA2a {
+        Objects.requireNonNull(agentName, "agentName");
+        Objects.requireNonNull(skillId, "skillId");
+      }
+    }
+
     /** An origin that this version of the SDK does not know. */
     record Unknown() implements ToolOrigin {}
   }
@@ -96,7 +117,10 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
     /** The id of the agent performing the tool call. */
     String agentId();
 
-    /** The name of the tool about to be called. For an MCP tool, the name on the MCP server. */
+    /**
+     * The name of the tool about to be called. For an MCP tool, the name on the MCP server. For a
+     * skill of a remote A2A agent, the skill id.
+     */
     String toolName();
 
     /**

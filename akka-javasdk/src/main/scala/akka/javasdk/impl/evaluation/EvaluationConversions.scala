@@ -34,7 +34,9 @@ private[javasdk] object EvaluationConversions {
         new SpiEvaluator.Interaction(
           interaction.interactionId(),
           interaction.agentComponentId(),
-          interaction.flowId().toScala)
+          interaction.flowId().toScala,
+          // the runtime reads the session from the interaction record
+          sessionId = None)
       case workflow: Subject.Workflow =>
         new SpiEvaluator.Workflow(workflow.workflowId(), workflow.workflowComponentId())
     }
