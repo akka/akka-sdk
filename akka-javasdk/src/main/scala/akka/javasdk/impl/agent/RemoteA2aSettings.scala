@@ -12,8 +12,8 @@ import scala.jdk.DurationConverters._
 import scala.util.control.NonFatal
 
 import akka.annotation.InternalApi
-import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import akka.runtime.sdk.spi.SpiA2aClientSettings
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigUtil
 import com.typesafe.config.ConfigValueType
