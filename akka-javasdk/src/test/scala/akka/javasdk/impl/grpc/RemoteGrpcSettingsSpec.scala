@@ -100,5 +100,25 @@ class RemoteGrpcSettingsSpec extends AnyWordSpec with Matchers {
       invalid(config) should include("akka.javasdk.grpc-client.servers.claims.auth.token")
       servers(config, testMode = true)("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
     }
+
+    "in a test, reject a server without TLS that sets an auth type, also without a credential value" in {
+      val config = """claims { host = "grpc.example.com", use-tls = false, auth { type = bearer } }"""
+      val message = intercept[IllegalArgumentException](servers(config, testMode = true)).getMessage
+      message should include("akka.javasdk.grpc-client.servers.claims.use-tls")
+      message should include("only go over TLS")
+    }
+
+    "in a test, reject a header name that gRPC does not accept, also without a header value" in {
+      Seq("x api key", "x-key-bin").foreach { headerName =>
+        val config = s"""claims { host = "grpc.example.com", auth { type = header, header-name = "$headerName" } }"""
+        intercept[IllegalArgumentException](servers(config, testMode = true)).getMessage should include(
+          "akka.javasdk.grpc-client.servers.claims.auth.header-name")
+      }
+    }
+
+    "in a test, accept a server without TLS and with the auth type none" in {
+      val config = """claims { host = "127.0.0.1", use-tls = false, auth { type = none } }"""
+      servers(config, testMode = true)("claims").auth shouldBe SpiRemoteClientAuth.NoAuth
+    }
   }
 }

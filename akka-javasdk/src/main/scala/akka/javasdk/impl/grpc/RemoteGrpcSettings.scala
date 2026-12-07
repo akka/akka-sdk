@@ -9,7 +9,6 @@ import java.util.Locale
 import akka.annotation.InternalApi
 import akka.javasdk.impl.remoteclient.RemoteClientConfig
 import akka.runtime.sdk.spi.SpiGrpcClientSettings
-import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import com.typesafe.config.Config
 
 /**
@@ -46,19 +45,18 @@ private[impl] object RemoteGrpcSettings {
     if (port < 1 || port > 65535)
       throw servers.invalid(name, s"[${servers.keyPath(name, "port")}] must be a port from 1 to 65535")
     val useTls = !c.hasPath("use-tls") || c.getBoolean("use-tls")
-    if (auth != SpiRemoteClientAuth.NoAuth && !useTls)
+    if (servers.setsCredentials(c, auth) && !useTls)
       throw servers.invalid(
         name,
         s"[${servers.keyPath(name, "auth")}] sets credentials, which only go over TLS, " +
         s"but [${servers.keyPath(name, "use-tls")}] is false")
-    auth match {
-      case header: SpiRemoteClientAuth.Header =>
-        val headerName = header.name.toLowerCase(Locale.ROOT)
-        if (!HeaderName.matches(headerName) || headerName.endsWith("-bin"))
-          throw servers.invalid(
-            name,
-            s"[${servers.keyPath(name, "auth.header-name")}] is not a name of a gRPC text header")
-      case _ =>
+    // from the configuration, as a test can have the name of the header without its value
+    if (servers.authType(c).contains("header")) {
+      val headerName = c.getString("auth.header-name").toLowerCase(Locale.ROOT)
+      if (!HeaderName.matches(headerName) || headerName.endsWith("-bin"))
+        throw servers.invalid(
+          name,
+          s"[${servers.keyPath(name, "auth.header-name")}] is not a name of a gRPC text header")
     }
     new SpiGrpcClientSettings(host, port, useTls, auth)
   }

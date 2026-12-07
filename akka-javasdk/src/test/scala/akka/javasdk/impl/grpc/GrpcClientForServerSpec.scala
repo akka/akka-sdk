@@ -28,6 +28,7 @@ import akka.runtime.sdk.spi.DeploymentInfo
 import akka.runtime.sdk.spi.SpiGrpcClientSettings
 import akka.runtime.sdk.spi.SpiRemoteClientAuth
 import akka.runtime.sdk.spi.SpiRemoteClientCredentials
+import akka.runtime.sdk.spi.SpiSpiffeContext
 import com.typesafe.config.ConfigFactory
 import io.grpc.Attributes
 import io.grpc.CallCredentials
@@ -48,6 +49,11 @@ import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
 import io.grpc.netty.shaded.io.netty.handler.ssl.SslContextBuilder
 import io.grpc.stub.ClientCalls
+import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.SpanContext
+import io.opentelemetry.api.trace.TraceFlags
+import io.opentelemetry.api.trace.TraceState
+import io.opentelemetry.context.{ Context => OtelContext }
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
 
@@ -309,6 +315,22 @@ class GrpcClientForServerSpec extends ScalaTestWithActorTestKit with AnyWordSpec
       val p = provider(credentials, Map(GrpcClientProviderImpl.ClientKey(client, "claims") -> mock))
       (p.grpcClientForServer(client, "claims") should be).theSameInstanceAs(mock)
       credentials.calls.asScala shouldBe empty
+    }
+
+    "keep the trace headers but leave out the caller identity, for a call from a component" in {
+      val traceContext = Span
+        .wrap(SpanContext
+          .create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331", TraceFlags.getSampled, TraceState.getDefault))
+        .storeInContext(OtelContext.root())
+      val scoped = provider(new Credentials).withCallContext(Some(traceContext), Some("spiffe://caller"))
+      Seq("open", "claims").foreach { server =>
+        val names = scoped.grpcClientForServer(client, server).headers.asScala.map(_.getKey).toSeq
+        names should contain("traceparent")
+        names should not contain SpiSpiffeContext.CallerSpiffeHeaderName
+      }
+      // the same provider does send the caller identity to a service of the project
+      scoped.grpcClientFor(client, "my-service").headers.asScala.map(_.getKey) should contain(
+        SpiSpiffeContext.CallerSpiffeHeaderName)
     }
 
     "not exist for a name that the configuration does not define" in {
