@@ -7,6 +7,7 @@ package akkajavasdk.components.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import akka.actor.testkit.typed.javadsl.LoggingTestKit;
 import akka.javasdk.agent.ToolCallGuardrail;
 import akka.javasdk.testkit.MockA2aAgent;
 import akka.javasdk.testkit.TestKit;
@@ -52,6 +53,7 @@ public class A2aAgentIntegrationTest extends TestKitSupport {
         .withModelProvider(A2aClaimsDeniedTestAgent.class, testModelProvider)
         .withModelProvider(A2aClaimsLegacyGuardedTestAgent.class, testModelProvider)
         .withModelProvider(A2aClaimsStreamingTestAgent.class, testModelProvider)
+        .withModelProvider(A2aNotConfiguredTestAgent.class, testModelProvider)
         .withMockedA2aAgent(CLAIMS);
   }
 
@@ -182,6 +184,37 @@ public class A2aAgentIntegrationTest extends TestKitSupport {
     // the request is rejected before the model sees it, and not sent without the skills
     assertThat(modelCalls).hasValue(0);
     assertThat(received).isEmpty();
+  }
+
+  @Test
+  public void shouldFailTheRequestForRemoteA2aAgentWithoutCardUrl() {
+    var modelCalls = new AtomicInteger();
+    testModelProvider
+        .whenMessage(
+            s -> {
+              modelCalls.incrementAndGet();
+              return true;
+            })
+        .reply(new AiResponse("no skills"));
+
+    // the caller gets an error without details, and the log names the agent and the key
+    LoggingTestKit.error(
+            "Agent [a2a-not-configured-test-agent] uses the remote A2A agent [not-configured],"
+                + " which has no card-url configured. Set"
+                + " [akka.javasdk.agent.a2a-client.agents.not-configured.card-url]")
+        .expect(
+            testKit.getActorSystem(),
+            () ->
+                assertThatThrownBy(
+                        () ->
+                            componentClient
+                                .forAgent()
+                                .inSession(sessionId())
+                                .method(A2aNotConfiguredTestAgent::ask)
+                                .invoke("status of claim 42"))
+                    .isInstanceOf(RuntimeException.class));
+
+    assertThat(modelCalls).hasValue(0);
   }
 
   @Test

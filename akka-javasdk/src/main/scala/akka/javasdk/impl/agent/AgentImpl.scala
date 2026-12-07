@@ -505,7 +505,7 @@ private[impl] object AgentImpl {
     if (a2aAgentDescriptors.nonEmpty)
       throw new IllegalArgumentException(
         s"Agent [$componentId] uses a remote A2A agent and a deprecated TextGuardrail for the model request or the " +
-        "model response, which includes the default jailbreak guardrail. " +
+        "model response, which includes the guardrail [default jailbreak]. " +
         "Use a ModelCallGuardrail and an AgentResponseGuardrail instead of the TextGuardrail.")
 
   private[impl] def toSpiA2aAgents(

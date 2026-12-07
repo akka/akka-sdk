@@ -31,7 +31,14 @@ private[impl] object RemoteA2aSettings {
   private val AgentsPath = "akka.javasdk.agent.a2a-client.agents"
 
   // host or host:port, without a scheme, a path or a wildcard
-  private val HostPattern = """([^\s/:*?#@\[\]]+|\[[0-9a-fA-F:.]+\])(:\d{1,5})?""".r
+  private val HostPattern = """(?:[^\s/:*?#@\[\]]+|\[[0-9a-fA-F:.]+\])(?::(\d{1,5}))?""".r
+
+  private def isPort(port: Int): Boolean = port >= 1 && port <= 65535
+
+  private def isHostAndPort(value: String): Boolean = value match {
+    case HostPattern(port) => port == null || isPort(port.toInt)
+    case _                 => false
+  }
 
   def fromConfig(applicationConf: Config): Map[String, SpiA2aClientSettings] =
     if (!applicationConf.hasPath(AgentsPath)) Map.empty
@@ -63,10 +70,13 @@ private[impl] object RemoteA2aSettings {
     val uri =
       try Some(new URI(cardUrl))
       catch { case NonFatal(_) => None }
-    // getHost is null for a host with an underscore, such as a compose service name, so the authority is checked too
     val scheme = uri.flatMap(u => Option(u.getScheme)).map(_.toLowerCase(Locale.ROOT))
-    if (!(scheme.exists(s => s == "http" || s == "https") &&
-      uri.exists(u => u.getHost != null || Option(u.getRawAuthority).exists(_.nonEmpty))))
+    // getHost is null for a host with an underscore, such as a compose service name, so the authority is checked then
+    val validAuthority = uri.exists { u =>
+      if (u.getHost != null) u.getPort == -1 || isPort(u.getPort)
+      else Option(u.getRawAuthority).exists(isHostAndPort)
+    }
+    if (!(scheme.exists(s => s == "http" || s == "https") && validAuthority))
       throw invalid(name, s"[${keyPath(name, "card-url")}] must be an http or https URL")
 
     val agentAuth = auth(name, c)
@@ -104,7 +114,7 @@ private[impl] object RemoteA2aSettings {
       c.getStringList("allowed-hosts").asScala.toSeq.map(_.trim).toSet.map(checkedHost(name, _))
 
   private def checkedHost(name: String, entry: String): String = {
-    if (!HostPattern.matches(entry))
+    if (!isHostAndPort(entry))
       throw invalid(
         name,
         s"an entry of [${keyPath(name, "allowed-hosts")}] must be a host or host:port, without a scheme or a path")

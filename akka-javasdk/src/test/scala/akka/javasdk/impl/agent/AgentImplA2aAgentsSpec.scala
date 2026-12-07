@@ -88,6 +88,7 @@ class AgentImplA2aAgentsSpec extends AnyWordSpec with Matchers {
         "my-agent",
         Seq(descriptor(RemoteA2aAgent.named("claims"))))
       e.getMessage should (include("my-agent") and include("TextGuardrail") and include("ModelCallGuardrail"))
+      e.getMessage should include("[default jailbreak]")
     }
   }
 

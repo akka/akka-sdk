@@ -121,6 +121,8 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       failure("allowed-hosts = [\"https://other.example.com/path\"]") should include("allowed-hosts")
       failure("allowed-hosts = [\"*.example.com\"]") should include("allowed-hosts")
       failure("allowed-hosts = [\"rpc.example.com:84a3\"]") should include("allowed-hosts")
+      failure("allowed-hosts = [\"rpc.example.com:84430\"]") should include("allowed-hosts")
+      failure("allowed-hosts = [\"rpc.example.com:0\"]") should include("allowed-hosts")
       failure("request-timeout = 0s") should include("request-timeout")
       failure("request-timeout = -1s") should include("request-timeout")
     }
@@ -130,13 +132,13 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         .parseString("""
           akka.javasdk.agent.a2a-client.agents.claims {
             card-url = "http://claims_agent:9000/card"
-            allowed-hosts = ["claims_agent:9000", "rpc.example.com", "[::1]:8443"]
+            allowed-hosts = ["claims_agent:9000", "rpc.example.com", "[::1]:8443", "rpc.example.com:65535"]
           }
           """)
         .withFallback(ConfigFactory.load())
       val claims = SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims")
       claims.cardUrl shouldBe "http://claims_agent:9000/card"
-      claims.allowedHosts shouldBe Set("claims_agent:9000", "rpc.example.com", "[::1]:8443")
+      claims.allowedHosts shouldBe Set("claims_agent:9000", "rpc.example.com", "[::1]:8443", "rpc.example.com:65535")
     }
 
     "fail at start for credentials with an http card URL, naming the keys and not the URL" in {
@@ -166,7 +168,13 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       Seq(
         "ftp://claims.example.com/card?key=SECRET-KEY",
         "https://claims.example.com/card?key=SECRET KEY",
-        "/card?key=SECRET-KEY")
+        "/card?key=SECRET-KEY",
+        "https://claims.example.com:80a0/card?key=SECRET-KEY",
+        "https://:8443/card?key=SECRET-KEY",
+        "https://*.example.com/card?key=SECRET-KEY",
+        "https://claims.example.com:8443:9/card?key=SECRET-KEY",
+        "https://claims.example.com:84430/card?key=SECRET-KEY",
+        "http://claims_agent:90a0/card?key=SECRET-KEY")
         .foreach { url =>
           val config = ConfigFactory
             .parseString(s"""akka.javasdk.agent.a2a-client.agents.claims.card-url = "$url" """)
@@ -175,6 +183,8 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
           e.getMessage should (include("[claims]") and include("card-url"))
           (e.getMessage should not).include("SECRET")
           (e.getMessage should not).include("claims.example.com")
+          (e.getMessage should not).include("example.com")
+          (e.getMessage should not).include("claims_agent")
         }
     }
 
