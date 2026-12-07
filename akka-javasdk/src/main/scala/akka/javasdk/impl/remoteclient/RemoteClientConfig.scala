@@ -102,22 +102,17 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
         case "workload-identity" => SpiRemoteClientAuth.WorkloadIdentity
         case "oauth-client-assertion" =>
           withCredential("token-endpoint") { endpoint =>
+            // checked before the next value, so that a test also fails for a token endpoint that is not valid
+            val checked = tokenEndpoint(name, endpoint)
             withCredential("client-id") { clientId =>
-              new SpiRemoteClientAuth.OAuthClientAssertion(
-                tokenEndpoint(name, endpoint),
-                clientId,
-                value("scope"),
-                value("resource"))
+              new SpiRemoteClientAuth.OAuthClientAssertion(checked, clientId, value("scope"), value("resource"))
             }
           }
         case "oauth-token-exchange" =>
           withCredential("token-endpoint") { endpoint =>
+            val checked = tokenEndpoint(name, endpoint)
             withCredential("audience") { audience =>
-              new SpiRemoteClientAuth.OAuthTokenExchange(
-                tokenEndpoint(name, endpoint),
-                audience,
-                value("scope"),
-                value("resource"))
+              new SpiRemoteClientAuth.OAuthTokenExchange(checked, audience, value("scope"), value("resource"))
             }
           }
         case other =>

@@ -350,19 +350,30 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       invalid("""{ type = oauth-token-exchange, audience = a }""") should include("auth.token-endpoint")
 
       // the workload identity token only goes to a token endpoint on HTTPS, and the message has no URL
-      Seq("http://login.example.com/SECRET-TENANT/token", "login.example.com/SECRET-TENANT", "/SECRET-TENANT").foreach {
-        url =>
-          val message = invalid(s"""{ type = oauth-client-assertion, token-endpoint = "$url", client-id = c }""")
-          message should include("auth.token-endpoint")
-          message should include("must be an https URL")
-          (message should not).include("SECRET-TENANT")
+      for {
+        url <- Seq("http://login.example.com/SECRET-TENANT/token", "login.example.com/SECRET-TENANT", "/SECRET-TENANT")
+        values <- Seq("type = oauth-client-assertion, client-id = c", "type = oauth-token-exchange, audience = a")
+      } {
+        val message = invalid(s"""{ $values, token-endpoint = "$url" }""")
+        message should include("auth.token-endpoint")
+        message should include("must be an https URL")
+        (message should not).include("SECRET-TENANT")
       }
 
       // in a test, a value that is not set leaves the credentials out
-      auth(
+      Seq(
         """{ type = oauth-client-assertion, token-endpoint = "https://login.example.com/token" }""",
-        testMode = true) shouldBe
-      SpiRemoteClientAuth.NoAuth
+        """{ type = oauth-client-assertion, client-id = c }""",
+        """{ type = oauth-token-exchange, token-endpoint = "https://sts.example.com/token" }""",
+        """{ type = oauth-token-exchange, audience = a }""").foreach { block =>
+        auth(block, testMode = true) shouldBe SpiRemoteClientAuth.NoAuth
+      }
+      // a token endpoint that is not valid also fails in a test, as it fails in a deployment
+      Seq("type = oauth-client-assertion", "type = oauth-token-exchange").foreach { values =>
+        (the[IllegalArgumentException] thrownBy auth(
+          s"""{ $values, token-endpoint = "http://login.example.com/token" }""",
+          testMode = true)).getMessage should include("auth.token-endpoint")
+      }
     }
 
     "not show the card URL when it is not valid" in {

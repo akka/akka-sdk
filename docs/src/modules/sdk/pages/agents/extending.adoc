@@ -359,7 +359,7 @@ Some remote sides do not accept the workload identity token of your service dire
 * `oauth-client-assertion` sends a client credentials request with the workload identity token as the client assertion, as RFC 7523 describes. Microsoft Entra ID uses this request for a federated credential.
 * `oauth-token-exchange` sends a token exchange with the workload identity token as the subject token, as RFC 8693 describes. The Security Token Service of Google Cloud uses this request.
 
-A setup has values in two places. Do not mix them up:
+A setup has values in two places, and each place has its own purpose:
 
 * The `audience` of the token mount in the service descriptor is what the token endpoint expects in the workload identity token.
 * The values in the `auth` block go in the request to the token endpoint. They say which access token your service asks for. The `scope` and the `resource` name what the access token is for. The authorization server defines what the `audience` of a token exchange means.
