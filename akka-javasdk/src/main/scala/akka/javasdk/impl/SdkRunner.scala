@@ -93,6 +93,7 @@ import akka.javasdk.impl.agent.GuardrailProvider
 import akka.javasdk.impl.agent.GuardrailProvider.AgentGuardrails
 import akka.javasdk.impl.agent.OverrideModelProvider
 import akka.javasdk.impl.agent.PromptTemplateClient
+import akka.javasdk.impl.agent.RemoteA2aSettings
 import akka.javasdk.impl.agent.TaskExpiry
 import akka.javasdk.impl.agent.autonomous.AgentDefinitionImpl
 import akka.javasdk.impl.agent.autonomous.CapabilityConverter
@@ -312,7 +313,7 @@ object SdkRunner {
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
       ledgerSettings,
-      a2aAgentSettings = Map.empty,
+      a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf),
       mcpServerSettings = Map.empty,
       httpServerSettings = Map.empty,
       grpcServerSettings = Map.empty)
@@ -1308,6 +1309,8 @@ private final class Sdk(
                 s"AutonomousAgent ${clz.getName} definition() must return a definition created via define(), got: $other")
           }
         }
+
+        AgentImpl.validateA2aAgentsConfigured(agentDefinition.a2aAgents.asScala.toSeq, applicationConfig, componentId)
 
         val allSpiTaskDefinitions: Seq[SpiTask.SpiTaskDefinition] =
           agentDefinition.capabilities.asScala.toSeq

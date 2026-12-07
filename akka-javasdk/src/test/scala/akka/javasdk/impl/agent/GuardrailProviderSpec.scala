@@ -438,6 +438,34 @@ class GuardrailProviderSpec
       provider.agentGuardrails("other-agent", role = Some("worker")).hasLegacyModelGuardrails shouldBe true
     }
 
+    "name the legacy model guardrails of an agent, and no other guardrail" in {
+      val cfg = ConfigFactory
+        .parseString(s"""
+          akka.javasdk.agent.guardrails {
+            "tool response guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyGuard"
+              agents = ["planner-agent"]
+              category = TOXIC
+              use-for = ["mcp-tool-response"]
+            }
+            "both guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyGuard"
+              agents = ["planner-agent"]
+              category = TOXIC
+              use-for = ["model-request", "model-response"]
+            }
+          }
+        """)
+        .withFallback(config)
+      val provider = new GuardrailProvider(system, cfg, testTracerFactory)
+
+      provider.agentGuardrails("planner-agent", role = None).legacyModelGuardrailLabels shouldBe
+      Seq("Guardrail [both guard]", "Guardrail [request prompt injection]")
+      provider.agentGuardrails("other-agent", role = Some("worker")).legacyModelGuardrailLabels shouldBe
+      Seq("Guardrail [my guard]")
+      provider.agentGuardrails("new-agent", role = None).legacyModelGuardrailLabels shouldBe empty
+    }
+
     "select guardrails with wildcards" in {
       val wildcardConfig = ConfigFactory
         .parseString(s"""
@@ -658,6 +686,12 @@ class GuardrailProviderSpec
           toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp"))),
         3.seconds)
       capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp")
+
+      capturedToolCallContext = null
+      Await.result(
+        spiGuardrail.decide(toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteA2a("claims", "lookup"))),
+        3.seconds)
+      capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteA2a("claims", "lookup")
     }
 
     "give the ToolCallGuardrail an Unknown origin for an origin that the SDK does not know" in {
