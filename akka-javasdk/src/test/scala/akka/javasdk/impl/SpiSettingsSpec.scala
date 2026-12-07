@@ -157,6 +157,13 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         }
     }
 
+    "accept a card URL with an IPv6 address and a port" in {
+      val config = ConfigFactory
+        .parseString("""akka.javasdk.agent.a2a-client.agents.claims.card-url = "https://[::1]:8443/card"""")
+        .withFallback(ConfigFactory.load())
+      SdkRunner.extractSpiSettings(config).a2aAgentSettings("claims").cardUrl shouldBe "https://[::1]:8443/card"
+    }
+
     "accept an http card URL without credentials" in {
       val config = ConfigFactory
         .parseString("""akka.javasdk.agent.a2a-client.agents.claims.card-url = "http://localhost:8000/card"""")
@@ -174,6 +181,8 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         "https://*.example.com/card?key=SECRET-KEY",
         "https://claims.example.com:8443:9/card?key=SECRET-KEY",
         "https://claims.example.com:84430/card?key=SECRET-KEY",
+        "https://claims.example.com:/card?key=SECRET-KEY",
+        "https://user:SECRET-PW@claims.example.com/card?key=SECRET-KEY",
         "http://claims_agent:90a0/card?key=SECRET-KEY")
         .foreach { url =>
           val config = ConfigFactory
@@ -182,7 +191,6 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
           val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
           e.getMessage should (include("[claims]") and include("card-url"))
           (e.getMessage should not).include("SECRET")
-          (e.getMessage should not).include("claims.example.com")
           (e.getMessage should not).include("example.com")
           (e.getMessage should not).include("claims_agent")
         }
