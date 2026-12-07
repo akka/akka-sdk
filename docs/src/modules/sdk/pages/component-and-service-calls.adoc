@@ -255,7 +255,7 @@ These rules apply:
 
 With `type = workload-identity`, the client sends the workload identity token of your service as a bearer token. Your service stores no secret. Mount the token for the name of the server in the service descriptor, as described in xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity]. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server, an HTTP server and a gRPC server with the same name use the same token. A local run has no workload identity token, so set another type there.
 
-In a test with the TestKit, the service starts without the workload identity token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
+In a test with the TestKit, the service starts without the workload identity token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials. The rules for `use-tls` and `header-name` still apply in that test.
 
 == Mocking HTTP and gRPC services in tests
 
