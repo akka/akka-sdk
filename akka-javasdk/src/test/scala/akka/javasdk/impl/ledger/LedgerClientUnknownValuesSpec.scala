@@ -89,7 +89,10 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
     (SpiLedger.ToolOrigin.FunctionTool, new GuardrailDecisionRecord.ToolOrigin.FunctionTool()),
     (
       new SpiLedger.ToolOrigin.RemoteMcp("https://mcp.example.com"),
-      new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com")))
+      new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com")),
+    (
+      new SpiLedger.ToolOrigin.RemoteA2a("claims", "lookup"),
+      new GuardrailDecisionRecord.ToolOrigin.RemoteA2a("claims", "lookup")))
 
   private val toolCallStatuses = Table[SpiLedger.ToolCallStatus, ToolCall.Status](
     ("spi", "public"),
@@ -244,6 +247,7 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
       trigger = trigger,
       subject = subject,
       outcome = outcome,
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map.empty)
 
@@ -285,6 +289,11 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
       guardrailDecisions: Seq[SpiLedger.GuardrailDecisionRecord] = Seq.empty,
       flowPage: SpiLedger.FlowPage = new SpiLedger.FlowPage(Seq.empty, 0L, hasMore = false)): LedgerClientImpl = {
     val spiLedgerClient = new SpiLedgerClient {
+      override def getExternalIdRecords(
+          externalId: String,
+          from: Option[Instant],
+          limit: Int): Future[Seq[SpiLedger.FlowRecord]] = Future.successful(Nil)
+
       override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] =
         Future.successful(interaction)
 

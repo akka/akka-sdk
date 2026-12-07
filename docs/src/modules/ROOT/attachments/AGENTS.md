@@ -167,7 +167,7 @@ Boundary rules:
 - Exactly ONE command handler per agent (enforces single responsibility)
 - Returns `Effect<T>` or `StreamEffect` (for streaming responses)
 - Use `effects().systemMessage().userMessage().thenReply()`
-- Three types of tools: `@FunctionTool` (agent methods), external tools via `.tools()`, MCP tools via `.mcpTools()`
+- Four types of tools: `@FunctionTool` (agent methods), external tools via `.tools()`, MCP tools via `.mcpTools()`, skills of remote A2A agents via `.a2aAgents()`
 - A tool returning a plain type produces a JSON tool response. To return media to the model, declare the return type as `MessageContent` and return `ImageMessageContent.fromBytes(...)`, `PdfMessageContent.fromBytes(...)`, or `TextMessageContent` (SDK 3.6.1+)
 - To return several pieces of content in one tool result, declare `List<MessageContent>`; elements are delivered in list order. `List<? extends MessageContent>` and subtype lists work; any other element type falls back to a plain JSON response
 - A `MessageContent` tool must return a non-null value, and a list form must contain at least one non-null element — otherwise `IllegalArgumentException`

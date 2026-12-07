@@ -118,7 +118,8 @@ object GuardrailProviderSpec {
       agentId = "tool-agent",
       sessionId = "session-1",
       origin = origin,
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = Nil)
 
   // A ToolOrigin that this SDK does not know.
   private def unknownToolOrigin: SpiGuardrail.ToolOrigin = {
@@ -192,7 +193,8 @@ object GuardrailProviderSpec {
       agentId = "model-agent",
       sessionId = "session-1",
       modelName = "test-model",
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = Nil)
 
   private def modelCallContext(messages: Seq[SpiAgent.ContextMessage]): SpiGuardrail.ModelCallContext =
     new SpiGuardrail.ModelCallContext(
@@ -201,7 +203,8 @@ object GuardrailProviderSpec {
       agentId = "model-agent",
       sessionId = "session-1",
       modelName = "test-model",
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = Nil)
 
   private def spiUserMessage(text: String): SpiAgent.ContextMessage =
     new SpiAgent.ContextMessage.UserMessage(Seq(new SpiAgent.TextMessageContent(text)), sanitized = false)
@@ -435,6 +438,34 @@ class GuardrailProviderSpec
       provider.agentGuardrails("other-agent", role = Some("worker")).hasLegacyModelGuardrails shouldBe true
     }
 
+    "name the legacy model guardrails of an agent, and no other guardrail" in {
+      val cfg = ConfigFactory
+        .parseString(s"""
+          akka.javasdk.agent.guardrails {
+            "tool response guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyGuard"
+              agents = ["planner-agent"]
+              category = TOXIC
+              use-for = ["mcp-tool-response"]
+            }
+            "both guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyGuard"
+              agents = ["planner-agent"]
+              category = TOXIC
+              use-for = ["model-request", "model-response"]
+            }
+          }
+        """)
+        .withFallback(config)
+      val provider = new GuardrailProvider(system, cfg, testTracerFactory)
+
+      provider.agentGuardrails("planner-agent", role = None).legacyModelGuardrailLabels shouldBe
+      Seq("Guardrail [both guard]", "Guardrail [request prompt injection]")
+      provider.agentGuardrails("other-agent", role = Some("worker")).legacyModelGuardrailLabels shouldBe
+      Seq("Guardrail [my guard]")
+      provider.agentGuardrails("new-agent", role = None).legacyModelGuardrailLabels shouldBe empty
+    }
+
     "select guardrails with wildcards" in {
       val wildcardConfig = ConfigFactory
         .parseString(s"""
@@ -555,7 +586,8 @@ class GuardrailProviderSpec
         agentId = "tool-agent",
         sessionId = "session-1",
         origin = SpiGuardrail.ToolOrigin.FunctionTool,
-        telemetryContext = Context.root())
+        telemetryContext = Context.root(),
+        priorDecisions = Nil)
 
       val decision = Await.result(spiGuardrail.decide(withoutId), 3.seconds)
       reasonOf(decision) shouldBe "tool-agent|some-tool||{}|session-1|FunctionTool[]"
@@ -654,6 +686,12 @@ class GuardrailProviderSpec
           toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp"))),
         3.seconds)
       capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp")
+
+      capturedToolCallContext = null
+      Await.result(
+        spiGuardrail.decide(toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteA2a("claims", "lookup"))),
+        3.seconds)
+      capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteA2a("claims", "lookup")
     }
 
     "give the ToolCallGuardrail an Unknown origin for an origin that the SDK does not know" in {
