@@ -1274,6 +1274,11 @@ public class TestKit {
             }
 
             @Override
+            public boolean testMode() {
+              return true;
+            }
+
+            @Override
             public SpiSettings getSettings() {
               SpiSettings s = super.getSettings();
 

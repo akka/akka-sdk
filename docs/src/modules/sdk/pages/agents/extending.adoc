@@ -233,7 +233,7 @@ akka.javasdk.agent.a2a-client.agents.claims {
   request-timeout = 30 seconds
 }
 ----
-<1> `none`, `bearer`, or `header`. For `header`, set `header-name` and `header-value`.
+<1> `none`, `bearer`, `header`, or `workload-identity`. For `header`, set `header-name` and `header-value`. For `workload-identity`, see <<Authenticating to a remote A2A agent with workload identity>>.
 <2> Hosts besides the host of the card that may receive requests. An entry is `host`, for the default port of the scheme, or `host:port`.
 
 The runtime applies these rules:
@@ -254,6 +254,60 @@ The tool name that the model sees is the logical name of the remote agent and th
 To test an agent that uses a remote A2A agent, see xref:sdk:agents/testing.adoc#mocking_a2a_agents[Mocking a remote A2A agent].
 
 To allow or deny calls to a skill through configuration, use a `ToolCallGuardrail`. The guardrail context has the origin `RemoteA2a` with the name of the remote agent and the skill id. See xref:sdk:agents/guardrails.adoc[Guardrails].
+
+=== Authenticating to a remote A2A agent with workload identity
+
+With `type = workload-identity`, the runtime sends the workload identity token of your service to the remote agent as a bearer token. The token is a JSON Web Token (JWT) that the Akka region issues for your service. Your service stores no secret. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and the subject of the token.
+
+The remote agent must trust the issuer of the Akka region, and check the audience and the subject of the token.
+
+[source,hocon,indent=0]
+.application.conf
+----
+akka.javasdk.agent.a2a-client.agents.claims {
+  card-url = "https://claims.example.com/.well-known/agent-card.json"
+  auth {
+    type = workload-identity
+  }
+}
+----
+
+Mount a workload identity token for the remote agent in the service descriptor. The runtime reads the token from the file `token` in the directory `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the logical name of the remote agent.
+
+[source,yaml]
+----
+name: my-service
+service:
+  volumeMounts:
+  - mountPath: /var/run/secrets/akka-remote-clients/claims <1>
+    workloadIdentityToken:
+      path: token <2>
+      audience: https://claims.example.com <3>
+----
+<1> The directory for the remote agent `claims`.
+<2> The file name must be `token`.
+<3> The audience that the remote agent expects in the token.
+
+The service does not start when the token is not mounted. The error names the remote agent and the `mountPath` to add.
+
+A local run has no workload identity token, so the service does not start there with `type = workload-identity`. Set the type from an environment variable, and use `none` or `bearer` for a local run.
+
+[source,hocon,indent=0]
+.application.conf
+----
+akka.javasdk.agent.a2a-client.agents.claims {
+  card-url = "https://claims.example.com/.well-known/agent-card.json"
+  auth {
+    type = workload-identity
+    type = ${?CLAIMS_AGENT_AUTH_TYPE} // <1>
+    token = ${?CLAIMS_AGENT_TOKEN} // <2>
+  }
+}
+----
+<1> For a local run, set `CLAIMS_AGENT_AUTH_TYPE` to `none` or to `bearer`.
+<2> Only used with `bearer`.
+
+A test with the TestKit has no workload identity token either. There the service starts and logs a warning, and a call to the remote agent fails. Mock the remote agent in the test, see xref:sdk:agents/testing.adoc#mocking_a2a_agents[Mocking a remote A2A agent]. In a test, a `bearer` token or a `header` value that is not set is also only a warning, and the remote agent then gets no credentials.
 
 [#configuring_tool_call_limits]
 == Configuring tool call limits
