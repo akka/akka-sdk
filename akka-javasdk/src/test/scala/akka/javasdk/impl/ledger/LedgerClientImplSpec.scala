@@ -39,6 +39,10 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
     }
 
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] = unexpected
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
     override def getEvaluation(evaluationId: String): Future[SpiLedger.EvaluationRecord] = unexpected
     override def getClassification(classificationId: String): Future[SpiLedger.ClassificationRecord] = unexpected
     override def getEvaluations(
@@ -80,6 +84,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.OnInteraction,
       subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map.empty)
 
@@ -91,6 +96,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.Manual,
       subject = new SpiLedger.WorkflowSubject("workflow-1", "order-workflow"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map("interactionIds" -> "i1,i2"))
 
@@ -139,6 +145,11 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
   /** An SPI ledger client that holds no records. */
   private class EmptySpiLedgerClient extends SpiLedgerClient {
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = Future.successful(Nil)
+
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] =
       Future.failed(new NoSuchElementException(interactionId))
 
@@ -235,6 +246,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         trigger = SpiLedger.EvaluationTrigger.OnInteraction,
         subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
         outcome = new SpiLedger.EvaluationNotApplicable("no tool call"),
+        flowId = None,
         timestamp = Instant.EPOCH,
         attributes = Map.empty)
 

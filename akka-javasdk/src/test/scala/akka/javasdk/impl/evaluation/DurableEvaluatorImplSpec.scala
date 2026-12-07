@@ -114,7 +114,7 @@ class DurableEvaluatorImplSpec extends AnyWordSpec with Matchers with OptionValu
     new SpiEvaluator.Trigger(
       evaluationId,
       SpiEvaluator.TriggerSource.OnInteraction,
-      new SpiEvaluator.Interaction(interactionId, "my-agent", None))
+      new SpiEvaluator.Interaction(interactionId, "my-agent", None, None))
 
   private def stepCommand(stepName: String, input: Option[BytesPayload] = None, telemetryContext: OtelContext = null) =
     new SpiWorkflow.StepCommand(stepName, input, SpiMetadata.empty, telemetryContext)

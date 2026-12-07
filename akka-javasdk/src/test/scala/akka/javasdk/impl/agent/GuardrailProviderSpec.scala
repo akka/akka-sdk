@@ -118,7 +118,8 @@ object GuardrailProviderSpec {
       agentId = "tool-agent",
       sessionId = "session-1",
       origin = origin,
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = Nil)
 
   // A ToolOrigin that this SDK does not know.
   private def unknownToolOrigin: SpiGuardrail.ToolOrigin = {
@@ -192,7 +193,8 @@ object GuardrailProviderSpec {
       agentId = "model-agent",
       sessionId = "session-1",
       modelName = "test-model",
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = Nil)
 
   private def modelCallContext(messages: Seq[SpiAgent.ContextMessage]): SpiGuardrail.ModelCallContext =
     new SpiGuardrail.ModelCallContext(
@@ -201,7 +203,8 @@ object GuardrailProviderSpec {
       agentId = "model-agent",
       sessionId = "session-1",
       modelName = "test-model",
-      telemetryContext = Context.root())
+      telemetryContext = Context.root(),
+      priorDecisions = Nil)
 
   private def spiUserMessage(text: String): SpiAgent.ContextMessage =
     new SpiAgent.ContextMessage.UserMessage(Seq(new SpiAgent.TextMessageContent(text)), sanitized = false)
@@ -555,7 +558,8 @@ class GuardrailProviderSpec
         agentId = "tool-agent",
         sessionId = "session-1",
         origin = SpiGuardrail.ToolOrigin.FunctionTool,
-        telemetryContext = Context.root())
+        telemetryContext = Context.root(),
+        priorDecisions = Nil)
 
       val decision = Await.result(spiGuardrail.decide(withoutId), 3.seconds)
       reasonOf(decision) shouldBe "tool-agent|some-tool||{}|session-1|FunctionTool[]"
