@@ -248,7 +248,7 @@ object SdkRunner {
     }
   }
 
-  def extractSpiSettings(applicationConf: Config): SpiSettings = {
+  def extractSpiSettings(applicationConf: Config, testMode: Boolean = false): SpiSettings = {
     val eventSourcedEntitySnapshotEvery = applicationConf.getInt("akka.javasdk.event-sourced-entity.snapshot-every")
 
     if (applicationConf.hasPath("akka.javasdk.event-sourced-entity.cleanup-deleted-after"))
@@ -313,7 +313,7 @@ object SdkRunner {
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
       ledgerSettings,
-      a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf),
+      a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
       mcpServerSettings = Map.empty,
       httpServerSettings = Map.empty,
       grpcServerSettings = Map.empty)
@@ -494,8 +494,11 @@ class SdkRunner private (
 
   override def expectedRuntimeVersion: Option[String] = Some(BuildInfo.runtimeVersion)
 
+  /** The TestKit runs the service in test mode. */
+  def testMode: Boolean = false
+
   override lazy val getSettings: SpiSettings =
-    extractSpiSettings(applicationConfig)
+    extractSpiSettings(applicationConfig, testMode)
 
   override def start(startContext: StartContext): Future[SpiComponents] = {
     try {
