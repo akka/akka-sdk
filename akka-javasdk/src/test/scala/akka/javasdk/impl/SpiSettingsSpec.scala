@@ -196,6 +196,18 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
         }
     }
 
+    "fail at start when the card URL has user info, also without auth" in {
+      Seq("http://SECRET@claims.example.com/card", "https://SECRET@claims.example.com:8443/card").foreach { url =>
+        val config = ConfigFactory
+          .parseString(s"""akka.javasdk.agent.a2a-client.agents.claims.card-url = "$url" """)
+          .withFallback(ConfigFactory.load())
+        val e = the[IllegalArgumentException] thrownBy SdkRunner.extractSpiSettings(config)
+        e.getMessage should (include("[claims]") and include("card-url"))
+        (e.getMessage should not).include("SECRET")
+        (e.getMessage should not).include("example.com")
+      }
+    }
+
     "fail at start when a remote A2A agent is not a configuration section" in {
       val config = ConfigFactory
         .parseString("akka.javasdk.agent.a2a-client.agents.claims = 5")

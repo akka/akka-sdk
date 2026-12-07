@@ -498,15 +498,22 @@ private[impl] object AgentImpl {
     }
   }
 
-  /** The runtime has no model request with both the legacy model guardrails and remote A2A agents. */
+  /**
+   * The runtime has no model request with both the legacy model guardrails and remote A2A agents.
+   *
+   * @param legacyGuardrailLabels
+   *   the TextGuardrail entries for the model request or the model response that are bound to the agent
+   */
   private[impl] def rejectLegacyGuardrailsWithA2aAgents(
       componentId: String,
-      a2aAgentDescriptors: Seq[SpiAgent.A2aAgentDescriptor]): Unit =
+      a2aAgentDescriptors: Seq[SpiAgent.A2aAgentDescriptor],
+      legacyGuardrailLabels: Seq[String]): Unit =
     if (a2aAgentDescriptors.nonEmpty)
       throw new IllegalArgumentException(
         s"Agent [$componentId] uses a remote A2A agent and a deprecated TextGuardrail for the model request or the " +
-        "model response, which includes the guardrail [default jailbreak]. " +
-        "Use a ModelCallGuardrail and an AgentResponseGuardrail instead of the TextGuardrail.")
+        s"model response: ${legacyGuardrailLabels.mkString(", ")}. " +
+        "Use a ModelCallGuardrail and an AgentResponseGuardrail instead of the TextGuardrail, " +
+        "or remove the agent from each of these guardrails.")
 
   private[impl] def toSpiA2aAgents(
       remoteA2aAgents: Seq[RemoteA2aAgent],
@@ -929,7 +936,10 @@ private[impl] final class AgentImpl(
               }(sdkExecutionContext)
 
             if (guardrails.hasLegacyModelGuardrails) {
-              AgentImpl.rejectLegacyGuardrailsWithA2aAgents(componentId, a2aAgentDescriptors)
+              AgentImpl.rejectLegacyGuardrailsWithA2aAgents(
+                componentId,
+                a2aAgentDescriptors,
+                guardrails.legacyModelGuardrailLabels)
               new SpiAgent.RequestModelEffect(
                 modelProvider = spiModelProvider,
                 systemMessage = systemMessage,

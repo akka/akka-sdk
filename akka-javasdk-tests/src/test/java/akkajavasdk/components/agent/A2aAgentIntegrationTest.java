@@ -178,7 +178,11 @@ public class A2aAgentIntegrationTest extends TestKitSupport {
                     .inSession(sessionId())
                     .method(A2aClaimsLegacyGuardedTestAgent::ask)
                     .invoke("status of claim 42"))
-        .isInstanceOf(RuntimeException.class);
+        .isInstanceOf(RuntimeException.class)
+        // the message names the guardrail of the agent, not another TextGuardrail of the
+        // configuration
+        .hasMessageContaining("Guardrail [a2a legacy request guard]")
+        .hasMessageNotContaining("default jailbreak");
 
     // the request is rejected before the model sees it, and not sent without the skills
     assertThat(modelCalls).hasValue(0);
