@@ -146,6 +146,47 @@ include::example$doc-snippets/src/main/java/com/example/application/RemoteMcpWea
 
 When using MCP endpoints in other Akka services, the service ACLs apply just like for xref:http-endpoints.adoc[HTTP endpoints] and xref:grpc-endpoints.adoc[gRPC endpoints].
 
+=== Configuring a remote MCP server with credentials
+
+Use `RemoteMcpTools.named` for a remote MCP server that needs credentials, or whose URL differs per environment. In code you only give the name of the server. The SDK reads the URL, the credentials and the timeout from the configuration of your service and passes them to the runtime. The runtime adds the credentials to the requests.
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/application/RemoteMcpNamedServerAgent.java[RemoteMcpNamedServerAgent.java]
+----
+include::example$doc-snippets/src/main/java/com/example/application/RemoteMcpNamedServerAgent.java[tag=mcp-named-server]
+----
+<1> The name of the server, as it is configured below. The filters and the interceptor of `RemoteMcpTools` work as for a server by URL.
+
+Configure each server by its name in the `application.conf` of your service. Set a token from an environment variable, as in the example, so that it is not in the file.
+
+[source,hocon,indent=0]
+.application.conf
+----
+akka.javasdk.agent.mcp-client.servers.tools {
+  url = "https://tools.example.com/mcp"
+  url = ${?TOOLS_MCP_URL}
+  auth {
+    type = bearer // <1>
+    token = ${?TOOLS_MCP_TOKEN}
+  }
+  request-timeout = 30 seconds
+}
+----
+<1> `none`, `bearer`, `header`, or `workload-identity`. For `header`, set `header-name` and `header-value`.
+
+These rules apply:
+
+* The service does not start when the settings of a server are not valid. A server without `url` counts as not defined.
+* With credentials, the `url` must be an `https` URL.
+* A server with credentials must use the streamable HTTP transport. A `url` that ends with `sse` selects the legacy SSE transport, which does not support credentials.
+* The credentials only go to the server of the configuration. A server that you add with `RemoteMcpTools.fromServer` does not get them.
+* The runtime drops a header that you add with `addClientHeader` when it has the name of the header with the credentials.
+* A timeout that you set with `withTimeout` applies before the `request-timeout` of the server. Without both, the default of the runtime applies.
+* A request to a server that the configuration does not define fails.
+* An agent with a deprecated `TextGuardrail` for MCP tools cannot use a server of the configuration. Use a `ToolCallGuardrail` instead.
+
+With `type = workload-identity`, the runtime sends the workload identity token of your service as a bearer token. Mount the token for the name of the server in the service descriptor, as described in <<Authenticating to a remote A2A agent with workload identity>>. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent and a remote MCP server with the same name use the same token. A local run has no workload identity token, so set the type from an environment variable there. In a test with the TestKit, the service starts without the token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
+
 [#returning_images_or_pdfs]
 == Returning images or PDFs from a function tool
 
@@ -255,6 +296,7 @@ To test an agent that uses a remote A2A agent, see xref:sdk:agents/testing.adoc#
 
 To allow or deny calls to a skill through configuration, use a `ToolCallGuardrail`. The guardrail context has the origin `RemoteA2a` with the name of the remote agent and the skill id. See xref:sdk:agents/guardrails.adoc[Guardrails].
 
+[#a2a_workload_identity]
 === Authenticating to a remote A2A agent with workload identity
 
 With `type = workload-identity`, the runtime sends the workload identity token of your service to the remote agent as a bearer token. The token is a JSON Web Token (JWT) that the Akka region issues for your service. Your service stores no secret. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and the subject of the token.

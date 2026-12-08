@@ -25,8 +25,8 @@ import java.util.function.Predicate;
  * <p><strong>Tool Filtering:</strong> You can control which tools from the MCP server are available
  * to the agent using tool name filters or explicit allow lists.
  *
- * <p>Not for user extension, create instances using {@link #fromServer(String)} or {@link
- * #fromService(String)}.
+ * <p>Not for user extension, create instances using {@link #fromServer(String)}, {@link
+ * #fromService(String)} or {@link #named(String)}.
  */
 @DoNotInherit
 public interface RemoteMcpTools {
@@ -45,6 +45,19 @@ public interface RemoteMcpTools {
    */
   static RemoteMcpTools fromService(String serviceName) {
     return new RemoteMcpToolsImpl("http://" + serviceName + "/mcp");
+  }
+
+  /**
+   * The tools of a remote MCP server that the configuration of the service defines, with its URL,
+   * its credentials and its timeout. The runtime adds the credentials to the requests.
+   *
+   * <p>Define the server in {@code akka.javasdk.agent.mcp-client.servers.<serverName>}. A request
+   * to a server that the configuration does not define fails.
+   *
+   * @param serverName The name of the server in the configuration
+   */
+  static RemoteMcpTools named(String serverName) {
+    return RemoteMcpToolsImpl.named(serverName);
   }
 
   /**
@@ -85,8 +98,9 @@ public interface RemoteMcpTools {
   RemoteMcpTools addClientHeader(HttpHeader header);
 
   /**
-   * @param timeout A max time any MCP request may take before it is failed. If not specified a
-   *     default timeout of 20s applies.
+   * @param timeout A max time any MCP request may take before it is failed. If not specified, the
+   *     {@code request-timeout} of a server of the configuration applies, see {@link #named}, and
+   *     otherwise a default timeout of 20s.
    */
   RemoteMcpTools withTimeout(Duration timeout);
 

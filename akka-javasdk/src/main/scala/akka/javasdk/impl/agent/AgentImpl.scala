@@ -99,6 +99,50 @@ import org.slf4j.LoggerFactory
  */
 @InternalApi
 private[impl] object AgentImpl {
+
+  /** The exception that the code of the service sees for a failure from the runtime. */
+  @nowarn("msg=deprecated")
+  private[impl] def toSdkException(thw: Throwable): Throwable = thw match {
+    case exc: SpiAgentException =>
+      knownOr[Throwable](new RuntimeException(exc.getMessage, exc.cause)) {
+        exc.reason match {
+          case ModelFailure              => new ModelException(exc.getMessage)
+          case RateLimitFailure          => new RateLimitException(exc.getMessage)
+          case TimeoutFailure            => new ModelTimeoutException(exc.getMessage)
+          case UnsupportedFeatureFailure => new UnsupportedFeatureException(exc.getMessage)
+          case InternalFailure           => new InternalServerException(exc.getMessage)
+
+          case ToolCallLimitReachedFailure => new ToolCallLimitReachedException(exc.getMessage)
+          case reason: ToolCallExecutionFailure =>
+            new ToolCallExecutionException(exc.getMessage, reason.toolName, exc.cause)
+          case reason: McpToolCallExecutionFailure =>
+            new McpToolCallExecutionException(
+              exc.getMessage,
+              reason.toolName,
+              reason.endpoint,
+              reason.serverName.toJava,
+              exc.cause)
+
+          case reason: GuardrailFailure =>
+            new Guardrail.GuardrailException(reason.explanation, exc.cause)
+
+          case reason: SanitizerFailure =>
+            new SanitizerException(exc.getMessage, reason.sanitizerName, exc.cause)
+
+          case _: ImageLoadingFailure =>
+            new RuntimeException(exc.getMessage, exc.cause)
+
+          case _: ContentLoadingFailure =>
+            new RuntimeException(exc.getMessage, exc.cause)
+
+          // this is expected to be a JsonParsingException, we give it as is to users
+          case OutputParsingFailure => exc.cause
+
+        }
+      }
+    case other => other // unknown and thus unmapped
+  }
+
   private val log = LoggerFactory.getLogger(classOf[AgentImpl])
 
   private[impl] class AgentContextImpl(
@@ -456,20 +500,40 @@ private[impl] object AgentImpl {
       guardrails: AgentGuardrails): Seq[SpiAgent.McpToolEndpointDescriptor] =
     remoteMcpTools.map {
       case remoteMcp: RemoteMcpToolsImpl =>
-        new SpiAgent.McpToolEndpointDescriptor(
-          mcpEndpoint = remoteMcp.serverUri,
-          additionalClientHeaders = remoteMcp.additionalClientHeaders.map(_.asInstanceOf[HttpHeader]),
-          toolNameFilter = remoteMcp.toolNameFilter match {
-            case Some(predicate) => predicate.test
-            case None            => (_: String) => true
-          },
-          toolInterceptor = remoteMcp.interceptor.map(new McpToolCallHooksAdapter(_)),
-          toolTimeout =
-            if (remoteMcp.timeout == Duration.Zero) None
-            else Some(remoteMcp.timeout),
-          requestGuardrails = guardrails.legacyMcpToolRequestGuardrails,
-          responseGuardrails = guardrails.legacyMcpToolResponseGuardrails,
-          toolCallGuardrails = guardrails.toolCallGuardrails)
+        val additionalClientHeaders = remoteMcp.additionalClientHeaders.map(_.asInstanceOf[HttpHeader])
+        val toolNameFilter: String => Boolean = remoteMcp.toolNameFilter match {
+          case Some(predicate) => predicate.test
+          case None            => (_: String) => true
+        }
+        val toolInterceptor = remoteMcp.interceptor.map(new McpToolCallHooksAdapter(_))
+        val toolTimeout =
+          if (remoteMcp.timeout == Duration.Zero) None
+          else Some(remoteMcp.timeout)
+        remoteMcp.address match {
+          case RemoteMcpToolsImpl.Url(url) =>
+            new SpiAgent.McpToolEndpointDescriptor(
+              mcpEndpoint = url,
+              additionalClientHeaders = additionalClientHeaders,
+              toolNameFilter = toolNameFilter,
+              toolInterceptor = toolInterceptor,
+              toolTimeout = toolTimeout,
+              requestGuardrails = guardrails.legacyMcpToolRequestGuardrails,
+              responseGuardrails = guardrails.legacyMcpToolResponseGuardrails,
+              toolCallGuardrails = guardrails.toolCallGuardrails)
+          case RemoteMcpToolsImpl.Named(name) =>
+            // The SPI has the deprecated text guardrails only for a URL, so they would not run for this server.
+            if (guardrails.legacyMcpToolRequestGuardrails.nonEmpty || guardrails.legacyMcpToolResponseGuardrails.nonEmpty)
+              throw new IllegalArgumentException(
+                s"The remote MCP server [$name] of the configuration does not support a TextGuardrail " +
+                "for MCP tools. Use a ToolCallGuardrail.")
+            new SpiAgent.McpToolEndpointDescriptor(
+              address = new SpiAgent.McpServerAddress.Named(name),
+              additionalClientHeaders = additionalClientHeaders,
+              toolNameFilter = toolNameFilter,
+              toolInterceptor = toolInterceptor,
+              toolTimeout = toolTimeout,
+              toolCallGuardrails = guardrails.toolCallGuardrails)
+        }
       case other => throw new IllegalArgumentException(s"Unsupported remote mcp tools impl $other")
     }
 
@@ -496,6 +560,21 @@ private[impl] object AgentImpl {
       case _ => ()
     }
   }
+
+  /** Fails when a remote MCP server of the configuration has no URL in the configuration of the service. */
+  private[impl] def validateMcpServersConfigured(
+      remoteMcpTools: Seq[RemoteMcpTools],
+      applicationConfig: Config,
+      componentId: String): Unit =
+    remoteMcpTools.foreach {
+      case RemoteMcpToolsImpl(RemoteMcpToolsImpl.Named(name), _, _, _, _) =>
+        val path = ConfigUtil.joinPath("akka", "javasdk", "agent", "mcp-client", "servers", name, "url")
+        if (!applicationConfig.hasPath(path))
+          throw new IllegalArgumentException(
+            s"Agent [$componentId] uses the remote MCP server [$name], which has no url configured. " +
+            s"Set [$path] in the configuration of the service.")
+      case _ => ()
+    }
 
   /**
    * The runtime has no model request with both the legacy model guardrails and remote A2A agents.
@@ -1118,47 +1197,8 @@ private[impl] final class AgentImpl(
     }
   }
 
-  private def mapSpiAgentException(func: Throwable => Any): Throwable => Any = {
-
-    @nowarn("msg=deprecated")
-    def convert(thw: Throwable): Throwable = thw match {
-      case exc: SpiAgentException =>
-        knownOr[Throwable](new RuntimeException(exc.getMessage, exc.cause)) {
-          exc.reason match {
-            case ModelFailure              => new ModelException(exc.getMessage)
-            case RateLimitFailure          => new RateLimitException(exc.getMessage)
-            case TimeoutFailure            => new ModelTimeoutException(exc.getMessage)
-            case UnsupportedFeatureFailure => new UnsupportedFeatureException(exc.getMessage)
-            case InternalFailure           => new InternalServerException(exc.getMessage)
-
-            case ToolCallLimitReachedFailure => new ToolCallLimitReachedException(exc.getMessage)
-            case reason: ToolCallExecutionFailure =>
-              new ToolCallExecutionException(exc.getMessage, reason.toolName, exc.cause)
-            case reason: McpToolCallExecutionFailure =>
-              new McpToolCallExecutionException(exc.getMessage, reason.toolName, reason.endpoint, exc.cause)
-
-            case reason: GuardrailFailure =>
-              new Guardrail.GuardrailException(reason.explanation, exc.cause)
-
-            case reason: SanitizerFailure =>
-              new SanitizerException(exc.getMessage, reason.sanitizerName, exc.cause)
-
-            case _: ImageLoadingFailure =>
-              new RuntimeException(exc.getMessage, exc.cause)
-
-            case _: ContentLoadingFailure =>
-              new RuntimeException(exc.getMessage, exc.cause)
-
-            // this is expected to be a JsonParsingException, we give it as is to users
-            case OutputParsingFailure => exc.cause
-
-          }
-        }
-      case other => other // unknown and thus unmapped
-    }
-
-    (throwable: Throwable) => func(convert(throwable))
-  }
+  private def mapSpiAgentException(func: Throwable => Any): Throwable => Any =
+    (throwable: Throwable) => func(AgentImpl.toSdkException(throwable))
 
   private def toSpiModelProvider(modelProvider: ModelProvider): SpiAgent.ModelProvider =
     AgentImpl.toSpiModelProvider(modelProvider, config, componentId)

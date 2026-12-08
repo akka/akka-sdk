@@ -21,14 +21,15 @@ import akka.javasdk.agent.RemoteMcpTools
  */
 @InternalApi
 final case class RemoteMcpToolsImpl(
-    serverUri: String,
+    address: RemoteMcpToolsImpl.Address,
     toolNameFilter: Option[Predicate[String]],
     interceptor: Option[RemoteMcpTools.ToolInterceptor],
     additionalClientHeaders: Seq[HttpHeader],
     timeout: FiniteDuration)
     extends RemoteMcpTools {
 
-  def this(serverUri: String) = this(serverUri, None, None, Seq.empty, Duration.Zero)
+  def this(serverUri: String) =
+    this(RemoteMcpToolsImpl.Url(serverUri), None, None, Seq.empty, Duration.Zero)
 
   override def withToolNameFilter(toolNameFilter: Predicate[String]): RemoteMcpTools =
     copy(toolNameFilter = Some(toolNameFilter))
@@ -50,4 +51,23 @@ final case class RemoteMcpToolsImpl(
   override def withTimeout(timeout: JDuration): RemoteMcpTools =
     copy(timeout = timeout.toScala)
 
+}
+
+/**
+ * INTERNAL API
+ */
+@InternalApi
+object RemoteMcpToolsImpl {
+
+  /** Where the server is: a URL from code, or the name of a server of the configuration. */
+  sealed trait Address
+  final case class Url(url: String) extends Address
+  final case class Named(name: String) extends Address
+
+  /** The tools of a server of the configuration, by its name there. */
+  def named(serverName: String): RemoteMcpToolsImpl = {
+    if (serverName == null || serverName.isEmpty)
+      throw new IllegalArgumentException("The name of a remote MCP server must not be empty")
+    RemoteMcpToolsImpl(Named(serverName), None, None, Seq.empty, Duration.Zero)
+  }
 }
