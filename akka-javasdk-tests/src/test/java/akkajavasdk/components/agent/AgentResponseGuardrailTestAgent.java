@@ -10,17 +10,18 @@ import akka.javasdk.annotations.Component;
 
 @Component(id = "model-guardrail-test-agent")
 public class AgentResponseGuardrailTestAgent extends Agent {
-  public record SomeResponse(String response) {}
+  public record SomeResponse(String response, String cause) {}
 
   public Effect<SomeResponse> mapLlmResponse(String question) {
     return effects()
         .systemMessage("You are a helpful...")
         .userMessage(question)
-        .map(SomeResponse::new)
+        .map(reply -> new SomeResponse(reply, null))
         .onFailure(
             cause -> {
               return switch (cause) {
-                case Guardrail.GuardrailException e -> new SomeResponse(e.getMessage());
+                case Guardrail.GuardrailDeniedException e ->
+                    new SomeResponse(e.getMessage(), String.valueOf(e.getCause()));
                 case RuntimeException e -> throw e;
                 default -> throw new RuntimeException(cause);
               };
