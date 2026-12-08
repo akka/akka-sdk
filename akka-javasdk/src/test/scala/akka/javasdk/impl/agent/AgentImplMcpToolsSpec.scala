@@ -78,7 +78,10 @@ class AgentImplMcpToolsSpec extends AnyWordSpec with Matchers {
     "use http://<service-name>/mcp as the endpoint of RemoteMcpTools.fromService" in {
       val endpoint = AgentImpl.toSpiMcpEndpoints(Seq(RemoteMcpTools.fromService("payments")), noGuardrails).head
 
-      endpoint.mcpEndpoint shouldBe "http://payments/mcp"
+      endpoint.address match {
+        case address: SpiAgent.McpServerAddress.Url => address.url shouldBe "http://payments/mcp"
+        case other                                  => fail(s"expected a URL address, got [$other]")
+      }
     }
 
     "give interceptRequest the tool name and return the arguments it returns" in {

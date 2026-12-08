@@ -9,6 +9,7 @@ import java.util
 import java.util.concurrent.CompletionException
 import java.util.concurrent.CompletionStage
 
+import scala.annotation.nowarn
 import scala.concurrent.ExecutionContext
 import scala.jdk.CollectionConverters._
 import scala.jdk.FutureConverters._
@@ -341,6 +342,8 @@ private[impl] object LedgerClientImpl {
   private def toToolCall(toolCall: SpiLedger.GuardrailToolCall): GuardrailDecisionRecord.ToolCall =
     new GuardrailDecisionRecord.ToolCall(toolCall.toolCallId.toJava, toolCall.toolName, toToolOrigin(toolCall.origin))
 
+  // FIXME the pinned runtime snapshot adds ToolOrigin.RemoteA2a, remove the nowarn when the SDK maps it
+  @nowarn("msg=match may not be exhaustive")
   private def toToolOrigin(origin: SpiLedger.ToolOrigin): GuardrailDecisionRecord.ToolOrigin =
     knownOr[GuardrailDecisionRecord.ToolOrigin](new GuardrailDecisionRecord.ToolOrigin.Unspecified()) {
       origin match {

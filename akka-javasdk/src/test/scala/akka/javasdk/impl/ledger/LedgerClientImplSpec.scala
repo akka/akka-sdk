@@ -59,6 +59,10 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         interactionId: String,
         from: Option[Instant],
         limit: Int): Future[Seq[SpiLedger.GuardrailDecisionRecord]] = unexpected
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
 
     private def unexpected[T]: Future[T] = Future.failed(new UnsupportedOperationException("not a flow read"))
   }
@@ -180,6 +184,12 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
     override def getFlowRecords(flowId: String, fromPosition: Long, limit: Int): Future[SpiLedger.FlowPage] =
       Future.successful(new SpiLedger.FlowPage(Seq.empty, fromPosition, hasMore = false))
+
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] =
+      Future.successful(Seq.empty)
   }
 
   "Mapping an interaction record" should {
