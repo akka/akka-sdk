@@ -73,7 +73,7 @@ include::example$autonomous-agent-playground/src/main/java/demo/docreview/api/Do
 
 Attachments carry large content, such as a document, a transcript, or a JSON payload, without inflating the instruction text. The runtime delivers attachments to the model's context alongside the instructions. Attachments travel with the task across agent boundaries: a handoff target sees the original task's attachments, and a delegated worker sees the subtask's attachments.
 
-Attachments can also be images or PDFs, referenced by URI rather than inlined. The runtime resolves `http(s)://` and `object://` references automatically, and a custom `ContentLoader` handles other sources. See xref:sdk:autonomous-agents/defining.adoc#attachment-content[Loading attachment content] for details.
+Attachments can also be images or PDFs, referenced by URI rather than inlined. The agent handles `http(s)://` and `object://` references without extra configuration, and a custom `ContentLoader` handles other sources. See xref:sdk:autonomous-agents/defining.adoc#attachment-content[Loading attachment content] for details.
 
 == Task templates
 
