@@ -48,14 +48,14 @@ Fix the startup failure in one of these ways:
 Do not set `report-only = true` on the existing entry. The guardrail would then stop blocking for every agent that the entry binds.
 
 The runtime evaluates a `ModelCallGuardrail` before each model call of a streaming agent too.
-A deny fails the stream. See <<Handling a denied interaction>>.
+A deny fails the stream. See <<Handling a denied or failed interaction>>.
 ====
 
 All three return a link:{attachmentsdir}/api/akka/javasdk/agent/Decision.html[`Decision`]:
 
 * `Decision.Allow`: the guardrail found nothing wrong and the call proceeds.
 * `Decision.Deny`: the call must not proceed. The `report-only` setting controls the outcome (see <<_configuring_guardrails>>). If false, the runtime aborts the interaction. If true, it only records the denial. On abort, the runtime returns the `reason` to the user as the failure message.
-* `Decision.Fail`: the evaluation itself failed and reached no verdict. The `fail-mode` setting decides whether the interaction continues (see <<_configuring_guardrails>>). With `fail-mode = fail-closed`, the default, the runtime aborts the interaction. The runtime passes the `reason` and the `cause` to the failure handling as the message and cause of a `Guardrail.GuardrailException`. With `fail-mode = fail-open`, the interaction continues. The runtime treats three cases as `Decision.Fail`: throwing from `decide`, returning a failed `CompletionStage` from `decideAsync`, and returning `null`.
+* `Decision.Fail`: the evaluation itself failed and reached no verdict. The `fail-mode` setting decides whether the interaction continues (see <<_configuring_guardrails>>). With `fail-mode = fail-closed`, the default, the runtime aborts the interaction. The runtime passes the `reason` and the `cause` to the failure handling as the message and cause of a `Guardrail.GuardrailFailedException`. The runtime also logs the `reason` and the `cause` as a warning in the service log, with the code `AK-01216`. With `fail-mode = fail-open`, the interaction continues. The runtime treats three cases as `Decision.Fail`: throwing from `decide`, returning a failed `CompletionStage` from `decideAsync`, and returning `null`.
 
 The runtime reports a `Deny` or `Fail` with a null or blank `reason` as "no reason given".
 The runtime applies no timeout to a guardrail. An interaction waits forever if its guardrail never completes.
@@ -224,18 +224,28 @@ include::example$doc-snippets/src/main/java/com/example/guardrail/ClassifierBack
 
 The classifier is configured separately under `akka.javasdk.agent.classifiers`; see xref:sdk:agents/classifiers.adoc[Classifiers].
 
-== Handling a denied interaction
+== Handling a denied or failed interaction
 
-When a `ModelCallGuardrail`, an `AgentResponseGuardrail`, or a `ToolCallGuardrail` returns `Decision.Deny` with `report-only = false`, the runtime aborts the interaction. The runtime surfaces the reason to the agent's failure handling as a `Guardrail.GuardrailException`, which you can map in `onFailure`:
+When a `ModelCallGuardrail`, an `AgentResponseGuardrail`, or a `ToolCallGuardrail` aborts the interaction, the runtime passes an exception to the agent's failure handling. You can map it in `onFailure`:
+
+* A `Decision.Deny` with `report-only = false` reaches `onFailure` as a `Guardrail.GuardrailDeniedException`. Its message is the `reason`.
+* A `Decision.Fail` with `fail-mode = fail-closed` and `report-only = false` reaches `onFailure` as a `Guardrail.GuardrailFailedException`. Its message is the `reason`. Its cause is the `cause` of the `Decision.Fail`, or the exception that the guardrail threw or failed with. The cause is `null` when the guardrail gave none.
+
+Both extend `Guardrail.GuardrailException`.
+Several guardrails can check the same point, for example the same model call.
+When one of them denies and another fails, the agent gets the `Guardrail.GuardrailFailedException`.
+The runtime logs a fail-closed failure with the code `AK-01216`, also when `onFailure` handles it.
 
 [source,java,indent=0]
 .{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/GuardedAgent.java[GuardedAgent.java]
 ----
 include::example$doc-snippets/src/main/java/com/example/guardrail/GuardedAgent.java[tag=on-failure]
 ----
+<1> Map a denial to a reply for the user.
+<2> Throw a failure to fail the call. A broken guardrail then does not look like a denial.
 
 An agent that returns `StreamEffect` has no `onFailure`.
-For such an agent, a deny fails the stream.
+For such an agent, a deny or a fail-closed `Decision.Fail` fails the stream.
 The error message names the guardrail, its category, and the reason.
 The error type is not `Guardrail.GuardrailException`.
 
@@ -271,7 +281,7 @@ You can use this for other things than jailbreak attempt detection.
 
 == Testing
 
-Guardrails run in integration tests the same way they run in production. Configure the guardrail in `src/test/resources/application.conf`, run the agent with `TestKitSupport`, and use a `TestModelProvider` to produce text that triggers or passes the guardrail. A denied interaction surfaces as a `GuardrailException`, which the agent handles as shown in <<Handling a denied interaction>>.
+Guardrails run in integration tests the same way they run in production. Configure the guardrail in `src/test/resources/application.conf`, run the agent with `TestKitSupport`, and use a `TestModelProvider` to produce text that triggers or passes the guardrail. A denied interaction surfaces as a `GuardrailDeniedException`, and a failed guardrail as a `GuardrailFailedException`. The agent handles both as shown in <<Handling a denied or failed interaction>>.
 
 To test a guardrail that reads `thinking()` or `attributes()` of a `Guardrail.Message.AiMessage`, reply with a `TestModelProvider.AiResponse` built with `withThinking` and `withAttributes`. Both methods apply to a text reply and to a tool request reply. The agent keeps only `String` and `List<String>` attribute values in session memory.
 

@@ -17,7 +17,8 @@ public class GuardedAgent extends Agent {
       .map(SomeResponse::new)
       .onFailure(cause ->
         switch (cause) {
-          case Guardrail.GuardrailException e -> new SomeResponse(e.getMessage());
+          case Guardrail.GuardrailDeniedException e -> new SomeResponse(e.getMessage()); // <1>
+          case Guardrail.GuardrailFailedException e -> throw e; // <2>
           default -> throw new RuntimeException(cause);
         })
       .thenReply();
