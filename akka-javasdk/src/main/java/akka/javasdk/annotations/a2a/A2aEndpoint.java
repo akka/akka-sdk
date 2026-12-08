@@ -16,13 +16,17 @@ import java.lang.annotation.*;
  * <p>The runtime serves the Agent Card at {@code <path>/.well-known/agent-card.json}, and the A2A
  * JSON-RPC interface at {@code path}. The endpoint at the root path also serves the card at {@code
  * /.well-known/agent-card.json}. A service can have several A2A endpoints, each with its own path.
- * Only one can be at the root, and no path can be used by another endpoint.
+ * Only one can be at the root. The build fails when two A2A endpoints use the same path. The
+ * runtime fails to start the service when another endpoint uses the same path and HTTP method: the
+ * JSON-RPC interface uses POST and the card uses GET.
  *
  * <p>Access is controlled with {@link akka.javasdk.annotations.Acl} and {@link
- * akka.javasdk.annotations.JWT} on the class. They apply to the card and to all calls.
+ * akka.javasdk.annotations.JWT} on the class. They apply to the card and to all calls. They are not
+ * supported on methods.
  *
  * <p><strong>Constructor Injection:</strong> Annotated classes can accept the same types as an
- * {@link akka.javasdk.annotations.mcp.McpEndpoint}, and {@link akka.javasdk.a2a.A2aRequestContext}.
+ * {@link akka.javasdk.annotations.mcp.McpEndpoint}, except {@link
+ * akka.javasdk.mcp.McpRequestContext}, and also {@link akka.javasdk.a2a.A2aRequestContext}.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

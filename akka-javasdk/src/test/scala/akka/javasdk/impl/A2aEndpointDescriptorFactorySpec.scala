@@ -9,8 +9,10 @@ import scala.concurrent.ExecutionContext
 import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Part
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
 import akka.runtime.sdk.spi.HttpRequestHeaders
@@ -53,10 +55,10 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     }
 
   private def message(contextId: String, text: String = "hello") =
-    new A2aEndpointDescriptor.Message("m1", contextId, None, Seq(new Part(new TextContent(text))), Map.empty)
+    new A2aEndpointDescriptor.UserMessage("m1", contextId, None, Seq(new Part(new TextContent(text))), Map.empty)
 
-  private def textOf(reply: A2aEndpointDescriptor.Reply): String =
-    reply.parts.head.content.asInstanceOf[TextContent].text
+  private def textOf(reply: A2aEndpointDescriptor.Response): String =
+    reply.asInstanceOf[AgentMessage].parts.head.content.asInstanceOf[TextContent].text
 
   private lazy val claimsDescriptor = A2aEndpointDescriptorFactory(
     classOf[TestA2aEndpoints.ClaimsEndpoint],
@@ -66,7 +68,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       endpoint
     })
 
-  private def reply(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.Message): String =
+  private def reply(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
     textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue)
 
   "The A2A endpoint descriptor factory" should {
@@ -183,7 +185,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
             }
           }
         })
-      val input = new A2aEndpointDescriptor.Message(
+      val input = new A2aEndpointDescriptor.UserMessage(
         "m1",
         "ctx-1",
         None,
@@ -192,12 +194,103 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
           new Part(new DataContent(Vector(1, 2))),
           new Part(new UrlContent("https://x/f.txt"), Some("text/plain"), Some("f.txt"), Map.empty)),
         Map("skillId" -> "status", "route" -> Map("skill" -> "status")))
-      val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue
+      val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue.asInstanceOf[AgentMessage]
       response.parts.head.content.asInstanceOf[DataContent].value shouldBe Map("answer" -> Vector(42))
       val file = response.parts(1)
       file.content.asInstanceOf[UrlContent].url shouldBe "https://x/g.txt"
       (file.mediaType, file.filename) shouldBe ((Some("text/plain"), Some("g.txt")))
       file.metadata shouldBe Map("nested" -> Map("list" -> Vector("a")))
+    }
+
+    "keep the separator between the caller id and the context id in the session" in {
+      // the same bytes without a separator
+      A2aEndpointDescriptorFactory.sessionIdFor("jwt:iss:a", "bctx") should not be
+      A2aEndpointDescriptorFactory.sessionIdFor("jwt:iss:ab", "ctx")
+    }
+
+    "not mix up callers when a subject holds the separator of the session" in {
+      def call(sub: String, contextId: String) =
+        A2aEndpointDescriptorFactory.callContext(context(Some(claims(Map("iss" -> "i", "sub" -> sub)))), contextId)
+
+      val first = call("X", "Y\u0000Z")
+      val second = call("X\u0000Y", "Z")
+      first.callerId should not be second.callerId
+      first.sessionId should not be second.sessionId
+    }
+
+    "identify a caller by the JWT before the calling service" in {
+      val call = A2aEndpointDescriptorFactory.callContext(
+        context(Some(claims(Map("iss" -> "i", "sub" -> "alice"))), service = Some("billing")),
+        "ctx-1")
+      call.callerId shouldBe Some("jwt:i:alice")
+    }
+
+    "name the caller by the kind of identity" in {
+      def callerId(ctx: A2aEndpointConstructionContext) =
+        A2aEndpointDescriptorFactory.callContext(ctx, "ctx-1").callerId
+      callerId(context(Some(claims(Map("iss" -> "urn:acme", "sub" -> "eu:alice"))))) shouldBe
+      Some("jwt:urn%3Aacme:eu%3Aalice")
+      callerId(context(Some(claims(Map("sub" -> "alice"))))) shouldBe Some("jwt::alice")
+      callerId(context(service = Some("billing"))) shouldBe Some("service:billing")
+      callerId(context(source = Some("self"))) shouldBe Some("self")
+      callerId(context(Some(claims(Map("iss" -> "i"))))) shouldBe None
+    }
+
+    "convert parts with the content of a file" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+          new TestA2aEndpoints.RootEndpoint {
+            override def onMessage(message: akka.javasdk.a2a.A2aMessage): akka.javasdk.a2a.A2aReply = {
+              message.parts().get(0).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Raw("aGVsbG8=")
+              akka.javasdk.a2a.A2aReply.of(akka.javasdk.a2a.A2aPart.raw("d29ybGQ=").withFilename("w.txt"))
+            }
+          })
+      val input =
+        new A2aEndpointDescriptor.UserMessage("m1", "ctx-1", None, Seq(new Part(new RawContent("aGVsbG8="))), Map.empty)
+      val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue.asInstanceOf[AgentMessage]
+      response.parts.head.content.asInstanceOf[RawContent].base64 shouldBe "d29ybGQ="
+      response.parts.head.filename shouldBe Some("w.txt")
+    }
+
+    "take the text of the text parts of a message with other parts" in {
+      val message = new akka.javasdk.a2a.A2aMessage(
+        "m1",
+        "ctx-1",
+        java.util.List.of(
+          akka.javasdk.a2a.A2aPart.text("one"),
+          akka.javasdk.a2a.A2aPart.data(java.util.Map.of("a", Integer.valueOf(1))),
+          akka.javasdk.a2a.A2aPart.url("https://x/f.txt"),
+          akka.javasdk.a2a.A2aPart.raw("aGVsbG8="),
+          akka.javasdk.a2a.A2aPart.text("two")),
+        java.util.Map.of())
+      message.text() shouldBe "one\ntwo"
+    }
+
+    "reject null in a part and in a reply" in {
+      intercept[NullPointerException](akka.javasdk.a2a.A2aReply.text(null))
+      intercept[NullPointerException](akka.javasdk.a2a.A2aPart.url(null))
+      intercept[NullPointerException](akka.javasdk.a2a.A2aPart.raw(null))
+      intercept[NullPointerException](akka.javasdk.a2a.A2aPart.text("a").withMetadata(null))
+      intercept[NullPointerException](akka.javasdk.a2a.A2aReply.text("a").withMetadata(null))
+      intercept[NullPointerException](akka.javasdk.a2a.A2aPart.of(null))
+      // null is a JSON value
+      akka.javasdk.a2a.A2aPart.data(null).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Data(null)
+    }
+
+    "fail for @Acl or @JWT on a method" in {
+      intercept[ValidationException] {
+        A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.AclOnMethodEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.AclOnMethodEndpoint)
+      }.getMessage should include("onMessage")
+      intercept[ValidationException] {
+        A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.JwtOnMethodEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.JwtOnMethodEndpoint)
+      }.getMessage should include("onMessage")
     }
 
     "fail for a provider organization without a provider url" in {

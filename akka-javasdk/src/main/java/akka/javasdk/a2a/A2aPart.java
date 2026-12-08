@@ -5,6 +5,7 @@
 package akka.javasdk.a2a;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -22,11 +23,22 @@ public record A2aPart(
     Optional<String> filename,
     Map<String, Object> metadata) {
 
+  public A2aPart {
+    Objects.requireNonNull(content, "content");
+    Objects.requireNonNull(mediaType, "mediaType");
+    Objects.requireNonNull(filename, "filename");
+    Objects.requireNonNull(metadata, "metadata");
+  }
+
   /** The content of a part. */
   public sealed interface Content {
 
     /** Plain text. */
-    record Text(String text) implements Content {}
+    record Text(String text) implements Content {
+      public Text {
+        Objects.requireNonNull(text, "text");
+      }
+    }
 
     /**
      * Any JSON value: a string, number, boolean, null, or a map or list of those.
@@ -36,14 +48,22 @@ public record A2aPart(
     record Data(Object value) implements Content {}
 
     /** A file, given by URL. */
-    record Url(String url) implements Content {}
+    record Url(String url) implements Content {
+      public Url {
+        Objects.requireNonNull(url, "url");
+      }
+    }
 
     /**
      * A file, given by its content.
      *
      * @param base64 the base64 encoded content of the file
      */
-    record Raw(String base64) implements Content {}
+    record Raw(String base64) implements Content {
+      public Raw {
+        Objects.requireNonNull(base64, "base64");
+      }
+    }
 
     /**
      * Content of a kind that this version of the SDK does not know. It can arrive from a runtime
@@ -52,7 +72,11 @@ public record A2aPart(
      *
      * @param kind the name of the kind of content
      */
-    record Unknown(String kind) implements Content {}
+    record Unknown(String kind) implements Content {
+      public Unknown {
+        Objects.requireNonNull(kind, "kind");
+      }
+    }
   }
 
   /** A part with text. */

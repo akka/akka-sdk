@@ -72,7 +72,26 @@ public class Validations {
               "A class annotated with @A2aEndpoint must extend"
                   + " akka.javasdk.a2a.AbstractA2aEndpoint."));
     }
-    return Validation.Valid.instance();
+    // the ACL and the JWT of an A2A endpoint apply to the card and to all calls, so only the class
+    // can have them
+    List<String> errors = new ArrayList<>();
+    for (MethodDef method : typeDef.getMethods()) {
+      if (method.hasAnnotation(ACL_ANNOTATION)) {
+        errors.add(
+            errorMessage(
+                method,
+                "@Acl annotation is not allowed on methods of an @A2aEndpoint, it applies to the"
+                    + " whole endpoint and is declared on the class."));
+      }
+      if (method.hasAnnotation(JWT_ANNOTATION)) {
+        errors.add(
+            errorMessage(
+                method,
+                "@JWT annotation is not allowed on methods of an @A2aEndpoint, it applies to the"
+                    + " whole endpoint and is declared on the class."));
+      }
+    }
+    return Validation.of(errors);
   }
 
   /**
@@ -275,7 +294,8 @@ public class Validations {
    *
    * <p>@Acl is only allowed on classes annotated
    * with @HttpEndpoint, @GrpcEndpoint, @McpEndpoint, @A2aEndpoint or @Produce.ServiceStream, and on
-   * methods within such classes. For @Produce.ServiceStream it is only allowed on the class.
+   * methods within such classes, except @A2aEndpoint. For @Produce.ServiceStream it is only allowed
+   * on the class.
    *
    * @param typeDef the component class to validate
    * @return a Validation result indicating success or failure
@@ -312,8 +332,7 @@ public class Validations {
             errorMessage(
                 method,
                 "@Acl annotation is only allowed on methods of classes annotated with"
-                    + " @HttpEndpoint, @GrpcEndpoint, @McpEndpoint, @A2aEndpoint or"
-                    + " @Produce.ServiceStream."));
+                    + " @HttpEndpoint, @GrpcEndpoint, @McpEndpoint or @Produce.ServiceStream."));
       }
     }
 
@@ -324,7 +343,7 @@ public class Validations {
    * Validates that @JWT annotation is not used on non-endpoint components.
    *
    * <p>@JWT is only allowed on classes annotated with @HttpEndpoint, @GrpcEndpoint, @McpEndpoint
-   * or @A2aEndpoint, and on methods within such classes.
+   * or @A2aEndpoint, and on methods within such classes, except @A2aEndpoint.
    *
    * @param typeDef the component class to validate
    * @return a Validation result indicating success or failure
@@ -346,7 +365,7 @@ public class Validations {
             errorMessage(
                 method,
                 "@JWT annotation is only allowed on methods of classes annotated with"
-                    + " @HttpEndpoint, @GrpcEndpoint, @McpEndpoint or @A2aEndpoint."));
+                    + " @HttpEndpoint, @GrpcEndpoint or @McpEndpoint."));
       }
     }
 

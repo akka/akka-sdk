@@ -75,7 +75,7 @@ abstract class AbstractAclAnnotationValidationSpec(val validationMode: Validatio
     "reject @Acl on a method of a non-endpoint component" in {
       assertInvalid(
         "invalid/AclOnComponentMethod.java",
-        "@Acl annotation is only allowed on methods of classes annotated with @HttpEndpoint, @GrpcEndpoint, @McpEndpoint, @A2aEndpoint or @Produce.ServiceStream")
+        "@Acl annotation is only allowed on methods of classes annotated with @HttpEndpoint, @GrpcEndpoint, @McpEndpoint or @Produce.ServiceStream")
     }
 
     "accept @JWT on class and method of HttpEndpoint" in {
@@ -95,7 +95,7 @@ abstract class AbstractAclAnnotationValidationSpec(val validationMode: Validatio
     "reject @JWT on a method of a non-endpoint component" in {
       assertInvalid(
         "invalid/JwtOnComponentMethod.java",
-        "@JWT annotation is only allowed on methods of classes annotated with @HttpEndpoint, @GrpcEndpoint, @McpEndpoint or @A2aEndpoint")
+        "@JWT annotation is only allowed on methods of classes annotated with @HttpEndpoint, @GrpcEndpoint or @McpEndpoint")
     }
   }
 }

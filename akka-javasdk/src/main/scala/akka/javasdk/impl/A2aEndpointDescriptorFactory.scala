@@ -26,15 +26,18 @@ import akka.javasdk.impl.JwtDescriptorFactory.deriveJWTOptions
 import akka.javasdk.impl.telemetry.Telemetry
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Card
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.PartContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Provider
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
-import akka.runtime.sdk.spi.A2aEndpointDescriptor.Reply
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.Response
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Skill
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.Task
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.UserMessage
 import akka.runtime.sdk.spi.A2aEndpointHandler
 import akka.runtime.sdk.spi.ComponentOptions
 
@@ -64,8 +67,10 @@ object A2aEndpointDescriptorFactory {
     CallContext(callerId, contextId, sessionId)
   }
 
-  // ':' separates the parts of a caller id, so it must not appear inside a part
-  private def escape(part: String): String = part.replace("%", "%25").replace(":", "%3A")
+  // ':' separates the parts of a caller id and NUL separates the caller id from the context id, so
+  // they must not appear inside a part
+  private def escape(part: String): String =
+    part.replace("%", "%25").replace(":", "%3A").replace("\u0000", "%00")
 
   private[impl] def sessionIdFor(callerId: String, contextId: String): String = {
     val digest = MessageDigest.getInstance("SHA-256")
@@ -81,6 +86,12 @@ object A2aEndpointDescriptorFactory {
       sdkExecutor: ExecutionContext): A2aEndpointDescriptor = {
 
     val annotation = endpointClass.getAnnotation(classOf[A2aEndpoint])
+
+    endpointClass.getDeclaredMethods.foreach { method =>
+      if (method.getAnnotation(classOf[Acl]) != null || method.getAnnotation(classOf[JWT]) != null)
+        throw ValidationException(
+          s"A2A endpoints do not support @Acl or @JWT on methods, found on [${endpointClass.getName}.${method.getName}]. Only the class level annotations are supported.")
+    }
 
     val skills = annotation.skills().toSeq.map { skill =>
       new Skill(skill.id(), skill.name(), skill.description(), skill.tags().toSeq, skill.examples().toSeq)
@@ -98,7 +109,7 @@ object A2aEndpointDescriptorFactory {
       if (annotation.providerOrganization().isBlank) None
       else Some(new Provider(annotation.providerOrganization(), annotation.providerUrl()))
 
-    def handle(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.Message): Future[Reply] =
+    def handle(context: A2aEndpointConstructionContext, message: UserMessage): Future[Response] =
       Future {
         val call = callContext(context, message.contextId)
         Telemetry.withCurrentContext(Option(context.telemetryContext)) {
@@ -119,12 +130,14 @@ object A2aEndpointDescriptorFactory {
       card = new Card(annotation.name(), annotation.description(), annotation.version(), provider, skills),
       instanceFactory = context =>
         new A2aEndpointHandler {
-          override def sendMessage(message: A2aEndpointDescriptor.Message): Future[Reply] = handle(context, message)
+          override def sendMessage(message: UserMessage): Future[Response] = handle(context, message)
+          // the endpoint only answers with messages, so there are no tasks
+          override def getTask(id: String): Future[Option[Task]] = Future.successful(None)
         },
       provided = false)
   }
 
-  private def toSdkMessage(message: A2aEndpointDescriptor.Message): A2aMessage =
+  private def toSdkMessage(message: UserMessage): A2aMessage =
     new A2aMessage(
       message.messageId,
       message.contextId,
@@ -167,8 +180,8 @@ object A2aEndpointDescriptorFactory {
     case other                         => other
   }
 
-  private def toSpiReply(reply: A2aReply): Reply =
-    new Reply(reply.parts().asScala.toSeq.map(toSpiPart), toScalaMap(reply.metadata()))
+  private def toSpiReply(reply: A2aReply): AgentMessage =
+    new AgentMessage(reply.parts().asScala.toSeq.map(toSpiPart), toScalaMap(reply.metadata()))
 
   private def toSpiPart(part: A2aPart): A2aEndpointDescriptor.Part = {
     val content: PartContent = part.content() match {

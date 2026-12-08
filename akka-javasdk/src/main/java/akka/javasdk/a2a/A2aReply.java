@@ -6,6 +6,7 @@ package akka.javasdk.a2a;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The answer of an A2A endpoint to a message.
@@ -13,6 +14,11 @@ import java.util.Map;
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  */
 public record A2aReply(List<A2aPart> parts, Map<String, Object> metadata) {
+
+  public A2aReply {
+    Objects.requireNonNull(parts, "parts");
+    Objects.requireNonNull(metadata, "metadata");
+  }
 
   /** A reply with one text part. */
   public static A2aReply text(String text) {

@@ -49,5 +49,17 @@ abstract class AbstractA2aEndpointValidationSpec(val validationMode: ValidationM
         "invalid/A2aEndpointWithoutBaseClass.java",
         "On 'com.example.A2aEndpointWithoutBaseClass': A class annotated with @A2aEndpoint must extend akka.javasdk.a2a.AbstractA2aEndpoint.")
     }
+
+    "reject @Acl on a method of an endpoint" in {
+      assertInvalid(
+        "invalid/A2aEndpointWithAclOnMethod.java",
+        "@Acl annotation is not allowed on methods of an @A2aEndpoint")
+    }
+
+    "reject @JWT on a method of an endpoint" in {
+      assertInvalid(
+        "invalid/A2aEndpointWithJwtOnMethod.java",
+        "@JWT annotation is not allowed on methods of an @A2aEndpoint")
+    }
   }
 }

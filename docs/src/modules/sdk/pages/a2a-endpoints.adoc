@@ -20,16 +20,16 @@ include::example$doc-snippets/src/main/java/com/example/api/ExampleA2aEndpoint.j
 <1> The path of the endpoint. The default is the root path.
 <2> A skill that the Agent Card lists. A skill only describes what the agent can do.
 <3> The endpoint receives every message for the agent.
-<4> The endpoint requires a JWT, so every caller has an identity.
+<4> The endpoint requires a JWT. A caller with a token that has a `sub` claim has an identity.
 <5> A session id for the agent that is scoped by the caller and the conversation.
 
-The constructor accepts the same types as the constructor of an xref:sdk:mcp-endpoints.adoc[MCP endpoint], and `A2aRequestContext`.
+The constructor accepts the same types as the constructor of an xref:sdk:mcp-endpoints.adoc[MCP endpoint], except `McpRequestContext`, and also `A2aRequestContext`.
 
 === Agent Card and paths
 
 The runtime serves the Agent Card at `<path>/.well-known/agent-card.json`. The endpoint at the root path also serves the card at `/.well-known/agent-card.json`. The card has the name, description, version, provider, and skills from the annotation.
 
-A service can have several A2A endpoints. Each endpoint has its own path, and at most one endpoint is at the root path. Callers of an endpoint that is not at the root need the full URL of its card. The build fails when two A2A endpoints use the same path. The check ignores `disabledComponents`, so set `akka.javasdk.allow-duplicate-component-ids = true` to skip it when you disable one of the endpoints per environment. The deployment of a service fails when two endpoints of any kind use the same path, including the card path of an A2A endpoint.
+A service can have several A2A endpoints. Each endpoint has its own path, and at most one endpoint is at the root path. Callers of an endpoint that is not at the root need the full URL of its card. The build fails when two A2A endpoints use the same path. The check covers only A2A endpoints and ignores `disabledComponents`, so set `akka.javasdk.allow-duplicate-component-ids = true` to skip it when you disable one of the endpoints per environment. The deployment of a service fails when another endpoint uses the same path and HTTP method as an A2A endpoint. The JSON-RPC interface uses POST, and the card uses GET.
 
 The interface URL in the card comes from the host of the request. It uses the `X-Forwarded-Proto` header for the scheme when the header is present.
 
@@ -47,7 +47,7 @@ An exception from `onMessage` gives the caller an internal error without details
 
 == Access control
 
-Use `@Acl` and `@JWT` on the class. They apply to the Agent Card and to all calls, so a caller that needs a JWT for the calls also needs it to fetch the card. The card does not declare security schemes. Without an `@Acl`, the runtime denies requests from callers outside the service.
+Use `@Acl` and `@JWT` on the class. The endpoint does not support them on methods, and the build fails when a method has one. They apply to the Agent Card and to all calls, so a caller that needs a JWT for the calls also needs it to fetch the card. The card does not declare security schemes. Without an `@Acl`, the runtime denies requests from callers outside the service.
 
 == Conversations and sessions
 
@@ -56,10 +56,13 @@ A caller groups the messages of a conversation with a context id. The caller cho
 `requestContext()` has these values:
 
 * `contextId()` is the context id of the message. For the first message of a conversation, the runtime generates one and sends it to the caller in the reply.
-* `callerId()` is the identity of the caller. It is the issuer and subject of the JWT when the request has a JWT with a subject. Otherwise it is the name of the calling service, or `self` for a call from the service itself. It is empty for an anonymous caller.
+* `callerId()` is the identity of the caller. It is empty for an anonymous caller. Otherwise it has one of these values:
+** `jwt:<iss>:<sub>` when the request has a JWT with a `sub` claim. `iss` is the `iss` claim, empty if the token has none. Both parts have `%`, `:` and the NUL character percent-encoded, so `:` only separates the parts. A JWT takes precedence over the calling service.
+** `service:<name>` for a call from another service, with the name percent-encoded in the same way.
+** `self` for a call from the service itself.
 * `sessionId()` is a session id for an agent. It depends on the caller and the context id, so one caller cannot use the session of another caller by sending the same context id. An anonymous caller has no identity to scope by, so every request of an anonymous caller gets a new session id.
 
-An A2A endpoint that is open to the internet without a `@JWT` only gets anonymous callers. Each message then starts a new session, so the agent has no history of the conversation. Add a `@JWT` to the endpoint to keep the history.
+An A2A endpoint that is open to the internet without a `@JWT` only gets anonymous callers. Each message then starts a new session, so the agent has no history of the conversation. Add a `@JWT` to the endpoint to keep the history. A valid token without a `sub` claim gives an anonymous caller too.
 
 == Testing A2A endpoints
 

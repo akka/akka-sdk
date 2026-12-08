@@ -52,9 +52,18 @@ public interface A2aRequestContext {
   Optional<SpiffeContext> getSpiffeContext();
 
   /**
-   * The identity of the caller. This is the issuer and the subject of the JWT if the request has a
-   * JWT with a subject, or else the name of the calling service, or {@code self} for a call from
-   * the service itself. Empty for an anonymous caller.
+   * The identity of the caller. The value is one of these, or empty for an anonymous caller:
+   *
+   * <ul>
+   *   <li>{@code jwt:<iss>:<sub>} when the request has a JWT with a {@code sub} claim. {@code iss}
+   *       is the {@code iss} claim, empty if the token has none. Both parts have {@code %}, {@code
+   *       :} and the NUL character percent-encoded, so {@code :} only separates the parts.
+   *   <li>{@code service:<name>} for a call from another service, with the name percent-encoded in
+   *       the same way.
+   *   <li>{@code self} for a call from the service itself.
+   * </ul>
+   *
+   * A JWT takes precedence over the calling service.
    */
   Optional<String> callerId();
 

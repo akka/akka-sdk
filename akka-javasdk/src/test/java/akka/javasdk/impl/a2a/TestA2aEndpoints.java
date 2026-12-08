@@ -78,4 +78,23 @@ public class TestA2aEndpoints {
       return A2aReply.text("ok");
     }
   }
+
+  @Acl(allow = @Acl.Matcher(principal = Acl.Principal.ALL))
+  @A2aEndpoint(name = "Acl on method", description = "Has @Acl on onMessage", version = "1.0.0")
+  public static class AclOnMethodEndpoint extends AbstractA2aEndpoint {
+    @Override
+    @Acl(deny = @Acl.Matcher(principal = Acl.Principal.INTERNET))
+    public A2aReply onMessage(A2aMessage message) {
+      return A2aReply.text("ok");
+    }
+  }
+
+  @A2aEndpoint(name = "Jwt on method", description = "Has @JWT on onMessage", version = "1.0.0")
+  public static class JwtOnMethodEndpoint extends AbstractA2aEndpoint {
+    @Override
+    @JWT(validate = JWT.JwtMethodMode.BEARER_TOKEN)
+    public A2aReply onMessage(A2aMessage message) {
+      return A2aReply.text("ok");
+    }
+  }
 }
