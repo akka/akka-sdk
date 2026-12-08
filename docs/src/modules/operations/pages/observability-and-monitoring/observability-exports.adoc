@@ -670,12 +670,17 @@ akka project observability add metrics otlp-http \
 
 The `token` key of the `dynatrace-token` secret holds the header value, `Api-Token <your API token>`. The token needs the `metrics.ingest` scope.
 
+// The CLI version below is the first Akka CLI release that includes akka/cli#282. Confirm it before merging.
 Note the following:
 
 * `metricsTemporality` is only valid on metrics exporters and default exporters. On a default exporter, it applies only to metrics.
+* When the project has metrics exporters, they replace the default exporters for metrics, so `metricsTemporality` on a default exporter has no effect. Set it on the metrics exporter instead.
 * The setting applies to one exporter. Other exporters in the same project still get cumulative metrics.
 * A delta exporter gets the metrics in the xref:reference:telemetry/metrics.adoc[metrics reference], converted to delta. It does not get the xref:reference:telemetry/deprecated-metrics.adoc[deprecated metrics].
+* Only counters and histograms are converted. Gauges and counters that can go down, such as memory in use or the number of threads, keep their current value on a delta exporter.
+* After a service instance starts, the first delta value of a counter holds everything counted since the instance started, for example the CPU time of the JVM start-up. Dashboards can show it as a spike.
 * Dynatrace does not keep the buckets of exponential histograms. It keeps the count, sum, minimum and maximum, so percentiles are not available there.
+* Use Akka CLI 3.0.87 or later to change the observability configuration of a project with delta exporters. Earlier versions do not know `metricsTemporality`, and any change they make to the configuration removes it, so the exporters go back to cumulative metrics.
 
 == Exporting heap dumps
 
