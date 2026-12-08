@@ -110,6 +110,51 @@ include::sdk:example$doc-snippets/src/main/java/com/example/callanotherservice/C
 <5> Once the call completes, handle the response.
 <6> Return an adapted result object which will be turned into a JSON response.
 
+=== Calling an external HTTP service with credentials
+
+Use `httpClientForServer` for an external HTTP server that needs credentials, or whose URL differs per environment. In code you only give the name of the server. The SDK reads the URL and the credentials from the configuration of your service. The runtime produces the credentials, and the client adds them to each request.
+
+[source,java,indent=0]
+----
+HttpClient claims = httpClientProvider.httpClientForServer("claims"); // <1>
+StrictResponse<Claim> response = claims.GET("/claims/7").responseBodyAs(Claim.class).invoke(); // <2>
+----
+<1> The name of the server, as it is configured below.
+<2> The path is relative to the `url` of the server.
+
+Configure each server by its name in the `application.conf` of your service. Set a token from an environment variable, as in the example, so that it is not in the file.
+
+[source,hocon,indent=0]
+.application.conf
+----
+akka.javasdk.http-client.servers.claims {
+  url = "https://api.claims.example.com"
+  url = ${?CLAIMS_API_URL}
+  auth {
+    type = bearer // <1>
+    token = ${?CLAIMS_API_TOKEN}
+  }
+}
+----
+<1> `none`, `bearer`, `header`, or `workload-identity`. For `header`, set `header-name` and `header-value`.
+
+These rules apply:
+
+* The service does not start when the settings of a server are not valid. A server without `url` counts as not defined.
+* The `url` must not have a query or a fragment. With credentials, it must be an `https` URL.
+* The credentials replace a header of the same name that you add to a request.
+* A failure for an error response names the server and does not hold the URL of the request.
+* A request of the client only goes to the scheme, the host and the port of the `url`, with or without credentials. A request that you change to go elsewhere fails, for example with `modifyRequest` or with a `Host` header.
+* A failure for a request path that is not valid names the server and does not hold the URL.
+* `httpClientForServer` fails for a name that the configuration does not define.
+* `httpClientFor("claims")` is not affected. It still reaches the Akka service with that name.
+
+With `type = workload-identity`, the client sends the workload identity token of your service as a bearer token. Your service stores no secret. Mount the token for the name of the server in the service descriptor, as described in xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity]. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server and an HTTP server with the same name use the same token. A local run has no workload identity token, so set another type there.
+
+In a test with the TestKit, the service starts without the workload identity token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
+
+To mock the server in a test, register a mock for the name, as described in <<Mocking HTTP services>>.
+
 === Calling Akka services over gRPC
 The service is identified by the name it has been deployed with. Akka takes care of routing requests to the service and keeping the data safe by encrypting the connection and handling authentication for you.
 
@@ -172,7 +217,8 @@ include::sdk:example$doc-snippets/src/main/resources/application.conf[tags=custo
 == Mocking HTTP and gRPC services in tests
 
 When integration testing a service that calls other services, the testkit can intercept lookups
-via `HttpClientProvider.httpClientFor(...)` and `GrpcClientProvider.grpcClientFor(...)` and route
+via `HttpClientProvider.httpClientFor(...)`, `HttpClientProvider.httpClientForServer(...)` and
+`GrpcClientProvider.grpcClientFor(...)` and route
 them to a user-provided mock instead of making real network calls.
 
 The mock lookups are only populated when the runtime is started by the testkit; the default runner
