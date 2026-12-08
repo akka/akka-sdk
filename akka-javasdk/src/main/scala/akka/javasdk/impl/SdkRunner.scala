@@ -114,6 +114,7 @@ import akka.javasdk.impl.grpc.GrpcClientProviderImpl
 import akka.javasdk.impl.http.HttpClientProviderImpl
 import akka.javasdk.impl.http.HttpRequestContextImpl
 import akka.javasdk.impl.http.JwtClaimsImpl
+import akka.javasdk.impl.http.RemoteHttpSettings
 import akka.javasdk.impl.keyvalueentity.KeyValueEntityImpl
 import akka.javasdk.impl.ledger.LedgerClientImpl
 import akka.javasdk.impl.objectstorage.ObjectStorageProviderImpl
@@ -186,6 +187,7 @@ import akka.runtime.sdk.spi.SpiEventingSupportSettings
 import akka.runtime.sdk.spi.SpiGuardrailSetup
 import akka.runtime.sdk.spi.SpiLedgerSettings
 import akka.runtime.sdk.spi.SpiMockedEventingSettings
+import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import akka.runtime.sdk.spi.SpiSanitizerClient
 import akka.runtime.sdk.spi.SpiSanitizerEngine
 import akka.runtime.sdk.spi.SpiSanitizerSetup
@@ -316,7 +318,7 @@ object SdkRunner {
       ledgerSettings,
       a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
       mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode),
-      httpServerSettings = Map.empty,
+      httpServerSettings = RemoteHttpSettings.fromConfig(applicationConf, testMode),
       grpcServerSettings = Map.empty)
   }
 
@@ -529,7 +531,8 @@ class SdkRunner private (
         httpMockLookup,
         grpcMockLookup,
         startContext.inMemorySpanExporter,
-        startContext.httpEndpointBound)
+        startContext.httpEndpointBound,
+        startContext.remoteClientCredentials)
       Future.successful(app.spiComponents)
     } catch {
       case NonFatal(ex) =>
@@ -704,7 +707,8 @@ private final class Sdk(
       java.util.function.Function[akka.http.javadsl.model.HttpRequest, akka.http.javadsl.model.HttpResponse]],
     grpcMockLookup: GrpcClientProviderImpl.ClientKey => Option[AkkaGrpcClient],
     inMemorySpanExporter: Option[InMemorySpanExporter],
-    httpEndpointBound: Future[InetSocketAddress]) {
+    httpEndpointBound: Future[InetSocketAddress],
+    remoteClientCredentials: SpiRemoteClientCredentials) {
 
   import Sdk._
 
@@ -753,7 +757,8 @@ private final class Sdk(
     // We know it is a dispatcher/executor
     sdkExecutionContext.asInstanceOf[Executor],
     None,
-    httpMockLookup)
+    httpMockLookup,
+    servers = new HttpClientProviderImpl.Servers(spiSettings.httpServerSettings, remoteClientCredentials))
 
   private lazy val userServiceConfig = {
     // hiding these paths from the config provided to user
