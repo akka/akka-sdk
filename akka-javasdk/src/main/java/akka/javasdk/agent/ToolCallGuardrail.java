@@ -9,6 +9,7 @@ import akka.javasdk.Tracing;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -43,17 +44,29 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
      *
      * @param endpoint the URI of the MCP server. For {@link RemoteMcpTools#fromServer} it is the
      *     URI you pass. For {@link RemoteMcpTools#fromService} it is {@code
-     *     http://<service-name>/mcp}. {@link #toString} leaves out the user info, the query and the
-     *     fragment.
+     *     http://<service-name>/mcp}. For {@link RemoteMcpTools#named} it is the scheme, the host
+     *     and the port of the server only, as its URL can hold a key. {@link #toString} leaves out
+     *     the user info, the query and the fragment.
+     * @param serverName the name of the server in the configuration, for {@link
+     *     RemoteMcpTools#named}. Empty otherwise.
      */
-    record RemoteMcp(String endpoint) implements ToolOrigin {
+    record RemoteMcp(String endpoint, Optional<String> serverName) implements ToolOrigin {
       public RemoteMcp {
         Objects.requireNonNull(endpoint, "endpoint");
+        Objects.requireNonNull(serverName, "serverName");
+      }
+
+      /** A server that is not a server of the configuration. */
+      public RemoteMcp(String endpoint) {
+        this(endpoint, Optional.empty());
       }
 
       @Override
       public String toString() {
-        return "RemoteMcp[endpoint=" + withoutCredentials(endpoint) + "]";
+        return "RemoteMcp[endpoint="
+            + withoutCredentials(endpoint)
+            + serverName.map(name -> ", serverName=" + name).orElse("")
+            + "]";
       }
 
       private static String withoutCredentials(String endpoint) {

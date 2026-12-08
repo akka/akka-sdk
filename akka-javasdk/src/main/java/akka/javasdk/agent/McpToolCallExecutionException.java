@@ -4,6 +4,8 @@
 
 package akka.javasdk.agent;
 
+import java.util.Optional;
+
 /**
  * Exception thrown when an MCP (Model Context Protocol) tool call fails during execution.
  *
@@ -22,12 +24,23 @@ public final class McpToolCallExecutionException extends RuntimeException {
 
   private final String toolName;
   private final String endpoint;
+  private final Optional<String> serverName;
 
   public McpToolCallExecutionException(
       String message, String toolName, String endpoint, Throwable cause) {
+    this(message, toolName, endpoint, Optional.empty(), cause);
+  }
+
+  public McpToolCallExecutionException(
+      String message,
+      String toolName,
+      String endpoint,
+      Optional<String> serverName,
+      Throwable cause) {
     super(message, cause);
     this.toolName = toolName;
     this.endpoint = endpoint;
+    this.serverName = serverName;
   }
 
   /**
@@ -40,11 +53,22 @@ public final class McpToolCallExecutionException extends RuntimeException {
   }
 
   /**
-   * Returns the MCP endpoint where the failure occurred.
+   * Returns the MCP endpoint where the failure occurred. For a server of the configuration, see
+   * {@link RemoteMcpTools#named}, it is the scheme, the host and the port of the server only.
    *
    * @return the endpoint
    */
   public String getEndpoint() {
     return endpoint;
+  }
+
+  /**
+   * Returns the name of the MCP server in the configuration, when the agent uses it by name, see
+   * {@link RemoteMcpTools#named}.
+   *
+   * @return the name of the server, or empty for a server that is not a server of the configuration
+   */
+  public Optional<String> getServerName() {
+    return serverName;
   }
 }
