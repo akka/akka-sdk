@@ -96,11 +96,20 @@ public record GuardrailDecisionRecord(
     /**
      * A tool on a remote MCP server.
      *
-     * @param endpoint the endpoint of the MCP server
+     * @param endpoint the endpoint of the MCP server. For a server of the configuration it is the
+     *     scheme, the host and the port only.
+     * @param serverName the name of the server in the configuration, when the agent uses it by
+     *     name. Empty otherwise.
      */
-    record RemoteMcp(String endpoint) implements ToolOrigin {
+    record RemoteMcp(String endpoint, Optional<String> serverName) implements ToolOrigin {
       public RemoteMcp {
         if (endpoint == null) throw new IllegalArgumentException("endpoint required");
+        if (serverName == null) throw new IllegalArgumentException("serverName required");
+      }
+
+      /** A server that is not a server of the configuration. */
+      public RemoteMcp(String endpoint) {
+        this(endpoint, Optional.empty());
       }
     }
 

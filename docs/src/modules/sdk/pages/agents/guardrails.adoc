@@ -136,6 +136,8 @@ For a function tool, it returns a `ToolOrigin.FunctionTool`.
 For an MCP tool, it returns a `ToolOrigin.RemoteMcp` that holds the `endpoint()` of the MCP server.
 Some MCP servers take credentials in the URI, for example as a query parameter. In that case, `endpoint()` returns
 the credentials too.
+For an MCP server of the configuration, used with `RemoteMcpTools.named`, `serverName()` returns the name of the server.
+The `endpoint()` then holds the scheme, the host and the port of the server only.
 For a skill of a remote A2A agent, it returns a `ToolOrigin.RemoteA2a` that holds the `agentName()` and the `skillId()`.
 For such a skill, `toolName()` returns the skill id, also when the model uses another name for the tool.
 
