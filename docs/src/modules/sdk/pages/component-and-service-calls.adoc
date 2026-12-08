@@ -146,7 +146,7 @@ These rules apply:
 * A failure for an error response names the server and does not hold the URL of the request.
 * A request of the client only goes to the scheme, the host and the port of the `url`, with or without credentials. A request that you change to go elsewhere fails, for example with `modifyRequest` or with a `Host` header.
 * A failure for a request path that is not valid names the server and does not hold the URL.
-* When the server answers 401 to a workload identity token or an access token, the runtime drops that token. The client then sends the request once more with a new token, unless the request has a streamed body. This happens at most once in 30 seconds for each server. A `bearer` token or a `header` value of the configuration is not sent again.
+* When the server answers 401, the client asks the runtime to drop the workload identity token or access token that the request carried. If the runtime can renew it, the client sends the request once more, unless the request has a streamed body. For a workload identity token, the runtime reads the token again, and the second request carries the same token until the platform rotates it. The runtime renews a token for a server at most once in 30 seconds. The client does not send the request again for a `bearer` token or a `header` value of the configuration.
 * `httpClientForServer` fails for a name that the configuration does not define.
 * `httpClientFor("claims")` is not affected. It still reaches the Akka service with that name.
 

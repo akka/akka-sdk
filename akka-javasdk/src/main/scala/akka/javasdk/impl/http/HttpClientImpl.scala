@@ -255,9 +255,9 @@ private[akka] final case class RequestBuilderImpl[R](
                   // The credentials replace a header of the same name on the request.
                   val withoutSameNames = headers.foldLeft(request)((r, header) => r.removeHeader(header.name()))
                   sendRequest(withoutSameNames.addHeaders(headers.asJava)).thenComposeAsync { response =>
-                    // The runtime drops a token that the server rejected. A server answers 401 before it handles
-                    // the request, so a second request with a new token does not repeat an effect. A streamed
-                    // body cannot be sent twice.
+                    // The runtime drops a rejected token when it can get another one. A server answers 401 before
+                    // it handles the request, so a second request does not repeat an effect. A streamed body
+                    // cannot be sent twice.
                     if (!secondRequest && response.status == StatusCodes.UNAUTHORIZED &&
                       s.rejected(headers) && request.entity.isStrict) {
                       response.discardEntityBytes(materializer)
