@@ -50,6 +50,7 @@ Akka provides built-in support for exposing your services:
 * xref:sdk:http-endpoints.adoc#websocket[WebSockets] — real-time bidirectional communication (built-in)
 * xref:sdk:grpc-endpoints.adoc[gRPC Endpoints] — high-performance APIs
 * xref:sdk:mcp-endpoints.adoc[MCP Endpoints] — expose Agent functions to remote LLMs via `@FunctionTool` annotations
+* xref:sdk:a2a-endpoints.adoc[A2A Endpoints] — make your service available as an agent for other agents that follow the A2A protocol
 
 === Agent protocol support
 
