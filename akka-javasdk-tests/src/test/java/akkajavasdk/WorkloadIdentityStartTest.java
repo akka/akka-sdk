@@ -77,6 +77,10 @@ public class WorkloadIdentityStartTest {
           url = "https://no-token.example.com"
           auth { type = bearer }
         }
+        akka.javasdk.grpc-client.servers.no-token-rpc {
+          host = "no-token.example.com"
+          auth { type = bearer }
+        }
         """;
     Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
     ListAppender<ILoggingEvent> logged = new ListAppender<>();
@@ -105,6 +109,11 @@ public class WorkloadIdentityStartTest {
               event ->
                   assertThat(event.getFormattedMessage())
                       .contains("remote HTTP server", "[no-token-api]", "auth.token"));
+      assertThat(List.copyOf(logged.list))
+          .anySatisfy(
+              event ->
+                  assertThat(event.getFormattedMessage())
+                      .contains("remote gRPC server", "[no-token-rpc]", "auth.token"));
     } finally {
       root.detachAppender(logged);
     }

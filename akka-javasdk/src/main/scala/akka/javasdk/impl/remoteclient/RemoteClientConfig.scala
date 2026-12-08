@@ -133,6 +133,17 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
     url
   }
 
+  /** The auth type of the configuration, in lower case. */
+  def authType(client: Config): Option[String] =
+    Option.when(client.hasPath("auth.type"))(client.getString("auth.type").toLowerCase(Locale.ROOT)).filter(_.nonEmpty)
+
+  /**
+   * Whether the configuration sets credentials. In a test `auth` can be without credentials while the configuration
+   * sets an auth type, and the checks of the transport then apply too, as in a deployment.
+   */
+  def setsCredentials(client: Config, auth: SpiRemoteClientAuth): Boolean =
+    auth != SpiRemoteClientAuth.NoAuth || authType(client).exists(_ != "none")
+
   /**
    * The URL of `key`, an absolute http or https URL. Credentials only go over HTTPS.
    *
@@ -153,9 +164,7 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
         name,
         s"[${keyPath(name, key)}] must be an http or https URL with a host and an optional port, " +
         "and without user info")
-    val authType = Option.when(client.hasPath("auth.type"))(client.getString("auth.type").toLowerCase(Locale.ROOT))
-    val setsCredentials = auth != SpiRemoteClientAuth.NoAuth || authType.exists(t => t.nonEmpty && t != "none")
-    if (setsCredentials && uri.scheme != "https")
+    if (setsCredentials(client, auth) && uri.scheme != "https")
       throw invalid(
         name,
         s"[${keyPath(name, "auth")}] sets credentials, which only go over HTTPS, " +

@@ -284,6 +284,21 @@ class SpiSettingsSpec extends AnyWordSpec with Matchers with OptionValues {
       settings.httpServerSettings("api").auth shouldBe new SpiRemoteClientAuth.Bearer("t")
     }
 
+    "pass the remote gRPC servers of the service on to the runtime" in {
+      val settings = SdkRunner.extractSpiSettings(
+        ConfigFactory
+          .parseString("""
+            akka.javasdk.grpc-client.servers.claims {
+              host = "grpc.example.com"
+              auth { type = workload-identity }
+            }""")
+          .withFallback(ConfigFactory.load()))
+
+      settings.grpcServerSettings("claims").host shouldBe "grpc.example.com"
+      settings.grpcServerSettings("claims").useTls shouldBe true
+      settings.grpcServerSettings("claims").auth shouldBe SpiRemoteClientAuth.WorkloadIdentity
+    }
+
     "read the auth types that get an access token from a token endpoint" in {
       def auth(block: String, testMode: Boolean = false) = SdkRunner
         .extractSpiSettings(

@@ -1037,9 +1037,11 @@ public class TestKit {
     /**
      * Mock a gRPC service for calls made through {@link
      * akka.javasdk.grpc.GrpcClientProvider#grpcClientFor(Class, String)} with the given service
-     * name and generated service client interface. The mock is a user-provided instance of the
-     * generated Akka gRPC client interface. Calls for service-class/name combinations that are not
-     * mocked continue to go through normal resolution.
+     * name and generated service client interface, or through {@link
+     * akka.javasdk.grpc.GrpcClientProvider#grpcClientForServer(Class, String)} with the given
+     * server name. The mock is a user-provided instance of the generated Akka gRPC client
+     * interface. Calls for service-class/name combinations that are not mocked continue to go
+     * through normal resolution.
      *
      * <p>The mock also applies to a service with that name in a platform service, reached through
      * {@code forPlatformService}.

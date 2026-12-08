@@ -215,11 +215,53 @@ specifically for tests):
 include::sdk:example$doc-snippets/src/main/resources/application.conf[tags=customize-grpc-client]
 ----
 
+=== Calling an external gRPC service with credentials
+
+Use `grpcClientForServer` for an external gRPC server that needs credentials, or whose host differs per environment. In code you only give the name of the server. The SDK reads the host and the credentials from the configuration of your service. The runtime produces the credentials, and the client adds them to each call.
+
+[source,java,indent=0]
+----
+ClaimsServiceClient claims =
+    grpcClientProvider.grpcClientForServer(ClaimsServiceClient.class, "claims"); // <1>
+----
+<1> The generated gRPC client interface, and the name of the server as it is configured below.
+
+Configure each server by its name in the `application.conf` of your service.
+
+[source,hocon,indent=0]
+.application.conf
+----
+akka.javasdk.grpc-client.servers.claims {
+  host = "grpc.claims.example.com"
+  host = ${?CLAIMS_GRPC_HOST}
+  port = 443 // <1>
+  auth {
+    type = workload-identity // <2>
+  }
+}
+----
+<1> Optional. The port is 443 and `use-tls` is `true` when they are not set.
+<2> The same types and settings as for an HTTP server, see <<Calling an external HTTP service with credentials>>.
+
+These rules apply:
+
+* The service does not start when the settings of a server are not valid. A server without `host` counts as not defined.
+* The `host` is a host name or an IPv4 address, without a scheme, a port or a path.
+* With credentials, `use-tls` must be `true`. The client does not add credentials to a call on a connection without TLS, and that call fails with `UNAUTHENTICATED`.
+* For `type = header`, `header-name` must be a name that gRPC accepts for a text header.
+* When the server answers `UNAUTHENTICATED` to a workload identity token or an access token, the runtime drops that token. The call fails, and a later call gets a new token. The runtime drops a token at most once in 30 seconds for each server. A call within that time gets the same token.
+* `grpcClientForServer` fails for a name that the configuration does not define.
+* `grpcClientFor(ClaimsServiceClient.class, "claims")` is not affected. It still reaches the Akka service with that name.
+
+With `type = workload-identity`, the client sends the workload identity token of your service as a bearer token. Your service stores no secret. Mount the token for the name of the server in the service descriptor, as described in xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity]. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server, an HTTP server and a gRPC server with the same name use the same token. A local run has no workload identity token, so set another type there.
+
+In a test with the TestKit, the service starts without the workload identity token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials. The rules for `use-tls` and `header-name` still apply in that test.
+
 == Mocking HTTP and gRPC services in tests
 
 When integration testing a service that calls other services, the testkit can intercept lookups
 via `HttpClientProvider.httpClientFor(...)`, `HttpClientProvider.httpClientForServer(...)` and
-`GrpcClientProvider.grpcClientFor(...)` and route
+`GrpcClientProvider.grpcClientFor(...)` and `GrpcClientProvider.grpcClientForServer(...)` and route
 them to a user-provided mock instead of making real network calls.
 
 The mock lookups are only populated when the runtime is started by the testkit; the default runner
