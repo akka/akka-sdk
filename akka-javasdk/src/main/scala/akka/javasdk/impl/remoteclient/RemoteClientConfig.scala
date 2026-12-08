@@ -100,12 +100,38 @@ private[impl] final class RemoteClientConfig(kind: String, path: String) {
           val headerName = required("header-name")
           withCredential("header-value")(new SpiRemoteClientAuth.Header(headerName, _))
         case "workload-identity" => SpiRemoteClientAuth.WorkloadIdentity
+        case "oauth-client-assertion" =>
+          withCredential("token-endpoint") { endpoint =>
+            // checked before the next value, so that a test also fails for a token endpoint that is not valid
+            val checked = tokenEndpoint(name, endpoint)
+            withCredential("client-id") { clientId =>
+              new SpiRemoteClientAuth.OAuthClientAssertion(checked, clientId, value("scope"), value("resource"))
+            }
+          }
+        case "oauth-token-exchange" =>
+          withCredential("token-endpoint") { endpoint =>
+            val checked = tokenEndpoint(name, endpoint)
+            withCredential("audience") { audience =>
+              new SpiRemoteClientAuth.OAuthTokenExchange(checked, audience, value("scope"), value("resource"))
+            }
+          }
         case other =>
           throw invalid(
             name,
-            s"[${keyPath(name, "auth.type")}] is [$other], expected none, bearer, header or workload-identity")
+            s"[${keyPath(name, "auth.type")}] is [$other], expected none, bearer, header, workload-identity, " +
+            "oauth-client-assertion or oauth-token-exchange")
       }
     }
+
+  // The workload identity token of the service goes to the token endpoint, so only over HTTPS.
+  private def tokenEndpoint(name: String, url: String): String = {
+    val uri =
+      try Uri(url)
+      catch { case NonFatal(_) => Uri.Empty }
+    if (uri.scheme != "https" || uri.authority.host.isEmpty)
+      throw invalid(name, s"[${keyPath(name, "auth.token-endpoint")}] must be an https URL")
+    url
+  }
 
   /**
    * The URL of `key`, an absolute http or https URL. Credentials only go over HTTPS.
