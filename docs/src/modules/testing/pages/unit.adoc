@@ -73,6 +73,10 @@ Each entry links to the deterministic-testing section on that component's own pa
 | Deployable in-process runtime; call over MCP with the injected client.
 | xref:sdk:mcp-endpoints.adoc[]
 
+| A2A endpoint
+| Deployable in-process runtime; call over HTTP with JSON-RPC payloads.
+| xref:sdk:a2a-endpoints.adoc[]
+
 | View
 | Feed source events, query the view, assert on rows.
 | xref:sdk:views.adoc[]
