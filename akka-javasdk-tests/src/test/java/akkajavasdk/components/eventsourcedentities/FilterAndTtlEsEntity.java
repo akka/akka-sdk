@@ -11,6 +11,7 @@ import akka.javasdk.eventsourcedentity.EventSourcedEntity;
 import akka.javasdk.eventsourcedentity.ReplicationFilter;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 
 // emptyState() is not overridden, so the state of a new entity is null
 @Component(id = "filter-and-ttl-es-entity")
@@ -47,6 +48,13 @@ public class FilterAndTtlEsEntity
     return effects()
         .persistAll(List.of())
         .updateReplicationFilter(ReplicationFilter.includeRegion(region))
+        .thenReply(__ -> Done.getInstance());
+  }
+
+  // equal to an empty filter by value, but not the same instance
+  public Effect<Done> replicateToNoRegions() {
+    return effects()
+        .updateReplicationFilter(ReplicationFilter.includeRegions(Set.of()))
         .thenReply(__ -> Done.getInstance());
   }
 
