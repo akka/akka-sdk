@@ -526,6 +526,9 @@ public abstract class EventSourcedEntity<S, E> {
        * <p>This effect can be combined with persisting events. For example, you can persist an
        * event and then update the replication filter in the same command handler.
        *
+       * <p>When the effect persists no event, for example {@code persistAll} with an empty list,
+       * the state of the entity must not be null. The command fails when it is.
+       *
        * <p>The replication filter can only be updated from the primary region of the entity, or the
        * entity will become the primary if using the request-region primary selection strategy. The
        * filter is durable for the specific entity instance and can be changed without deploying a
