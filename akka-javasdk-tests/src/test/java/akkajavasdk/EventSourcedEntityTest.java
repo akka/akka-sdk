@@ -8,6 +8,7 @@ import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
+import akka.Done;
 import akka.javasdk.CommandException;
 import akka.javasdk.Metadata;
 import akka.javasdk.client.EventSourcedEntityClient;
@@ -353,6 +354,32 @@ public class EventSourcedEntityTest extends TestKitSupport {
                     .invoke("region-a"));
     assertThat(exc2.getMessage()).contains(FILTER_CHANGE_WITHOUT_STATE_MESSAGE);
   }
+
+  @Test
+  public void verifyExpireAfterWithoutEventFails() {
+    var client1 = componentClient.forEventSourcedEntity("expire-after-without-event-1");
+    client1.method(FilterAndTtlEsEntity::setValue).invoke("a");
+    var exc1 =
+        assertThrows(
+            RuntimeException.class,
+            () -> client1.method(FilterAndTtlEsEntity::persistNoEventsWithExpiry).invoke());
+    assertThat(exc1.getMessage()).contains(EXPIRE_AFTER_WITHOUT_EVENT_MESSAGE);
+
+    var client2 = componentClient.forEventSourcedEntity("expire-after-without-event-2");
+    client2.method(FilterAndTtlEsEntity::setValue).invoke("a");
+    var exc2 =
+        assertThrows(
+            RuntimeException.class,
+            () -> client2.method(FilterAndTtlEsEntity::replicateToWithExpiry).invoke("region-a"));
+    assertThat(exc2.getMessage()).contains(EXPIRE_AFTER_WITHOUT_EVENT_MESSAGE);
+
+    var client3 = componentClient.forEventSourcedEntity("expire-after-without-event-3");
+    assertThat(client3.method(FilterAndTtlEsEntity::setValueWithExpiry).invoke("a"))
+        .isEqualTo(Done.getInstance());
+  }
+
+  private static final String EXPIRE_AFTER_WITHOUT_EVENT_MESSAGE =
+      "expireAfter requires at least one persisted event in the same effect";
 
   private static final String FILTER_CHANGE_WITHOUT_STATE_MESSAGE =
       "The state of the entity is null, so the replication filter cannot be changed without"
