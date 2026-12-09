@@ -435,8 +435,12 @@ public abstract class KeyValueEntity<S> {
        * <p>As soon as a new update is done, the TTL is no longer applied. To keep the TTL in effect
        * after subsequent updates, each update will have to be marked with {@code expireAfter}.
        *
+       * <p>The effect must update the state.
+       *
        * @param ttl the duration from the time of this write after which the entity will be deleted
        * @return an effect builder for chaining additional operations
+       * @throws IllegalStateException if the effect does not update the state, for example with
+       *     {@code deleteEntity}
        */
       OnSuccessBuilder<S> expireAfter(Duration ttl);
     }

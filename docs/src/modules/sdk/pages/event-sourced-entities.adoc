@@ -180,6 +180,8 @@ include::example$doc-snippets/src/main/java/com/example/ttl/ShoppingCartEntity.j
 
 A subsequent persist without `expireAfter` will cancel the TTL. To keep the entity expiring after further updates, each persist must include `expireAfter`.
 
+The effect that sets `expireAfter` must persist at least one event. A command that sets `expireAfter` without an event fails.
+
 == Snapshots
 
 Snapshots are an important optimization for Event Sourced Entities that persist many events. Rather than reading the entire journal upon loading or restart, Akka can initiate them from a snapshot.

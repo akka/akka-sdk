@@ -8,9 +8,11 @@ import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import akka.Done;
 import akka.javasdk.CommandException;
 import akka.javasdk.testkit.TestKitSupport;
 import akkajavasdk.components.MyException;
+import akkajavasdk.components.keyvalueentities.FilterAndTtlKvEntity;
 import akkajavasdk.components.keyvalueentities.customer.CustomerEntity;
 import akkajavasdk.components.keyvalueentities.hierarchy.AbstractTextConsumer;
 import akkajavasdk.components.keyvalueentities.hierarchy.TextKvEntity;
@@ -205,6 +207,39 @@ public class KeyValueEntityTest extends TestKitSupport {
     assertThat(exc5.getMessage())
         .contains("Unexpected failure: java.lang.RuntimeException: throwRuntimeException");
   }
+
+  @Test
+  public void verifyExpireAfterWithoutStateUpdateFails() {
+    var exc1 =
+        Assertions.assertThrows(
+            RuntimeException.class,
+            () ->
+                componentClient
+                    .forKeyValueEntity("expire-after-without-state-update-1")
+                    .method(FilterAndTtlKvEntity::replicateToWithExpiry)
+                    .invoke("region-a"));
+    assertThat(exc1.getMessage()).contains(EXPIRE_AFTER_WITHOUT_STATE_UPDATE_MESSAGE);
+
+    var exc2 =
+        Assertions.assertThrows(
+            RuntimeException.class,
+            () ->
+                componentClient
+                    .forKeyValueEntity("expire-after-without-state-update-2")
+                    .method(FilterAndTtlKvEntity::deleteWithExpiry)
+                    .invoke());
+    assertThat(exc2.getMessage()).contains(EXPIRE_AFTER_WITHOUT_STATE_UPDATE_MESSAGE);
+
+    var done =
+        componentClient
+            .forKeyValueEntity("expire-after-without-state-update-3")
+            .method(FilterAndTtlKvEntity::setValueWithExpiry)
+            .invoke("a");
+    assertThat(done).isEqualTo(Done.getInstance());
+  }
+
+  private static final String EXPIRE_AFTER_WITHOUT_STATE_UPDATE_MESSAGE =
+      "expireAfter requires a state update in the same effect";
 
   private void createUser(TestUser user) {
     await(

@@ -144,6 +144,8 @@ include::example$key-value-counter/src/main/java/com/example/application/Counter
 
 A subsequent update without `expireAfter` will cancel the TTL. To keep the entity expiring after further updates, each update must include `expireAfter`.
 
+The effect that sets `expireAfter` must update the state. A command that sets `expireAfter` without a state update fails, also when the effect deletes the entity.
+
 [#_replication]
 include::partial$mutli-region-replication.adoc[]
 

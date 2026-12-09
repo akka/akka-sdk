@@ -208,4 +208,19 @@ public class CounterEventSourcedEntityTest {
                 + " akka.javasdk.testkit.eventsourced.CounterEventSourcedEntity");
     assertThat(ex.getCause().getMessage()).contains("could not be decoded into");
   }
+
+  @Test
+  public void failExpireAfterWithoutEvent() {
+    EventSourcedTestKit<Integer, CounterEvent, CounterEventSourcedEntity> testKit =
+        EventSourcedTestKit.ofEntityWithState(ctx -> new CounterEventSourcedEntity(), 0);
+
+    // the test kit wraps an exception of the command handler in a RuntimeException
+    var ex =
+        assertThrows(
+            RuntimeException.class,
+            () -> testKit.method(CounterEventSourcedEntity::persistNoEventsWithExpiry).invoke());
+    assertThat(ex.getCause())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("expireAfter requires at least one persisted event in the same effect");
+  }
 }

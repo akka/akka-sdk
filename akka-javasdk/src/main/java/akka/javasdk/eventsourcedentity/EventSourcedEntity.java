@@ -487,10 +487,13 @@ public abstract class EventSourcedEntity<S, E> {
        * duration has elapsed since the last event was persisted, if no further events have been
        * persisted.
        *
+       * <p>The effect must persist at least one event.
+       *
        * <p>A subsequent persist without {@code expireAfter} will cancel the TTL. To keep the entity
        * expiring after further updates, each persist must include {@code expireAfter}.
        *
        * @param duration The duration after which the entity will be deleted.
+       * @throws IllegalStateException if the effect does not persist an event
        */
       OnSuccessBuilder<S> expireAfter(java.time.Duration duration);
 

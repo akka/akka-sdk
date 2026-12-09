@@ -146,6 +146,15 @@ private[javasdk] class EventSourcedEntityEffectImpl[S, E]
   }
 
   override def expireAfter(duration: Duration): OnSuccessBuilder[S] = {
+    // OnSuccessBuilder cannot add events, so the primary effect is final here.
+    // The runtime sets no deadline for a write without events.
+    val hasEvents = _primaryEffect match {
+      case EmitEvents(events, _)             => events.nonEmpty
+      case EmitEventsWithMetadata(events, _) => events.nonEmpty
+      case NoPrimaryEffect                   => false
+    }
+    if (!hasEvents)
+      throw new IllegalStateException("expireAfter requires at least one persisted event in the same effect")
     _ttl = Some(duration)
     this
   }
