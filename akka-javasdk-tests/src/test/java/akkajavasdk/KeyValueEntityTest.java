@@ -208,6 +208,38 @@ public class KeyValueEntityTest extends TestKitSupport {
         .contains("Unexpected failure: java.lang.RuntimeException: throwRuntimeException");
   }
 
+  // The test cannot see the row that stores the filter. It checks that the change replies, and
+  // that the entity recovers the same state after a restart.
+  @Test
+  public void verifyReplicationFilterChangeWithoutStateUpdate() {
+    var withState = componentClient.forKeyValueEntity("filter-change-without-state-update-1");
+    withState.method(FilterAndTtlKvEntity::setValue).invoke("a");
+    assertThat(withState.method(FilterAndTtlKvEntity::replicateTo).invoke("region-a"))
+        .isEqualTo(Done.getInstance());
+    assertValueBeforeAndAfterRestart("filter-change-without-state-update-1", Optional.of("a"));
+
+    var withoutState = componentClient.forKeyValueEntity("filter-change-without-state-update-2");
+    assertThat(withoutState.method(FilterAndTtlKvEntity::replicateTo).invoke("region-a"))
+        .isEqualTo(Done.getInstance());
+    assertValueBeforeAndAfterRestart("filter-change-without-state-update-2", Optional.empty());
+  }
+
+  private void assertValueBeforeAndAfterRestart(String entityId, Optional<String> expected) {
+    var client = componentClient.forKeyValueEntity(entityId);
+    assertThat(client.method(FilterAndTtlKvEntity::getValue).invoke()).isEqualTo(expected);
+
+    Assertions.assertThrows(
+        RuntimeException.class, () -> client.method(FilterAndTtlKvEntity::restart).invoke());
+
+    Awaitility.await()
+        .ignoreExceptions()
+        .atMost(10, TimeUnit.of(SECONDS))
+        .untilAsserted(
+            () ->
+                assertThat(client.method(FilterAndTtlKvEntity::getValue).invoke())
+                    .isEqualTo(expected));
+  }
+
   @Test
   public void verifyExpireAfterWithoutStateUpdateFails() {
     var exc1 =

@@ -168,6 +168,25 @@ private[impl] final class KeyValueEntityImpl[S, KV <: KeyValueEntity[S]](
                   ttl = None))
           }
 
+        case NoPrimaryEffect if commandEffect.replFilter != ReplicationFilterImpl.empty =>
+          // The runtime stores a filter change only from a write. A write without a state update carries the current
+          // state. Compared by value, so that a filter built from empty region sets stays a reply.
+          errorOrReply match {
+            case Left(err) =>
+              Future.successful(new SpiEventSourcedEntity.ErrorEffect(err))
+            case Right((reply, metadata)) =>
+              Future.successful(
+                new SpiEventSourcedEntity.PersistEffect(
+                  events = Vector.empty,
+                  state,
+                  reply,
+                  metadata,
+                  deleteEntity = false,
+                  Vector.empty,
+                  replicationFilter = commandEffect.replFilter.toSpi,
+                  ttl = None))
+          }
+
         case NoPrimaryEffect =>
           errorOrReply match {
             case Left(err) =>
