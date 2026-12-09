@@ -287,7 +287,7 @@ public abstract class KeyValueEntity<S> {
       OnSuccessBuilder<S> updateStateWithMetadata(S newState, Metadata metadata);
 
       /**
-       * Change the replication filter for this entity updating the state.
+       * Change the replication filter for this entity without updating the state.
        *
        * <p>State is by default replicated to all regions that have been enabled for the service.
        * This method allows you to control which regions participate in the replication for this
