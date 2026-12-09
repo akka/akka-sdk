@@ -11,21 +11,22 @@ akka projects observability add metrics otlp-http [flags]
 
 [source,text]
 ----
-      --client-cert-secret string   If set, will use the given TLS secret for client TLS authentication.
-      --encoding string             The encoding to use. Either proto or json. If blank, defaults to proto.
-      --endpoint-base-url string    The base URL to use. This will have a logs/metrics/traces specific path appended to it. To specify the complete url, use --endpoint-url instead.
-      --endpoint-url string         The full URL to use. Either this or --endpoint-base-url must be specified.
-      --force-global                force an existing regional resource to be configured as a global resource
-      --force-regional              force an existing global resource to be configured as a regional resource
-      --header stringArray          A key=value pair that will be added to the headers of outgoing requests. Can be passed multiple times, for example --header My-Header-1=value1 --header My-Header-2="value2 with spaces".
-      --header-secret stringArray   A key=secret/secret-key pair, for example --header-secret X-Token=my-secret/token. Can be passed multiple times.
-  -h, --help                        help for otlp-http
-      --insecure                    If set to true, TLS will not be used.
-      --insecure-skip-verify        If set to true, the certificate supplied by the server will not be verified.
-      --owner string                the owner of the project to use, needed if you have two projects with the same name from different owners
-      --project string              project to use if not using the default configured project
-      --region string               region to use if project has more than one region
-      --server-ca-secret string     If set, will use the given TLS CA secret for server TLS verification.
+      --client-cert-secret string    If set, will use the given TLS secret for client TLS authentication.
+      --encoding string              The encoding to use. Either proto or json. If blank, defaults to proto.
+      --endpoint-base-url string     The base URL to use. This will have a logs/metrics/traces specific path appended to it. To specify the complete url, use --endpoint-url instead.
+      --endpoint-url string          The full URL to use. Either this or --endpoint-base-url must be specified.
+      --force-global                 force an existing regional resource to be configured as a global resource
+      --force-regional               force an existing global resource to be configured as a regional resource
+      --header stringArray           A key=value pair that will be added to the headers of outgoing requests. Can be passed multiple times, for example --header My-Header-1=value1 --header My-Header-2="value2 with spaces".
+      --header-secret stringArray    A key=secret/secret-key pair, for example --header-secret X-Token=my-secret/token. Can be passed multiple times.
+  -h, --help                         help for otlp-http
+      --insecure                     If set to true, TLS will not be used.
+      --insecure-skip-verify         If set to true, the certificate supplied by the server will not be verified.
+      --metrics-temporality string   The aggregation temporality of the exported metrics: cumulative (default) or delta. A delta exporter gets only the runtime OpenTelemetry metrics, with counters and histograms converted to delta, not the Prometheus metrics scraped from the runtime, the network egress metrics, or the inference engine metrics. If the region does not support the setting yet, the exporter is saved without it and gets cumulative metrics, and the command exits with an error. In a region whose collector does not support delta, a delta exporter gets no metrics.
+      --owner string                 the owner of the project to use, needed if you have two projects with the same name from different owners
+      --project string               project to use if not using the default configured project
+      --region string                region to use if project has more than one region
+      --server-ca-secret string      If set, will use the given TLS CA secret for server TLS verification.
 ----
 
 == Options inherited from parent commands

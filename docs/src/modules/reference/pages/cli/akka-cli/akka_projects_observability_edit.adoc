@@ -6,6 +6,8 @@ Edit observability configuration for your Akka project.
 
 The `akka project observability edit` command will open a YAML descriptor for the observability configuration in your editor, allowing you to edit it.
 
+If the descriptor sets delta metrics temporality and the region does not support it yet, the configuration is saved with cumulative metrics and the command exits with an error naming the affected exporters.
+
 [source,shell]
 ----
 akka projects observability edit [flags]
