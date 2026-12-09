@@ -425,6 +425,9 @@ public abstract class EventSourcedEntity<S, E> {
        * to include one region and then later make another update to include a different region from
        * the same entity, both regions are included.
        *
+       * <p>The state of the entity must not be null. The command fails when it is, for example on a
+       * new entity whose {@link EventSourcedEntity#emptyState()} returns null.
+       *
        * @param filter the replication filter defining which regions to include or exclude
        * @return an effect builder for chaining additional operations
        */
