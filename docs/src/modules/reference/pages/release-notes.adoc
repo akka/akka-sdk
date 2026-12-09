@@ -12,6 +12,12 @@ Current versions
 
 == December 2026
 
+* [[cli-3-0-87]]Akka CLI 3.0.87
+- --metrics-temporality to OTLP observability exporters
+- Local console improvement
+- akka org config command
+- Bug fixes
+
 * xref:release-notes/runtime/1.7.9.adoc[Akka Runtime 1.7.9]
 - Backoff between restarts of a consumer or view that keeps failing.
 - Gemini thinking tokens count as output tokens.
