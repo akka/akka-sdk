@@ -355,6 +355,15 @@ public class EventSourcedEntityTest extends TestKitSupport {
     assertThat(exc2.getMessage()).contains(FILTER_CHANGE_WITHOUT_STATE_MESSAGE);
   }
 
+  // A filter with no regions changes nothing, so it stays a reply, also when the state is null.
+  @Test
+  public void verifyEmptyReplicationFilterWithoutEventsIsReply() {
+    var client = componentClient.forEventSourcedEntity("empty-filter-without-events");
+    assertThat(client.method(FilterAndTtlEsEntity::replicateToNoRegions).invoke())
+        .isEqualTo(Done.getInstance());
+    assertThat(client.method(FilterAndTtlEsEntity::sequenceNumber).invoke()).isEqualTo(0L);
+  }
+
   @Test
   public void verifyExpireAfterWithoutEventFails() {
     var client1 = componentClient.forEventSourcedEntity("expire-after-without-event-1");
