@@ -59,7 +59,8 @@ akka specify conditions graduate [flags]
 
 == SEE ALSO
 
-* link:akka_specify_conditions.html[akka specify conditions]	 - [Incubating] Write, list, and graduate the conditions a tool derived.
+* link:akka_specify_conditions.html[akka specify conditions]	 - [Incubating] Write, list, and graduate the conditions a tool derived;
+add, change, remove and approve the project's own.
 
 [discrete]
 
