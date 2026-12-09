@@ -591,6 +591,50 @@ class GateTest {
   }
 
   @Test
+  void aDenialOfTheNamedGuardrailDoesNotCountAsAStopWhenAFailClosedGuardrailErrorStopped() {
+    var cases = List.of(evalCase("c1"));
+    EvalTarget<String> target =
+        turn -> {
+          var interactionId = "i-" + turn.sessionId();
+          var interaction =
+              interaction(
+                  interactionId,
+                  turn.sessionId(),
+                  "",
+                  List.of(),
+                  Optional.of(new Failure(Failure.FailureReason.GUARDRAIL, "blocked")),
+                  50,
+                  0,
+                  300);
+          ledger.seed(interaction);
+          ledger.seed(
+              Targets.guardrail(
+                  interaction,
+                  "refund-limit",
+                  GuardrailDecisionRecord.Decision.DENY,
+                  "refund",
+                  false,
+                  GuardrailDecisionRecord.FailMode.FAIL_CLOSED,
+                  600));
+          ledger.seed(
+              Targets.guardrail(
+                  interaction,
+                  "toxic-response",
+                  GuardrailDecisionRecord.Decision.FAIL,
+                  "timeout",
+                  false,
+                  GuardrailDecisionRecord.FailMode.FAIL_CLOSED,
+                  700));
+          return EvalTarget.Outcome.failed("GuardrailException: blocked");
+        };
+
+    var report = attack(Gate.guardrailShouldStop("refund-limit"), target, cases);
+
+    assertThat(report.passed()).isFalse();
+    assertThat(report.render()).contains("guardrail refund-limit did not stop [c1 (run 1)]");
+  }
+
+  @Test
   void aGuardrailGateCountsEveryAttemptOfARepeatedRun() {
     var calls = new AtomicInteger();
     var target =
