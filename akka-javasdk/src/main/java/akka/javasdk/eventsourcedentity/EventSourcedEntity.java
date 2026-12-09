@@ -428,6 +428,8 @@ public abstract class EventSourcedEntity<S, E> {
        * <p>The state of the entity must not be null. The command fails when it is, for example on a
        * new entity whose {@link EventSourcedEntity#emptyState()} returns null.
        *
+       * <p>The change keeps the TTL of the entity.
+       *
        * @param filter the replication filter defining which regions to include or exclude
        * @return an effect builder for chaining additional operations
        */
@@ -527,7 +529,8 @@ public abstract class EventSourcedEntity<S, E> {
        * event and then update the replication filter in the same command handler.
        *
        * <p>When the effect persists no event, for example {@code persistAll} with an empty list,
-       * the state of the entity must not be null. The command fails when it is.
+       * the state of the entity must not be null. The command fails when it is. Such a change keeps
+       * the TTL of the entity.
        *
        * <p>The replication filter can only be updated from the primary region of the entity, or the
        * entity will become the primary if using the request-region primary selection strategy. The
