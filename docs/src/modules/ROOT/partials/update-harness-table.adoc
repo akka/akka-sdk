@@ -20,7 +20,7 @@ Antigravity (agy) CLI::
 --
 [source]
 ----
-agy plugin update ai-marketplace
+agy plugin install https://github.com/akka/ai-marketplace/tree/stable
 ----
 --
 
