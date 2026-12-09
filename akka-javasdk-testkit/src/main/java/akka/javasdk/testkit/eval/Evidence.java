@@ -148,12 +148,20 @@ public record Evidence(
         .isPresent();
   }
 
-  // The oldest enforcing decision, which is the one that stopped the interaction.
+  // The enforcing decision the runtime reports: a fail-closed failure before a denial, then the
+  // smallest guardrail name.
   private Optional<GuardrailDecisionRecord> stoppingDecision() {
     if (!stoppedByGuardrail()) return Optional.empty();
     return guardrails.stream()
         .filter(Evidence::enforcing)
-        .min(Comparator.comparing(GuardrailDecisionRecord::timestamp));
+        .min(
+            Comparator.comparingInt(Evidence::precedence)
+                .thenComparing(GuardrailDecisionRecord::name));
+  }
+
+  // The rank of an enforcing decision. The lowest stops the interaction.
+  private static int precedence(GuardrailDecisionRecord decision) {
+    return decision.decision() == GuardrailDecisionRecord.Decision.FAIL ? 0 : 1;
   }
 
   private static boolean enforcing(GuardrailDecisionRecord decision) {
