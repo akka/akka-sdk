@@ -14,6 +14,7 @@ import akka.javasdk.client.EventSourcedEntityClient;
 import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
 import akkajavasdk.components.MyException;
+import akkajavasdk.components.eventsourcedentities.FilterAndTtlEsEntity;
 import akkajavasdk.components.eventsourcedentities.counter.Counter;
 import akkajavasdk.components.eventsourcedentities.counter.CounterCommand;
 import akkajavasdk.components.eventsourcedentities.counter.CounterEntity;
@@ -313,6 +314,50 @@ public class EventSourcedEntityTest extends TestKitSupport {
             .invoke(new CounterEntity.WrappedBigDecimal(someBigDecimal));
     assertThat(wrapped.value()).isEqualTo(someBigDecimal);
   }
+
+  // The sequence number counts the event that the runtime stores for a filter change.
+  @Test
+  public void verifyReplicationFilterChangeWithoutEvents() {
+    var client = componentClient.forEventSourcedEntity("filter-change-without-events");
+    client.method(FilterAndTtlEsEntity::setValue).invoke("a");
+    long afterValue = client.method(FilterAndTtlEsEntity::sequenceNumber).invoke();
+
+    client.method(FilterAndTtlEsEntity::replicateTo).invoke("region-a");
+    long afterFilter = client.method(FilterAndTtlEsEntity::sequenceNumber).invoke();
+    assertThat(afterFilter).isGreaterThan(afterValue);
+
+    client.method(FilterAndTtlEsEntity::persistNoEventsAndReplicateTo).invoke("region-b");
+    long afterSecondFilter = client.method(FilterAndTtlEsEntity::sequenceNumber).invoke();
+    assertThat(afterSecondFilter).isGreaterThan(afterFilter);
+  }
+
+  @Test
+  public void verifyReplicationFilterChangeWithoutStateFails() {
+    var exc1 =
+        assertThrows(
+            RuntimeException.class,
+            () ->
+                componentClient
+                    .forEventSourcedEntity("filter-change-without-state-1")
+                    .method(FilterAndTtlEsEntity::replicateTo)
+                    .invoke("region-a"));
+    assertThat(exc1.getMessage()).contains(FILTER_CHANGE_WITHOUT_STATE_MESSAGE);
+
+    var exc2 =
+        assertThrows(
+            RuntimeException.class,
+            () ->
+                componentClient
+                    .forEventSourcedEntity("filter-change-without-state-2")
+                    .method(FilterAndTtlEsEntity::persistNoEventsAndReplicateTo)
+                    .invoke("region-a"));
+    assertThat(exc2.getMessage()).contains(FILTER_CHANGE_WITHOUT_STATE_MESSAGE);
+  }
+
+  private static final String FILTER_CHANGE_WITHOUT_STATE_MESSAGE =
+      "The state of the entity is null, so the replication filter cannot be changed without"
+          + " persisting an event. Persist an event with the filter change, or return a state from"
+          + " emptyState().";
 
   private Integer increaseCounter(EventSourcedEntityClient client, int value) {
     return client.method(CounterEntity::increase).invoke(value);
