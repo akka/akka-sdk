@@ -6,7 +6,7 @@ Show the exit-condition Definition-of-Done manifest.
 
 [Incubating] Resolve the exit-condition library against an org governance floor (policy-as-code) and the project's own state, then render the dense Definition-of-Done manifest: every condition grouped by tier, with lock, on/off, status, and provenance.
 Struck, waived, and signed-off conditions reflect the project state, so this view agrees with 'conform'.
-Auditors are not run here -- use 'akka specify conform' for evaluated statuses.
+Auditors are not run here: each condition shows the result the last 'akka specify conform' recorded for the scope asked about, an idea's (--idea, or the console run's) or none, and a green the project has changed since shows as stale.
 
 With --policy pointing at an org 'akka-specify-governance' policy.yaml you can see conditions lock (ALWAYS-APPLY), defaults get struck (turned off), and corporate exit conditions appear.
 
@@ -23,6 +23,7 @@ akka specify status [directory] [flags]
 ----
       --dir string      project directory (default: current directory or positional arg)
   -h, --help            help for status
+      --idea string     show the results Conform recorded for this idea (default: the console run's idea, else none)
       --mode string     override the displayed mode label (enforced|a-la-carte)
       --policy string   path to an org governance policy-as-code file (policy.yaml)
 ----

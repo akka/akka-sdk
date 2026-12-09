@@ -6,6 +6,8 @@ Apply an observability descriptor to the currently configured project.
 
 The `akka project observability apply` command applies the observability descriptor.
 
+If the descriptor sets delta metrics temporality and the region does not support it yet, the configuration is saved with cumulative metrics and the command exits with an error naming the affected exporters.
+
 [source,shell]
 ----
 akka projects observability apply [flags]

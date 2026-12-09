@@ -45,7 +45,7 @@ akka specify probes run [flags]
 
 == SEE ALSO
 
-* link:akka_specify_probes.html[akka specify probes]	 - [Incubating] List, run, and test the probes that examine a system.
+* link:akka_specify_probes.html[akka specify probes]	 - [Incubating] List, run, test, declare and approve the probes that examine a system.
 
 [discrete]
 
