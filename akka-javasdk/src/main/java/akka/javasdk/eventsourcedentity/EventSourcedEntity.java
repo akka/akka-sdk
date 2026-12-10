@@ -481,6 +481,8 @@ public abstract class EventSourcedEntity<S, E> {
       /**
        * Delete the entity. No addition events are allowed. To observe the deletion in consumers and
        * views, persist a final event representing the deletion before triggering delete.
+       *
+       * @throws IllegalStateException if {@code expireAfter} is already set on the effect
        */
       OnSuccessBuilder<S> deleteEntity();
 
@@ -489,13 +491,14 @@ public abstract class EventSourcedEntity<S, E> {
        * duration has elapsed since the last event was persisted, if no further events have been
        * persisted.
        *
-       * <p>The effect must persist at least one event.
+       * <p>The effect must persist at least one event and must not delete the entity.
        *
        * <p>A subsequent persist without {@code expireAfter} will cancel the TTL. To keep the entity
        * expiring after further updates, each persist must include {@code expireAfter}.
        *
        * @param duration The duration after which the entity will be deleted.
-       * @throws IllegalStateException if the effect does not persist an event
+       * @throws IllegalStateException if the effect does not persist an event, or if it deletes the
+       *     entity
        */
       OnSuccessBuilder<S> expireAfter(java.time.Duration duration);
 

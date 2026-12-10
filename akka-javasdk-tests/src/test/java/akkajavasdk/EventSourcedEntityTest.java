@@ -387,8 +387,34 @@ public class EventSourcedEntityTest extends TestKitSupport {
         .isEqualTo(Done.getInstance());
   }
 
+  @Test
+  public void verifyExpireAfterWithDeleteFails() {
+    var exc1 =
+        assertThrows(
+            RuntimeException.class,
+            () ->
+                componentClient
+                    .forEventSourcedEntity("expire-after-with-delete-1")
+                    .method(FilterAndTtlEsEntity::setValueAndDeleteWithExpiry)
+                    .invoke("a"));
+    assertThat(exc1.getMessage()).contains(EXPIRE_AFTER_WITH_DELETE_MESSAGE);
+
+    var exc2 =
+        assertThrows(
+            RuntimeException.class,
+            () ->
+                componentClient
+                    .forEventSourcedEntity("expire-after-with-delete-2")
+                    .method(FilterAndTtlEsEntity::setValueWithExpiryAndDelete)
+                    .invoke("a"));
+    assertThat(exc2.getMessage()).contains(EXPIRE_AFTER_WITH_DELETE_MESSAGE);
+  }
+
   private static final String EXPIRE_AFTER_WITHOUT_EVENT_MESSAGE =
       "expireAfter requires at least one persisted event in the same effect";
+
+  private static final String EXPIRE_AFTER_WITH_DELETE_MESSAGE =
+      "expireAfter cannot be combined with deleteEntity in the same effect";
 
   private static final String FILTER_CHANGE_WITHOUT_STATE_MESSAGE =
       "The state of the entity is null, so the replication filter cannot be changed without"

@@ -74,6 +74,22 @@ public class CounterEventSourcedEntity extends EventSourcedEntity<Integer, Count
     return effects().persistAll(List.of()).expireAfter(Duration.ofDays(1)).thenReply(__ -> "Ok");
   }
 
+  public Effect<String> deleteWithExpiry() {
+    return effects()
+        .persist(new CounterEvent.Increased(commandContext().entityId(), 0))
+        .deleteEntity()
+        .expireAfter(Duration.ofDays(1))
+        .thenReply(__ -> "Ok");
+  }
+
+  public Effect<String> expiryWithDelete() {
+    return effects()
+        .persist(new CounterEvent.Increased(commandContext().entityId(), 0))
+        .expireAfter(Duration.ofDays(1))
+        .deleteEntity()
+        .thenReply(__ -> "Ok");
+  }
+
   public ReadOnlyEffect<List<SomeRecord>> returnList() {
     return effects().reply(List.of(new SomeRecord("ok")));
   }
