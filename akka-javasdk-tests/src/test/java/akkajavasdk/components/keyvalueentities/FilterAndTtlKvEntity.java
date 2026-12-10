@@ -30,6 +30,10 @@ public class FilterAndTtlKvEntity extends KeyValueEntity<FilterAndTtlKvEntity.St
         .thenReply(Done.getInstance());
   }
 
+  public Effect<Done> delete() {
+    return effects().deleteEntity().thenReply(Done.getInstance());
+  }
+
   public ReadOnlyEffect<Optional<String>> getValue() {
     return effects().reply(Optional.ofNullable(currentState()).map(State::value));
   }

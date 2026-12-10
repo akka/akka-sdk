@@ -69,6 +69,13 @@ public class FilterAndTtlEsEntity
     return effects().persistAll(List.of()).expireAfter(TTL).thenReply(__ -> Done.getInstance());
   }
 
+  public Effect<Done> setValueAndDelete(String value) {
+    return effects()
+        .persist(new ValueSet(value))
+        .deleteEntity()
+        .thenReply(__ -> Done.getInstance());
+  }
+
   public Effect<Done> setValueAndDeleteWithExpiry(String value) {
     return effects()
         .persist(new ValueSet(value))
