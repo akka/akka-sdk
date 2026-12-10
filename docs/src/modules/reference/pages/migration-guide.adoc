@@ -2,6 +2,21 @@
 
 include::ROOT:partial$include.adoc[]
 
+== SDK 3.8.0
+
+[#entity-ttl-and-replication-filter-changes]
+=== Entity TTL and replication filter changes
+
+The SDK now rejects an `expireAfter` that has no effect, and sends a replication filter change without data to the runtime. This affects services that upgrade:
+
+* `expireAfter` on an effect that persists no event (Event Sourced Entity) or does not update the state (Key Value Entity) throws `IllegalStateException`, and the command fails. Before, the TTL had no effect. This includes `persistAll` with a list that is empty at runtime. Call `expireAfter` only when the list has events.
+* `expireAfter` and `deleteEntity` in the same effect throw `IllegalStateException`, and the command fails. Before, the TTL had no effect.
+* `updateReplicationFilter` without `persist` on an Event Sourced Entity, or without `updateState` on a Key Value Entity, changes the replication filter. Before, the filter did not change.
+* On an Event Sourced Entity whose state is `null`, such a filter change fails the command. Persist an event with the filter change, or return a state from `emptyState()`.
+* Such a filter change on a deleted entity fails the command.
+
+See xref:sdk:event-sourced-entities.adoc#_automatic_expiry[Event Sourced Entities] and xref:sdk:key-value-entities.adoc#_automatic_expiry[Key Value Entities].
+
 == SDK 3.7.4
 
 [#flow-record-changes]
