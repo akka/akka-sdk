@@ -252,7 +252,7 @@ The error type is not `Guardrail.GuardrailException`.
 With `report-only = true`, a `Deny` is recorded in the ledger and reported in logs, metrics, and traces, but the interaction continues.
 With `report-only = true` or `fail-mode = fail-open`, a `Decision.Fail` lets the interaction continue.
 The user does not see the `reason`.
-The runtime logs the `reason` as a warning in the service log. The log code is `AK-01210` for `report-only = true` and `AK-01213` for `fail-mode = fail-open`.
+The runtime logs the `reason` and the `cause` as a warning in the service log. The log code is `AK-01210` for `report-only = true` and `AK-01213` for `fail-mode = fail-open`.
 The runtime also records the failure in metrics, traces, and the xref:sdk:evaluators.adoc#_the_ledger_client[ledger].
 
 == Similarity guardrail
