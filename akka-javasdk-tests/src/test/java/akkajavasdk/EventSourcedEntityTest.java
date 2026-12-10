@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 import akka.Done;
+import akka.actor.testkit.typed.javadsl.LoggingTestKit;
 import akka.javasdk.CommandException;
 import akka.javasdk.Metadata;
 import akka.javasdk.client.EventSourcedEntityClient;
@@ -385,6 +386,21 @@ public class EventSourcedEntityTest extends TestKitSupport {
     var client3 = componentClient.forEventSourcedEntity("expire-after-without-event-3");
     assertThat(client3.method(FilterAndTtlEsEntity::setValueWithExpiry).invoke("a"))
         .isEqualTo(Done.getInstance());
+  }
+
+  @Test
+  public void verifyReplicationFilterChangeOnDeletedEntityFails() {
+    var client = componentClient.forEventSourcedEntity("filter-change-on-deleted-entity");
+    client.method(FilterAndTtlEsEntity::setValueAndDelete).invoke("a");
+
+    // the runtime rejects the write, and the client gets an unexpected error without the reason
+    LoggingTestKit.error("AK-00305")
+        .expect(
+            testKit.getActorSystem(),
+            () ->
+                assertThrows(
+                    RuntimeException.class,
+                    () -> client.method(FilterAndTtlEsEntity::replicateTo).invoke("region-a")));
   }
 
   @Test

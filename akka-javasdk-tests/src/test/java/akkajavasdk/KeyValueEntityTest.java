@@ -9,6 +9,7 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import akka.Done;
+import akka.actor.testkit.typed.javadsl.LoggingTestKit;
 import akka.javasdk.CommandException;
 import akka.javasdk.testkit.TestKitSupport;
 import akkajavasdk.components.MyException;
@@ -238,6 +239,22 @@ public class KeyValueEntityTest extends TestKitSupport {
             () ->
                 assertThat(client.method(FilterAndTtlKvEntity::getValue).invoke())
                     .isEqualTo(expected));
+  }
+
+  @Test
+  public void verifyReplicationFilterChangeOnDeletedEntityFails() {
+    var client = componentClient.forKeyValueEntity("filter-change-on-deleted-entity");
+    client.method(FilterAndTtlKvEntity::setValue).invoke("a");
+    client.method(FilterAndTtlKvEntity::delete).invoke();
+
+    // the runtime rejects the write, and the client gets an unexpected error without the reason
+    LoggingTestKit.error("AK-00205")
+        .expect(
+            testKit.getActorSystem(),
+            () ->
+                Assertions.assertThrows(
+                    RuntimeException.class,
+                    () -> client.method(FilterAndTtlKvEntity::replicateTo).invoke("region-a")));
   }
 
   @Test
