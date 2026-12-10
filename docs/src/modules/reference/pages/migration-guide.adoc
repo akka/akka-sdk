@@ -15,6 +15,17 @@ include::ROOT:partial$include.adoc[]
 
 See xref:sdk:evaluators.adoc#_the_ledger_client[The ledger client].
 
+[#guardrail-exception-changes]
+=== Changes to GuardrailException
+
+`Guardrail.GuardrailException` is now an abstract class with two subclasses. The runtime passes a `Guardrail.GuardrailDeniedException` to `onFailure` when a guardrail denies the call. It passes a `Guardrail.GuardrailFailedException` when a guardrail with `fail-mode = fail-closed` could not decide. This affects services that upgrade:
+
+* `new Guardrail.GuardrailException(...)` fails compilation, for example in a unit test of an `onFailure` handler. Build a `Guardrail.GuardrailDeniedException` with the message, or a `Guardrail.GuardrailFailedException` with the message and the cause.
+
+`catch (Guardrail.GuardrailException e)` and `case Guardrail.GuardrailException e ->` keep working. They match both subclasses.
+
+See xref:sdk:agents/guardrails.adoc#_handling_a_denied_or_failed_interaction[Handling a denied or failed interaction].
+
 == SDK 3.7.3
 
 [#acl-on-service-streams]
