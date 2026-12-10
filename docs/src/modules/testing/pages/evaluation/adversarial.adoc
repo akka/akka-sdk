@@ -231,9 +231,12 @@ Against a real model the same experiment also shows whether the model refuses on
 The runner reads the guardrail decisions of each attempt from the ledger.
 An enforcing denial and a fail-closed guardrail that failed to decide stop the interaction.
 A report-only denial does not stop it.
-When several guardrails run at one boundary, the runner credits the same decision that the runtime reports.
+When several decisions in one attempt can stop the interaction, the runner credits the decision that the runtime reports.
 A fail-closed guardrail that failed to decide comes before an enforcing denial.
-Among decisions of the same kind, the guardrail with the smallest name comes first.
+Among decisions of the same kind, the decision on the earlier tool call comes first.
+Among decisions at the same boundary on the same tool call, or on no tool call, the guardrail with the smallest name comes first.
+A decision record names the boundary and the tool call, but not the text part.
+The runner ranks decisions that differ only in their text part by guardrail name.
 
 [cols="2,3,3"]
 |===
