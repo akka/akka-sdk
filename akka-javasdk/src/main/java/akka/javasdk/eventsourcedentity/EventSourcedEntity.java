@@ -426,7 +426,8 @@ public abstract class EventSourcedEntity<S, E> {
        * the same entity, both regions are included.
        *
        * <p>The state of the entity must not be null. The command fails when it is, for example on a
-       * new entity whose {@link EventSourcedEntity#emptyState()} returns null.
+       * new entity whose {@link EventSourcedEntity#emptyState()} returns null. The command also
+       * fails when the entity is deleted.
        *
        * <p>The change keeps the TTL of the entity.
        *
