@@ -1,11 +1,12 @@
 = akka specify conditions
 
-[Incubating] Write, list, and graduate the conditions a tool derived.
+[Incubating] Write, list, and graduate the conditions a tool derived;
+add, change, remove and approve the project's own.
 
 == Synopsis
 
-[Incubating] A tool such as /akka:port derives exit conditions from a system it studied and writes them into the project.
-They are kept apart from the ones a person wrote, so that graduating them at the end of a port cannot reach a condition somebody authored by hand.
+[Incubating] A tool such as /akka:discover derives exit conditions from a system it studied and writes them into the project.
+They are kept apart from the ones a person wrote, so that graduating them at the end of a modernization cannot reach a condition somebody authored by hand.
 
 == Options
 
@@ -34,9 +35,14 @@ They are kept apart from the ones a person wrote, so that graduating them at the
 == SEE ALSO
 
 * link:akka_specify.html[akka specify]	 - [Incubating] Initialize and manage AI-assisted Akka development projects.
+* link:akka_specify_conditions_add.html[akka specify conditions add]	 - Add an exit condition of this project's own.
+* link:akka_specify_conditions_approve.html[akka specify conditions approve]	 - Approve the command of one of this project's own exit conditions, so it may run.
 * link:akka_specify_conditions_author.html[akka specify conditions author]	 - Write derived conditions into the project.
+* link:akka_specify_conditions_edit.html[akka specify conditions edit]	 - Change an exit condition of this project's own;
+its sign-off and approval are asked again.
 * link:akka_specify_conditions_graduate.html[akka specify conditions graduate]	 - Replace the derived conditions with ones that no longer need the original.
 * link:akka_specify_conditions_list.html[akka specify conditions list]	 - Show the conditions a tool derived for this project.
+* link:akka_specify_conditions_remove.html[akka specify conditions remove]	 - Remove an exit condition of this project's own, with every choice made on it.
 
 [discrete]
 

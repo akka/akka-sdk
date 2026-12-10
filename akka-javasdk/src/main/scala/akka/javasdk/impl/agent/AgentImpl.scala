@@ -281,7 +281,9 @@ private[impl] object AgentImpl {
             identityHeaders),
           thinkingBudgetTokens = p.thinkingBudgetTokens,
           cacheSystemMessages = p.cacheSystemMessages,
-          cacheTools = p.cacheTools)
+          cacheTools = p.cacheTools,
+          adaptiveThinking = p.adaptiveThinking,
+          effort = p.effort)
       case p: ModelProvider.GoogleAIGemini =>
         new SpiAgent.ModelProvider.GoogleAIGemini(
           p.apiKey(),
@@ -518,7 +520,7 @@ private[impl] object AgentImpl {
       }
     }
 
-  private[agent] def toSpiMessageContent(messageContent: MessageContent): SpiAgent.MessageContent =
+  private[impl] def toSpiMessageContent(messageContent: MessageContent): SpiAgent.MessageContent =
     messageContent match {
       case content: MessageContent.TextMessageContent =>
         new SpiAgent.TextMessageContent(content.text())

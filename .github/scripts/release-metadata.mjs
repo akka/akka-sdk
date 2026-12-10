@@ -17,11 +17,11 @@ function validateDate(value) {
     'Expected a valid UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)');
 }
 
-function validateUrl(value) {
-  check(typeof value === 'string', 'Release notes URL must be a string');
+function validateUrl(value, label = 'Release notes') {
+  check(typeof value === 'string', `${label} URL must be a string`);
   let url;
   try { url = new URL(value); } catch { /* reported below */ }
-  check(url?.protocol === 'https:' && url.hostname === 'doc.akka.io' && !url.username && !url.password && !url.port, 'Release notes must use https://doc.akka.io/');
+  check(url?.protocol === 'https:' && url.hostname === 'doc.akka.io' && !url.username && !url.password && !url.port, `${label} URL must use https://doc.akka.io/`);
 }
 
 function validateRelease(component, release) {
@@ -38,6 +38,15 @@ function validateRelease(component, release) {
   } else {
     check(release.requiredRuntime === undefined && release.protocolVersion === undefined, 'Only SDK releases can set SDK compatibility fields');
     check(release.notifyAt === undefined, 'Only SDK releases can set notifyAt');
+  }
+  const eolFields = ['endOfLifeAt', 'notifyEndOfLifeAt', 'endOfLifeNotesUrl'];
+  if (component === 'cli') {
+    if (release.endOfLifeAt !== undefined) validateDate(release.endOfLifeAt);
+    else check(eolFields.every(field => release[field] === undefined), 'notifyEndOfLifeAt and endOfLifeNotesUrl require endOfLifeAt');
+    if (release.notifyEndOfLifeAt !== undefined) validateDate(release.notifyEndOfLifeAt);
+    if (release.endOfLifeNotesUrl !== undefined) validateUrl(release.endOfLifeNotesUrl, 'End of life notes');
+  } else {
+    check(eolFields.every(field => release[field] === undefined), 'Only CLI releases can set end of life fields');
   }
   if (component === 'runtime') {
     const { minimum, maximum } = release.supportedProtocol ?? {};

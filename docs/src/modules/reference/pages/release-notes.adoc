@@ -10,7 +10,55 @@ Current versions
 * Akka CLI {akka-cli-version}
 * A glance of all Akka libraries and their current versions is presented at https://doc.akka.io/libraries/akka-dependencies/current[Akka library versions].
 
+== December 2026
+
+* [[cli-3-0-87]]Akka CLI 3.0.87
+- --metrics-temporality to OTLP observability exporters
+- Local console improvement
+- akka org config command
+- Bug fixes
+
+* xref:release-notes/runtime/1.7.9.adoc[Akka Runtime 1.7.9]
+- Backoff between restarts of a consumer or view that keeps failing.
+- Gemini thinking tokens count as output tokens.
+- Fixes for autonomous agents, entity deletion, views, and multi-region replication.
+
 == November 2026
+
+* [[cli-3-0-85]]Akka CLI 3.0.85
+- Akka Optimize 0.12.1
+- Local console: Ideas, sub-agent runs, and support for any ACP (Agent Client Protocol) agent
+- New consumers reset-offset command
+- Bug fixes
+
+* xref:release-notes/runtime/1.7.8.adoc[Akka Runtime 1.7.8]
+- Database storage metrics per table instead of per partition.
+- Fix of the deleted entities metric.
+
+* [[sdk-3-7-3]]https://github.com/akka/akka-sdk/releases/tag/v3.7.3[Akka SDK 3.7.3,window="new"]
+- Runtime 1.7.7
+- **Breaking change**: A service stream producer enforces its class-level `@Acl`, and `@Acl` on a method of the producer fails compilation, see xref:reference:migration-guide.adoc#acl-on-service-streams[@Acl on service streams]
+- `AutonomousAgentClient` sends a message to a running autonomous agent, see xref:sdk:autonomous-agents/client.adoc#send-message[Sending a message to a running agent]
+- OpenAI provider for decision models, see xref:sdk:decision-models.adoc#_openai_decision_models[OpenAI decision models]
+- `TestKit.Settings.withDependencyOverride` replaces single dependencies in a test, see xref:sdk:setup-and-dependency-injection.adoc#_replacing_single_dependencies[Replacing single dependencies]
+- The ledger client fetches the record of a classification, see xref:sdk:agents/classifiers.adoc#_invoking_a_classifier[Invoking a classifier]
+- Custom spans and trace context fields in the logs of evaluators, see xref:sdk:evaluators.adoc#_implementing_an_evaluator[Implementing an evaluator]
+- Compilation and startup fail when two components have the same component id.
+- New page about how services communicate, see xref:sdk:integrations/choosing-how-services-communicate.adoc[Choosing how services communicate]
+
+* xref:release-notes/runtime/1.7.7.adoc[Akka Runtime 1.7.7]
+- Enforced ACL for service stream producers.
+- Fixes for autonomous agents.
+
+* Akka libraries 26.11 releases
+- overview in xref:release-notes/2026-11-20-akka-26.11-released.adoc[]
+- Jackson 2.21 long-term-support line
+- Removal of APIs deprecated in Akka 2.10.0 or earlier
+
+* [[cli-3-0-84]]Akka CLI 3.0.84
+- New local console with Akka Specify, Akka Verify, and Akka Optimize
+- Akka Optimize 0.11.0
+- `akka local services run` and `akka local services stop`
 
 * [[sdk-3-7-2]]https://github.com/akka/akka-sdk/releases/tag/v3.7.2[Akka SDK 3.7.2,window="new"]
 - Runtime 1.7.6

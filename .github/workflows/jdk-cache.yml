@@ -1,0 +1,49 @@
+name: JDK cache
+
+# Saves the Coursier cache with the JDK and sbtn on main. Pull request builds can only restore
+# caches from their own branch and from main, so without this each new pull request would
+# download the JDK again. See .github/actions/setup-jdk.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1' # weekly, also refreshes the JDK version
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/actions/setup-jdk/**'
+      - '.github/workflows/jdk-cache.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  jdk-cache:
+    runs-on: Akka-Default
+    steps:
+      - name: Checkout Global Scripts
+        uses: actions/checkout@v6
+        with:
+          repository: akka/github-actions-scripts
+          path: scripts
+          fetch-depth: 0
+
+      - name: Setup global resolver
+        run: |
+          chmod +x ./scripts/setup_global_resolver.sh
+          ./scripts/setup_global_resolver.sh
+
+      - name: Checkout
+        # https://github.com/actions/checkout/releases
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: ./.github/actions/setup-jdk
+
+      - name: Save JDK cache
+        # https://github.com/actions/cache/releases
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/coursier
+          key: coursier-jdk-${{ runner.os }}-${{ github.run_id }}

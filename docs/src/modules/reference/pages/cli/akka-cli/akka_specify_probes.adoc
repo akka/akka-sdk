@@ -1,6 +1,6 @@
 = akka specify probes
 
-[Incubating] List, run, and test the probes that examine a system.
+[Incubating] List, run, test, declare and approve the probes that examine a system.
 
 == Synopsis
 
@@ -8,6 +8,9 @@
 'list' shows which probes can reach the system in front of you and which cannot, with the reason.
 'run' executes a selection and records what it found.
 'test' runs one probe and prints its raw exchange, for debugging a probe you wrote.
+'declare' and 'remove' change this project's own probes;
+'approve' and 'decline' answer what a probe that runs a program does.
+The built-in probes and the company's are fixed in a project.
 
 == Options
 
@@ -36,9 +39,14 @@
 == SEE ALSO
 
 * link:akka_specify.html[akka specify]	 - [Incubating] Initialize and manage AI-assisted Akka development projects.
-* link:akka_specify_probes_approve.html[akka specify probes approve]	 - Record that a declared probe's command may run.
+* link:akka_specify_probes_approve.html[akka specify probes approve]	 - Approve what a probe does, so it may run.
+* link:akka_specify_probes_declare.html[akka specify probes declare]	 - Add a probe to this project, or change one it declares.
+* link:akka_specify_probes_decline.html[akka specify probes decline]	 - Decline a probe, so it does not run.
+* link:akka_specify_probes_findings.html[akka specify probes findings]	 - Print draft findings for what the latest probe run established.
 * link:akka_specify_probes_list.html[akka specify probes list]	 - Show which probes can reach this system, and which cannot.
+* link:akka_specify_probes_remove.html[akka specify probes remove]	 - Remove a probe this project declares, with its approval.
 * link:akka_specify_probes_run.html[akka specify probes run]	 - Run the selected probes and record what they found.
+* link:akka_specify_probes_target.html[akka specify probes target]	 - Declare a running instance a copy, or list the declared ones.
 * link:akka_specify_probes_test.html[akka specify probes test]	 - Run one probe and print what it was asked and what it answered.
 
 [discrete]

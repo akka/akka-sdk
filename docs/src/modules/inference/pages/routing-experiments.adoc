@@ -1,0 +1,312 @@
+= Routing experiments
+:page-summary: A routing experiment runs a canary in steps that you advance, checks limits on cost and failures, and keeps a history of each action with who took it and why.
+:page-when-to-use: When you move traffic to a candidate destination or backend in steps, want limits on cost and failures checked against the baseline, and need a history of who changed the share and why.
+:page-persona: builder-developer, builder-ai-ml
+:page-banner: inference
+
+include::ROOT:partial$include.adoc[]
+
+A routing experiment runs a canary in steps that you advance, checks limits on cost and failures, and keeps a history of each action with who took it and why.
+
+== Overview
+
+An experiment owns one canary rule or one use case canary, and it changes traffic only by writing that rule or canary. You write a draft that names the target, the candidate, the share of the candidate at each step, and the limits to check. Then you start the experiment, advance it one step at a time, and end it with a promote, a roll back or a release.
+
+A person takes every action, except that a crossed limit can hold or roll back the experiment, as the `onCrossed` field of the draft chooses. Nothing advances or promotes an experiment by itself.
+
+Use an experiment when a change of route needs several steps, limits on cost and failures, or a history of who changed the share and why. A canary rule, as xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] describes, or a use case canary, as xref:inference:routing.adoc#use-case-canary[Shifting a use case gradually] describes, is enough when you set the share by hand and need no limits. Use a rule target for traffic that a routing rule decides, and a use case target for traffic that the live manifest routes.
+
+A routing experiment changes live traffic. The `akka optimize eval experiments` commands run a different kind of experiment, which runs a dataset against a target offline and scores the answers with evaluators. See xref:reference:cli/training.adoc[].
+
+== Before you begin
+
+* xref:getting-started:log-in.adoc[Log in] with the Akka CLI.
+* Set the address of your Akka Optimize deployment, as xref:optimize:cli.adoc#_connect_to_optimize[Connect to Optimize] describes.
+* For a rule target, apply a routing ruleset that declares the baseline and the candidate as destinations. For a use case target, deploy a manifest that holds the use case. See xref:inference:routing.adoc[Routing requests to models].
+* A check judges a `costPerThousand` limit only when the pricing catalog prices the traffic of both arms. See xref:inference:tracking-spend.adoc#publish-prices[Publish prices].
+
+[#write]
+== Write a routing experiment
+
+A draft is a JSON document. `checkout-slm.json` holds a draft with a rule target:
+
+[source,json]
+----
+{
+  "target": {
+    "ruleset": "commit-routing",
+    "match": { "attribute": "protocol", "equals": "openai.chat" },
+    "priority": 200,
+    "baseline": "frontier"
+  },
+  "candidate": "finetune",
+  "limits": [
+    { "figure": "costPerThousand", "bound": "max", "value": -10 },
+    { "figure": "failedShare", "bound": "max", "value": 0.5 }
+  ],
+  "onCrossed": "hold",
+  "origin": "recommendation-42"
+}
+----
+
+Create the draft:
+
+[source, shell]
+----
+akka optimize routing-experiments apply checkout-slm -f checkout-slm.json --create-only
+----
+
+`--create-only` refuses the write when an experiment of that name exists. Without it, `apply` replaces a draft that has not started. The gateway router checks a draft as it checks a start, without writing to traffic, and refuses a draft that could not start, with the reason that its start would get.
+
+For a use case target, name a use case of the deployed manifest, and a backend as the candidate:
+
+[source,json]
+----
+{
+  "target": { "useCase": "refunds" },
+  "candidate": "refund-slm-v2",
+  "limits": [
+    { "figure": "costPerThousand", "bound": "max", "value": -10 },
+    { "figure": "failedShare", "bound": "max", "value": 0.5 }
+  ]
+}
+----
+
+[cols="1,3", options="header"]
+|===
+| Field
+| Value
+
+| `target`
+| What the experiment writes. A rule target names `ruleset`, `match`, `priority` and `baseline`. Start adds to that routing ruleset a canary rule with this match and priority, between the baseline and the candidate, and the id of the rule is the experiment name. A use case target names `useCase`, a use case of the deployed manifest. Start writes the use case canary, and the baseline is the backend that the live manifest names for the use case at start. A use case holds one canary, so one experiment runs on a use case at a time.
+
+| `candidate`
+| The destination that receives the share, for a rule target, or the backend, for a use case target. Required.
+
+| `steps`
+| The share of the candidate at each step, as a percentage. From 1 to 10 steps, each above 0 and at most 100, in strictly increasing order. The gateway router rounds each step to two decimals, as it rounds the `candidatePercent` of a canary rule. The default is `[5, 25, 50, 100]`.
+
+| `limits`
+| The limits to check, each with `figure`, `bound` and `value`. See <<limits>>. Optional.
+
+| `windowHours`
+| The length of the window that the limits judge, in whole hours from 1 to 168. The default is 24.
+
+| `onCrossed`
+| What a running experiment does when a check finds a limit crossed: `notify`, `hold` or `roll-back`. The default is `notify`. See <<limits>>.
+
+| `origin`
+| Where the experiment came from, such as a recommendation. Text of at most 256 characters. `list --origin` selects by it.
+
+| `technique`
+| How the candidate was made, such as `distillation`. Text of at most 64 characters.
+|===
+
+The experiment name is an identifier, as a rule id is: lower-case letters, digits and hyphens, starting with a letter, at most 64 characters. Names are unique, and the gateway router does not accept a name again after its experiment ends. Start fixes the draft.
+
+[#run]
+== Run a routing experiment
+
+Each action is a subcommand of `akka optimize routing-experiments` that takes the experiment name:
+
+[cols="2,2,4", options="header"]
+|===
+| Action
+| Allowed when the experiment is
+| What it writes to traffic
+
+| `start`
+| A draft
+| The canary at the first step.
+
+| `advance --to-step N`
+| Running, and not at the last step
+| The canary at step `N`, which is the next step.
+
+| `hold`
+| Running
+| Nothing. The candidate keeps its share while the experiment is held.
+
+| `resume --reason TEXT`
+| Held
+| Nothing.
+
+| `roll-back`
+| Running, held or rolled back
+| Deletes the rule, or removes the use case canary, so the gateway router routes the traffic as before the start. On a rolled-back experiment, it removes the rule or canary only when a failed start or advance wrote it after the roll back, and otherwise changes nothing.
+
+| `promote`
+| Running or held
+| Turns the rule into a `toDestination` rule to the candidate, or sets the use case canary to 100 percent.
+
+| `release --reason TEXT`
+| Running or held
+| Nothing. The rule or canary stays at its current share.
+|===
+
+A session from draft to promote:
+
+[source, shell]
+----
+akka optimize routing-experiments apply checkout-slm -f checkout-slm.json --create-only
+akka optimize routing-experiments start checkout-slm --reason "offline evaluation passed"
+akka optimize routing-experiments advance checkout-slm --to-step 2
+akka optimize routing-experiments hold checkout-slm --reason "failures are up"
+akka optimize routing-experiments resume checkout-slm --reason "the failures came from a provider incident"
+akka optimize routing-experiments check checkout-slm
+akka optimize routing-experiments promote checkout-slm
+akka optimize routing-experiments get checkout-slm
+akka optimize routing-experiments list --state running
+----
+
+The gateway router keeps each action in the history of the experiment, with who took it, when, and the reason that `--reason` gives. `get` prints the history. `resume` and `release` need a reason. `roll-back`, `promote` and `release` ask for confirmation, and end the experiment. An ended experiment cannot start again.
+
+`advance` names the step that it moves to, so an advance sent twice moves the experiment once. The gateway router refuses the second one, and the refusal names the step that the experiment is at.
+
+After `promote` or `release`, the experiment no longer owns its rule, and a whole ruleset write no longer keeps it. A write of the whole ruleset from a file that leaves the rule out then deletes it, and the traffic of a promoted rule goes back to the other rules. Add the rule to the file before the next whole write. A promoted use case canary is an ordinary canary at 100 percent. Deploy a manifest that names the candidate for the use case to end it, as for any use case canary.
+
+[#owned-target]
+== What a routing experiment owns
+
+From start until a promote, a roll back or a release, the experiment owns its rule or its use case canary. The gateway router refuses these hand edits, and the refusal names the experiment:
+
+* A write or a delete of the rule, a retirement of its ruleset, and a whole ruleset write that changes the kind of the ruleset.
+* A write or a removal of the use case canary.
+* A deploy of a manifest that maps the use case to a backend other than the baseline, the candidate included.
+
+A whole ruleset write that leaves the owned rule out keeps the stored rule. The answer lists the kept rule, and `akka optimize rulesets apply` prints a note for it, so a ruleset that you keep in a file does not need to hold the rule. A whole write that names the owned rule with the same content keeps it, and the gateway router refuses a write that changes the rule. You can still set the priority of the ruleset. Each write of the experiment is a new revision of the ruleset, so the gateway router refuses a `rulesets apply --if-revision` with a revision read before that write.
+
+After a promote, the rule stays in the ruleset as a `toDestination` rule to the candidate, and its id is the experiment name. From then on it is an ordinary rule, as <<run>> describes.
+
+`akka optimize use-cases canaries list` names the experiment that owns a use case canary. An undeploy keeps the canary, still owned, and the canary decides nothing until you deploy a manifest. Until then, the gateway router refuses `advance`, `promote` and `release`. Deploy a manifest that sends the use case to the baseline, or roll the experiment back.
+
+[#limits]
+== Limits of a routing experiment
+
+A limit compares the candidate with the baseline over the window of the experiment. It names one of two figures:
+
+* `costPerThousand`: the spend of an arm for each thousand exchanges. The change is a percentage of the value of the baseline.
+* `failedShare`: the percentage of the exchanges of an arm that failed. The change is the difference in percentage points.
+
+`bound` is `max` or `min`. A `max` limit is crossed when the change is above `value`, and a `min` limit when the change is below `value`. A change equal to `value` is within the limit. In the draft `checkout-slm.json`, the `costPerThousand` limit requires the candidate to cost at least 10 percent less than the baseline, and the `failedShare` limit allows the candidate at most 0.5 percentage points more failures.
+
+No limit applies to refusals. A rule refuses a request before the gateway router chooses a destination, so a refusal belongs to neither arm. A refusal by the provider, such as a `429` response, is a failure.
+
+An arm that fails more costs less. The portfolio service counts a failure whose answer names no model as an unpriced exchange that used no tokens, so the failure adds an exchange and no spend. A `costPerThousand` limit alone can therefore approve a candidate that fails more than the baseline. Set a `failedShare` limit beside each `costPerThousand` limit.
+
+`onCrossed` says what a running experiment does when a kept check, as <<check>> describes, finds a limit crossed. `notify`, the default, only keeps the check. It sends no message, and you see the crossing in `get` and in the `LIMITS` column of `list`. `hold` holds the experiment, and writes nothing to traffic, so the candidate keeps its share. `roll-back` rolls the experiment back, so all traffic goes to the baseline. Start fixes `onCrossed`. While routing is locked, the gateway router refuses a roll back and allows a hold. See xref:inference:routing.adoc#routing-lock[Locking routing changes].
+
+The window is in whole hours. It ends at the end of the last hour that the portfolio service has reported on. It starts at the later of two hours: the first whole hour at or after the experiment last started or resumed, and the end of the window less `windowHours`. For an experiment started at 10:30, the window starts at 11:00. An advance does not start the window again. Because a check trails the traffic by about a day, as <<check>> describes, the window holds only traffic of the earlier steps for about a day after an advance, and traffic of more than one step after that. A resume starts the window again, so the time that the experiment was held is not in it.
+
+A limit that has nothing to judge is `not-judged`, with the first of these reasons that applies. A limit that is not judged is not crossed.
+
+[cols="1,3", options="header"]
+|===
+| Reason
+| Meaning
+
+| `no-usage-reported`
+| The portfolio service has reported on no hour.
+
+| `no-complete-hour`
+| The window holds no complete hour, as in the first day after a start or a resume.
+
+| `no-traffic`
+| An arm has no exchange in the window. At 100 percent, the baseline has none.
+
+| `unpriced`
+| `costPerThousand` only. An arm has an exchange that used tokens and has no price, so its spend is a lower bound.
+
+| `no-spend`
+| `costPerThousand` only. The spend of an arm has no value, or the two arms state their spend in different units.
+
+| `baseline-free`
+| `costPerThousand` only. The cost of the baseline is 0.
+|===
+
+[#check]
+== Check the limits of a routing experiment
+
+A check trails the traffic by about a day. The portfolio service reports on an hour about a day after the hour ends, as xref:inference:tracking-spend.adoc#read-spend[Read spend for a period] describes, and a check judges only the whole hours up to `Usage through`, the instant up to which the service has reported. A limit therefore acts about a day after the traffic that crossed it, and an experiment has no judged check in its first day after a start or a resume. When you advance less than a day after the previous step, no check has judged the traffic of that step.
+
+To see where the limits of a running or held experiment stand now:
+
+[source, shell]
+----
+akka optimize routing-experiments check checkout-slm
+----
+
+[source,text]
+----
+Experiment     checkout-slm
+Checked        2026-11-20T18:07:12Z
+Usage through  2026-11-19T18:00:00Z
+Window         2026-11-19T00:00:00Z to 2026-11-19T18:00:00Z, 18h, complete
+Crossed        yes
+
+Arms:
+  ARM        DESTINATION  EXCHANGES  COST PER 1000  FAILED
+  baseline   frontier     2000       0.640000 USD   0.4%
+  candidate  finetune     400        0.050000 USD   1.5%
+
+Limits:
+  FIGURE           BOUND  VALUE   CHANGE     VERDICT  REASON
+  costPerThousand  max    -10%    -92.1875%  within   —
+  failedShare      max    0.5 pt  1.1 pt     crossed  —
+----
+
+The candidate costs less and fails more, so the cost limit is within and the failure limit is crossed. This command stores nothing and acts on nothing. A check also judges a window that the portfolio service reports as incomplete, and the `Window` line says so.
+
+The gateway router also checks each running experiment every hour, and keeps the check on the experiment when it judges a complete hour that no kept check has judged. It keeps one check for each hour that the portfolio service reports on. The first check runs an hour after a start or a resume. The gateway router does not check a held or ended experiment. It keeps a check that cannot read the spend as `figures-unavailable`, and a check that fails for another reason as `check-failed`.
+
+When a kept check finds a limit crossed, a running experiment does what `onCrossed` names, and the check records what the limits did. The limits skip the action while another action of the experiment is unfinished, and the gateway router refuses a roll back while routing is locked. A skipped or refused action leaves the experiment running, and the next kept check that finds a limit crossed tries again. When `onCrossed` is `roll-back`, that check also runs the write of a failed roll back again. The history records a hold or a roll back that the limits took with the caller `experiment-limits`, the person who chose `onCrossed`, and a reason that names the crossed limits and the window.
+
+`akka optimize routing-experiments get` prints the last kept check and what the limits did, and `-o json` prints all kept checks. The `LIMITS` column of `akka optimize routing-experiments list` reads `crossed` when the last judged check that was kept found a limit crossed, and names the error when the last kept check failed.
+
+[#compare]
+== Compare the arms of a routing experiment
+
+For a rule target, divide spend by route:
+
+[source, shell]
+----
+akka optimize spend get --from 2026-11-17T00:00:00Z --to 2026-11-20T00:00:00Z --by route
+----
+
+The rows of the rule named after the experiment are its arms, one row for each arm and ruleset revision. Each step is a revision of the ruleset, and so is any other write to the ruleset while the experiment runs, which splits the rows of a step further.
+
+For a use case target, divide spend by use case and route over the period of the experiment:
+
+[source, shell]
+----
+akka optimize spend get --from 2026-11-17T00:00:00Z --to 2026-11-20T00:00:00Z --by useCase,route
+----
+
+Each arm of the use case is a `manifest` row. A check adds up the rows of each arm in its window, all revisions together. See xref:inference:tracking-spend.adoc#_divide_the_period[Divide the period] for how routes read.
+
+[#unfinished-action]
+== When a routing experiment action does not finish
+
+`hold` and `resume` finish at once. The gateway router records an action that writes the rule or canary under `pending` while its write runs, and finishes the action, also after a restart. When the write still runs as the command returns, the command says so. Read the experiment to see how the action finished:
+
+[source, shell]
+----
+akka optimize routing-experiments get checkout-slm
+----
+
+While an action is unfinished, the gateway router refuses any other action, and the same action while its write runs.
+
+The gateway router tries a failed write again. When the write fails on all attempts, the action stays under `pending` with the failure. Send the same action again, an advance with the same step, to run the write again. The action keeps the caller and the reason of its first send. A roll back can replace a failed start or advance, and removes what the experiment wrote. A failed promote or release can only be sent again.
+
+When the ruleset or the deployment changed so that the gateway router refuses the write, the action ends, and the history records it as `abandoned`. The experiment keeps the state and the step that it had before the action.
+
+An action sent while the hourly check runs waits for the check. When the command then fails with a server error, read the experiment before you send the action again, because the gateway router can still take the action.
+
+include::partial$aao-inference-notice.adoc[]
+
+== See also
+
+* xref:inference:routing.adoc[Routing requests to models]
+* xref:reference:cli/routing.adoc[Routing commands]
+* xref:reference:descriptors/routing-ruleset.adoc#canary[canary outcome]
+* xref:inference:tracking-spend.adoc[Tracking inference spend]

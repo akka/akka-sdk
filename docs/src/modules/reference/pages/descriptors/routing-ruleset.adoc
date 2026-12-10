@@ -191,7 +191,7 @@ The gateway router matches the keys of `values` trimmed and without regard to ca
 [#canary]
 === canary
 
-A `canary` outcome sends a share of the conversations the rule matches to a candidate destination and the rest to a baseline destination. See xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] for how to run a canary.
+A `canary` outcome sends a share of the conversations the rule matches to a candidate destination and the rest to a baseline destination. See xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] for how to run a canary. A xref:inference:routing-experiments.adoc[routing experiment] owns the canary rule that it starts. While the experiment runs or is held, a whole ruleset write keeps that rule.
 
 [cols="1,2"]
 |===

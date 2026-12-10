@@ -2,6 +2,32 @@
 
 include::ROOT:partial$include.adoc[]
 
+== SDK 3.7.4
+
+[#flow-record-changes]
+=== Changes to FlowRecord
+
+`FlowRecord` has a new kind, `ClassificationRecord`, and `EvaluationRecord` has a new component, `flowId`. This affects services that upgrade:
+
+* `LedgerClient.getFlowRecords` returns a `ClassificationRecord` for each classification of the flow.
+* A `switch` over `FlowRecord` without a `default` branch fails compilation. Add a case for `ClassificationRecord`.
+* A record pattern over `EvaluationRecord` fails compilation. Add a pattern for the `flowId` component after `timestamp`.
+
+See xref:sdk:evaluators.adoc#_the_ledger_client[The ledger client].
+
+== SDK 3.7.3
+
+[#acl-on-service-streams]
+=== @Acl on service streams
+
+The SDK now sends the `@Acl` of a Consumer with `@Produce.ServiceStream` to the runtime. This affects services that upgrade:
+
+* A class-level `@Acl` that had no effect now restricts who can consume the stream.
+* `@Acl` on a method of a Consumer with `@Produce.ServiceStream` fails compilation. Move it to the class.
+* `denyCode` on the class-level `@Acl` is a gRPC status code.
+
+See xref:sdk:consuming-producing.adoc#_event_producer[Event Producer].
+
 == SDK 3.7.2
 
 [#migrating-from-the-evalkit-evaluators]
@@ -67,17 +93,6 @@ akka.javasdk.evaluation.evaluators.judge {
 ----
 
 For a summarization check, the criterion states that the reply keeps the facts of the source text. For a hallucination check, the criterion states that the reply claims nothing that the request and the tool results do not support. The xref:getting-started:planner-agent/eval.adoc[multi-agent tutorial] shows a judge evaluator with a fixed criterion and a typed verdict.
-
-[#acl-on-service-streams]
-=== @Acl on service streams
-
-The SDK now sends the `@Acl` of a Consumer with `@Produce.ServiceStream` to the runtime. This affects services that upgrade:
-
-* A class-level `@Acl` that had no effect now restricts who can consume the stream.
-* `@Acl` on a method of a Consumer with `@Produce.ServiceStream` fails compilation. Move it to the class.
-* `denyCode` on the class-level `@Acl` is a gRPC status code.
-
-See xref:sdk:consuming-producing.adoc#_event_producer[Event Producer].
 
 == SDK 3.7.0
 

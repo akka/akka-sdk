@@ -1,0 +1,52 @@
+= akka specify conditions add
+
+Add an exit condition of this project's own.
+
+== Synopsis
+
+Adds an exit condition, written as one sentence, to .akka/exit-conditions.yaml, and says how it is checked: by a command that passes on exit 0, by one test of the project's Maven suite, or by a person's sign-off.
+A command or a test waits for approval before it runs ('akka specify conditions approve').
+Committing the change is yours.
+
+[source,shell]
+----
+akka specify conditions add [flags]
+----
+
+== Options
+
+[source,text]
+----
+      --arg stringArray    an argument to the command; repeatable
+      --command string     checked by this program, which passes on exit 0
+      --dir string         project directory (default: current)
+  -h, --help               help for add
+      --sentence string    the condition, as one sentence (required)
+      --signoff            checked by a person's sign-off
+      --test string        checked by this test of the project's Maven suite: Class or Class#method
+      --timeout duration   the command's or the test's time limit, at most 10m
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string   location of cache file (default "~/.akka/cache.yaml")
+      --config string       location of config file (default "~/.akka/config.yaml")
+      --context string      configuration context to use
+      --disable-prompt      Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                            This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+  -o, --output string       set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string    the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet               set quiet output (helpful when used as part of a script)
+      --use-grpc-web        use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose             set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_specify_conditions.html[akka specify conditions]	 - [Incubating] Write, list, and graduate the conditions a tool derived;
+add, change, remove and approve the project's own.
+
+[discrete]
+

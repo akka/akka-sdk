@@ -240,16 +240,49 @@ abstract class AbstractConsumerValidationSpec(val validationMode: ValidationMode
         "You must select a source for @Produce.ToTopic")
     }
 
-    "reject Consumer with @Consume.StartFrom on a topic subscription" in {
-      assertInvalid(
-        "invalid/ConsumerStartFromTopic.java",
-        "@Consume.StartFrom is not supported for a Consumer with @Consume.FromTopic")
+    "accept Consumer with @Consume.StartFrom on a topic subscription" in {
+      assertValid("valid/ValidConsumerStartFromTopic.java")
     }
 
     "reject Consumer with @Consume.StartFrom on a service stream producer" in {
       assertInvalid(
         "invalid/ConsumerStartFromServiceStreamProducer.java",
         "@Consume.StartFrom is not supported for a Consumer with @Produce.ServiceStream")
+    }
+
+    // Ledger subscription validations
+    "accept Consumer from the ledger with record type handlers, a start point and topic publishing" in {
+      assertValid("valid/ConsumerFromLedger.java")
+    }
+
+    "accept Consumer from the ledger with one FlowRecord handler" in {
+      assertValid("valid/ConsumerFromLedgerAllRecords.java")
+    }
+
+    "reject Consumer from the ledger and from a topic" in {
+      assertInvalid("invalid/ConsumerFromLedgerAndTopic.java", "Only one subscription type is allowed on a type level.")
+    }
+
+    "reject Consumer from the ledger with a handler that does not take a ledger record" in {
+      assertInvalid(
+        "invalid/ConsumerFromLedgerWrongParameter.java",
+        "A @Consume.FromLedger handler must take akka.javasdk.ledger.FlowRecord or one of its record types. Found [java.lang.String].")
+    }
+
+    "reject Consumer from the ledger with service stream publishing" in {
+      assertInvalid(
+        "invalid/ConsumerFromLedgerServiceStream.java",
+        "@Produce.ServiceStream is not supported for a Consumer with @Consume.FromLedger.")
+    }
+
+    "reject Consumer from the ledger with a delete handler" in {
+      assertInvalid(
+        "invalid/ConsumerFromLedgerDeleteHandler.java",
+        "@DeleteHandler is not supported for a Consumer with @Consume.FromLedger.")
+    }
+
+    "reject TableUpdater from the ledger" in {
+      assertInvalid("invalid/TableUpdaterFromLedger.java", "@Consume.FromLedger is not supported on a TableUpdater.")
     }
 
     // Publication validations

@@ -3,6 +3,14 @@
   "sdk": {
     "releases": [
       {
+        "version": "3.7.3",
+        "releasedAt": "2026-11-23T13:18:11Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html#sdk-3-7-3",
+        "requiredRuntime": "1.7.7",
+        "protocolVersion": "1.1",
+        "notifyAt": "2026-12-03T13:18:11Z"
+      },
+      {
         "version": "3.7.2",
         "releasedAt": "2026-11-16T15:13:40Z",
         "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html#sdk-3-7-2",
@@ -31,6 +39,33 @@
   "runtime": {
     "releases": [
       {
+        "version": "1.7.9",
+        "releasedAt": "2026-12-04T09:15:29Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes/runtime/1.7.9.html",
+        "supportedProtocol": {
+          "minimum": "1.0",
+          "maximum": "1.2"
+        }
+      },
+      {
+        "version": "1.7.8",
+        "releasedAt": "2026-11-23T12:00:00Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes/runtime/1.7.8.html",
+        "supportedProtocol": {
+          "minimum": "1.0",
+          "maximum": "1.2"
+        }
+      },
+      {
+        "version": "1.7.7",
+        "releasedAt": "2026-11-18T12:00:00Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes/runtime/1.7.7.html",
+        "supportedProtocol": {
+          "minimum": "1.0",
+          "maximum": "1.2"
+        }
+      },
+      {
         "version": "1.7.6",
         "releasedAt": "2026-11-10T12:00:00Z",
         "releaseNotesUrl": "https://doc.akka.io/reference/release-notes/runtime/1.7.6.html",
@@ -43,6 +78,31 @@
   },
   "cli": {
     "releases": [
+      {
+        "version": "3.0.87",
+        "releasedAt": "2026-12-09T01:21:27Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html"
+      },
+      {
+        "version": "3.0.86",
+        "releasedAt": "2026-11-27T20:18:55Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html"
+      },
+      {
+        "version": "3.0.85",
+        "releasedAt": "2026-11-27T10:29:58Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html"
+      },
+      {
+        "version": "3.0.84",
+        "releasedAt": "2026-11-19T19:26:58Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html"
+      },
+      {
+        "version": "3.0.83",
+        "releasedAt": "2026-11-19T16:32:17Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html"
+      },
       {
         "version": "3.0.82",
         "releasedAt": "2026-11-12T21:47:37Z",
