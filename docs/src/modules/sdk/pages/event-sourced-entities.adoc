@@ -180,7 +180,7 @@ include::example$doc-snippets/src/main/java/com/example/ttl/ShoppingCartEntity.j
 
 A subsequent persist without `expireAfter` will cancel the TTL. To keep the entity expiring after further updates, each persist must include `expireAfter`.
 
-The effect that sets `expireAfter` must persist at least one event. A command that sets `expireAfter` without an event fails. A command that changes the replication filter without persisting an event keeps the TTL.
+The effect that sets `expireAfter` must persist at least one event and must not delete the entity. A command that sets `expireAfter` without an event, or together with `deleteEntity`, fails. A command that changes the replication filter without persisting an event keeps the TTL.
 
 == Snapshots
 

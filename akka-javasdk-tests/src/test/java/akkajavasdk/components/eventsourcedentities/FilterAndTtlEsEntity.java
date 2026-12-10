@@ -69,6 +69,22 @@ public class FilterAndTtlEsEntity
     return effects().persistAll(List.of()).expireAfter(TTL).thenReply(__ -> Done.getInstance());
   }
 
+  public Effect<Done> setValueAndDeleteWithExpiry(String value) {
+    return effects()
+        .persist(new ValueSet(value))
+        .deleteEntity()
+        .expireAfter(TTL)
+        .thenReply(__ -> Done.getInstance());
+  }
+
+  public Effect<Done> setValueWithExpiryAndDelete(String value) {
+    return effects()
+        .persist(new ValueSet(value))
+        .expireAfter(TTL)
+        .deleteEntity()
+        .thenReply(__ -> Done.getInstance());
+  }
+
   public ReadOnlyEffect<Long> sequenceNumber() {
     return effects().reply(commandContext().sequenceNumber());
   }
