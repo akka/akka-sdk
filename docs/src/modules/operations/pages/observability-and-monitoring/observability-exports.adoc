@@ -670,7 +670,6 @@ akka project observability add metrics otlp-http \
 
 The `token` key of the `dynatrace-token` secret holds the header value, `Api-Token <your API token>`. The token needs the `metrics.ingest` scope.
 
-// The CLI version below is the first Akka CLI release that includes akka/cli#282. Confirm it before merging.
 Note the following:
 
 * `metricsTemporality` is only valid on metrics exporters and default exporters. On a default exporter, it applies only to metrics.
