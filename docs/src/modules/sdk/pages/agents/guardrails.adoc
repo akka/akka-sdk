@@ -242,7 +242,7 @@ The runtime logs a fail-closed failure with the code `AK-01216`, also when `onFa
 include::example$doc-snippets/src/main/java/com/example/guardrail/GuardedAgent.java[tag=on-failure]
 ----
 <1> Map a denial to a reply for the user.
-<2> Throw a failure to fail the call. A broken guardrail then does not look like a denial.
+<2> Map a failure to a different reply than a denial. A broken guardrail then does not look like a denial. The runtime logs the failure with its cause.
 
 An agent that returns `StreamEffect` has no `onFailure`.
 For such an agent, a deny or a fail-closed `Decision.Fail` fails the stream.
