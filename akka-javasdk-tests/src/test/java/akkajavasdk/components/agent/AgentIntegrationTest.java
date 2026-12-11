@@ -732,7 +732,7 @@ public class AgentIntegrationTest extends TestKitSupport {
             .invoke("hello");
 
     // then
-    // the GuardrailException still reaches onFailure even for an AgentResponseGuardrail
+    // the GuardrailDeniedException still reaches onFailure even for an AgentResponseGuardrail
     assertThat(result.response()).contains("blocked by test model guard");
     assertThat(result.cause()).isEqualTo("null");
   }
@@ -1215,7 +1215,7 @@ public class AgentIntegrationTest extends TestKitSupport {
             .invoke("hello");
 
     // then
-    // the guardrail's Decision.Deny reason surfaces through the GuardrailException
+    // the guardrail's Decision.Deny reason surfaces through the GuardrailDeniedException
     assertThat(result.response()).contains("blocked by classifier: toxic");
   }
 
