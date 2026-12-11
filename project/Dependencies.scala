@@ -151,7 +151,7 @@ object Dependencies {
         // user will interface with these
         junitJupiter,
         // convenience-transitive dependencies for user assertions and async interactions
-        "org.awaitility" % "awaitility" % "4.3.0",
+        "org.awaitility" % "awaitility" % "4.4.0",
         "org.assertj" % "assertj-core" % AssertJVersion,
         // for the tests of the testkit itself
         "net.aichler" % "jupiter-interface" % JupiterKeys.jupiterVersion.value % Test,
