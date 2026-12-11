@@ -3,6 +3,14 @@
   "sdk": {
     "releases": [
       {
+        "version": "3.7.4",
+        "releasedAt": "2026-12-11T10:59:47Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html",
+        "requiredRuntime": "1.7.9",
+        "protocolVersion": "1.1",
+        "notifyAt": "2026-12-21T10:59:47Z"
+      },
+      {
         "version": "3.7.3",
         "releasedAt": "2026-11-23T13:18:11Z",
         "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html#sdk-3-7-3",
