@@ -208,4 +208,42 @@ public class CounterEventSourcedEntityTest {
                 + " akka.javasdk.testkit.eventsourced.CounterEventSourcedEntity");
     assertThat(ex.getCause().getMessage()).contains("could not be decoded into");
   }
+
+  @Test
+  public void failExpireAfterWithoutEvent() {
+    EventSourcedTestKit<Integer, CounterEvent, CounterEventSourcedEntity> testKit =
+        EventSourcedTestKit.ofEntityWithState(ctx -> new CounterEventSourcedEntity(), 0);
+
+    // the test kit wraps an exception of the command handler in a RuntimeException
+    var ex =
+        assertThrows(
+            RuntimeException.class,
+            () -> testKit.method(CounterEventSourcedEntity::persistNoEventsWithExpiry).invoke());
+    assertThat(ex.getCause())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("expireAfter requires at least one persisted event in the same effect");
+  }
+
+  @Test
+  public void failExpireAfterWithDelete() {
+    EventSourcedTestKit<Integer, CounterEvent, CounterEventSourcedEntity> testKit =
+        EventSourcedTestKit.ofEntityWithState(ctx -> new CounterEventSourcedEntity(), 0);
+
+    // the test kit wraps an exception of the command handler in a RuntimeException
+    var ex1 =
+        assertThrows(
+            RuntimeException.class,
+            () -> testKit.method(CounterEventSourcedEntity::deleteWithExpiry).invoke());
+    assertThat(ex1.getCause())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("expireAfter cannot be combined with deleteEntity in the same effect");
+
+    var ex2 =
+        assertThrows(
+            RuntimeException.class,
+            () -> testKit.method(CounterEventSourcedEntity::expiryWithDelete).invoke());
+    assertThat(ex2.getCause())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("expireAfter cannot be combined with deleteEntity in the same effect");
+  }
 }

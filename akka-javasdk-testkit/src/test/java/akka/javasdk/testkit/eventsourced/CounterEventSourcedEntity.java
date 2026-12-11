@@ -6,6 +6,7 @@ package akka.javasdk.testkit.eventsourced;
 
 import akka.javasdk.eventsourcedentity.EventSourcedEntity;
 import com.google.common.collect.HashMultimap;
+import java.time.Duration;
 import java.util.List;
 
 public class CounterEventSourcedEntity extends EventSourcedEntity<Integer, CounterEvent> {
@@ -65,6 +66,26 @@ public class CounterEventSourcedEntity extends EventSourcedEntity<Integer, Count
   public Effect<String> delete() {
     return effects()
         .persist(new CounterEvent.Increased(commandContext().entityId(), 0))
+        .deleteEntity()
+        .thenReply(__ -> "Ok");
+  }
+
+  public Effect<String> persistNoEventsWithExpiry() {
+    return effects().persistAll(List.of()).expireAfter(Duration.ofDays(1)).thenReply(__ -> "Ok");
+  }
+
+  public Effect<String> deleteWithExpiry() {
+    return effects()
+        .persist(new CounterEvent.Increased(commandContext().entityId(), 0))
+        .deleteEntity()
+        .expireAfter(Duration.ofDays(1))
+        .thenReply(__ -> "Ok");
+  }
+
+  public Effect<String> expiryWithDelete() {
+    return effects()
+        .persist(new CounterEvent.Increased(commandContext().entityId(), 0))
+        .expireAfter(Duration.ofDays(1))
         .deleteEntity()
         .thenReply(__ -> "Ok");
   }
