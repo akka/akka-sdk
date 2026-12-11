@@ -1,4 +1,4 @@
-= Agentic AI safety review
+= Agentic AI governance review
 :page-summary: Review agent inputs, tool actions, generated responses, data handling, tests, and runtime evidence in an Akka application.
 :page-when-to-use: When building or reviewing an application that uses agents or other LLM-backed features
 :page-related: sdk:agents/guardrails.adoc, sdk:sanitization.adoc, sdk:evaluators.adoc, sdk:agents/testing.adoc, concepts:governance-and-the-runtime.adoc
@@ -6,19 +6,19 @@
 
 include::ROOT:partial$include.adoc[]
 
-Use this checklist to review how an application uses Akka agent safety features and what evidence supports the review. Start with the requirements for the application and identify the agents, tools, data, and user actions in scope. This page describes implementation considerations. It does not classify a system under a regulation or determine whether the application meets a requirement.
+Use this checklist to review how an application uses Akka's features for AI governance and what evidence supports the review. Start with the requirements for the application and identify the agents, tools, data, and user actions in scope. This page describes implementation considerations. It does not classify a system under a regulation or determine whether the application meets a requirement.
 
 Akka provides runtime guardrails, sanitizers, and evaluators for different points in an agent interaction. Review each feature's scope and failure behavior in xref:sdk:agents/guardrails.adoc[], xref:sdk:sanitization.adoc[], and xref:sdk:evaluators.adoc[].
 
 == Inventory agents, tools, and data paths
 
-For each agent or agent role, record:
+For each agent, record:
 
 * The task (with its system and user message), model provider, and users or services that can invoke it.
 * The function tools and MCP tools it can call, including operations that change state, send messages, or cause external effects.
 * Whether it returns a streamed response.
-* The sensitive data it can receive, store in session memory, pass to a tool, send to a model, or write to logs.
-* The requirements that apply to its inputs, actions, responses, and data handling.
+* The sensitive data it can receive, store in session memory, pass to a tool, send to a model, or write to logs. Akka's Ledger records all details.
+* The requirements that apply to its inputs, tools use, responses, and data handling.
 
 This inventory establishes which agents, tools, data paths, and callers are in scope, so the review can trace each interaction path and avoid overlooking agents or operations exposed indirectly. Include agents that other agents call and agents that act as evaluators. Check the deployed configuration as well as the source code. A guardrail or sanitizer that is not enabled for an agent does not protect that agent.
 
