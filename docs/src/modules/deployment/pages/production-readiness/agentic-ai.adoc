@@ -101,7 +101,7 @@ The runtime enforces the configured guardrails on each model call, tool call, an
 
 * [ ] Guardrails covering the inputs, tool calls, and responses that matter for the workload, for example prompt injection, toxic output, and disclosure of personal data. See xref:sdk:agents/guardrails.adoc[]
 * [ ] New guardrails run with `report-only = true` against realistic traffic before enforcement, with an acceptable false-positive rate
-* [ ] Enforced denial producing a response that the caller can act on: it reaches the agent's `onFailure` handler as a `GuardrailException`, and an agent that returns a stream has no `onFailure`, so the stream fails
+* [ ] Enforced denial producing a response that the caller can act on: it reaches the agent's `onFailure` handler as a `GuardrailDeniedException`, and an agent that returns a stream has no `onFailure`, so the stream fails
 * [ ] Own timeout set on any guardrail that calls a model or a classifier, because the runtime applies no timeout to a guardrail and an interaction waits for it
 * [ ] Sanitizers masking personal data in logs, model calls, and tool results where the workload handles it. See xref:sdk:sanitization.adoc[]
 * [ ] Prompt-injection testing run against the current release, including injection through retrieved content and tool output. See xref:testing:evaluation/adversarial.adoc[Adversarial tests]

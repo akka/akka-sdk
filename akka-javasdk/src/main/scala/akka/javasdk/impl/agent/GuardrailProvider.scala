@@ -223,6 +223,8 @@ import org.slf4j.LoggerFactory
   }
 
   // An origin that this SDK does not know, or a null, maps to ToolOrigin.Unknown.
+  // FIXME the pinned runtime snapshot adds ToolOrigin.RemoteA2a, remove the nowarn when the SDK maps it
+  @nowarn("msg=match may not be exhaustive")
   private def toToolOrigin(origin: SpiGuardrail.ToolOrigin): ToolCallGuardrail.ToolOrigin =
     knownOr[ToolCallGuardrail.ToolOrigin](new ToolCallGuardrail.ToolOrigin.Unknown()) {
       origin match {

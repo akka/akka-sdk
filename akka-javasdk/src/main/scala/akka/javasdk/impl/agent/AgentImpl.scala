@@ -1067,8 +1067,10 @@ private[impl] final class AgentImpl(
             case reason: McpToolCallExecutionFailure =>
               new McpToolCallExecutionException(exc.getMessage, reason.toolName, reason.endpoint, exc.cause)
 
+            case reason: GuardrailFailure if reason.evaluationFailed =>
+              new Guardrail.GuardrailFailedException(reason.explanation, exc.cause)
             case reason: GuardrailFailure =>
-              new Guardrail.GuardrailException(reason.explanation, exc.cause)
+              new Guardrail.GuardrailDeniedException(reason.explanation)
 
             case reason: SanitizerFailure =>
               new SanitizerException(exc.getMessage, reason.sanitizerName, exc.cause)

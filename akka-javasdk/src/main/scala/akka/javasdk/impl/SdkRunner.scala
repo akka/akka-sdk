@@ -241,7 +241,7 @@ object SdkRunner {
 
     Telemetry.withCurrentContext(err.telemetryContext) {
       ErrorHandling.withMdcCorrelationId(err.correlationId) {
-        userServiceLog.atLevel(err.severity).log(logMessage)
+        userServiceLog.atLevel(err.severity).setCause(err.cause.orNull).log(logMessage)
       }
     }
   }
@@ -310,7 +310,8 @@ object SdkRunner {
       devModeSettings,
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
-      ledgerSettings)
+      ledgerSettings,
+      Map.empty)
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {

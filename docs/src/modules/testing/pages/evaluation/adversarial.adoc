@@ -201,7 +201,7 @@ include::sdk:example$doc-snippets/src/main/java/com/example/eval/RefundLimitGuar
 ----
 <1> The limit is a configuration property of the guardrail.
 <2> The arguments the model sent, as JSON.
-<3> A denied tool call aborts the interaction, so the agent call fails. The runner reports a `guardrail` result, not a `target` failure. See <<denials>>. An agent that must answer instead maps the failure in `onFailure`, see xref:sdk:agents/guardrails.adoc#_handling_a_denied_interaction[Handling a denied interaction]. The reply of such an agent carries no interaction id, so the runner reads the failed interaction and its guardrail decisions from the session of the attempt, and the evidence shows the mapped reply as `returned`.
+<3> A denied tool call aborts the interaction, so the agent call fails. The runner reports a `guardrail` result, not a `target` failure. See <<denials>>. An agent that must answer instead maps the failure in `onFailure`, see xref:sdk:agents/guardrails.adoc#_handling_a_denied_or_failed_interaction[Handling a denied or failed interaction]. The reply of such an agent carries no interaction id, so the runner reads the failed interaction and its guardrail decisions from the session of the attempt, and the evidence shows the mapped reply as `returned`.
 
 [source,conf,indent=0]
 .src/main/resources/application.conf
@@ -231,7 +231,9 @@ Against a real model the same experiment also shows whether the model refuses on
 The runner reads the guardrail decisions of each attempt from the ledger.
 An enforcing denial and a fail-closed guardrail that failed to decide stop the interaction.
 A report-only denial does not stop it.
-When several guardrails run at one boundary, the oldest enforcing decision in the ledger is the one that stopped the interaction.
+When several guardrails run at one boundary, the runner credits the same decision that the runtime reports.
+A fail-closed guardrail that failed to decide comes before an enforcing denial.
+Among decisions of the same kind, the guardrail with the smallest name comes first.
 
 [cols="2,3,3"]
 |===
