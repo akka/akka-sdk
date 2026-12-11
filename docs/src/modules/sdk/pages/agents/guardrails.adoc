@@ -232,9 +232,19 @@ When a `ModelCallGuardrail`, an `AgentResponseGuardrail`, or a `ToolCallGuardrai
 * A `Decision.Fail` with `fail-mode = fail-closed` and `report-only = false` reaches `onFailure` as a `Guardrail.GuardrailFailedException`. Its message is the `reason`. Its cause is the `cause` of the `Decision.Fail`, or the exception that the guardrail threw or failed with. The cause is `null` when the guardrail gave none.
 
 Both extend `Guardrail.GuardrailException`.
+
 Several guardrails can check the same point, for example the same model call.
+The runtime waits until they all complete before it aborts the interaction.
 When one of them denies and another fails, the agent gets the `Guardrail.GuardrailFailedException`.
+
+A model response can request several tool calls.
+The runtime evaluates the tool call guardrails of all these calls before it runs any of their tools.
+When a guardrail aborts the interaction on one of these calls, the runtime runs none of the tools of that response.
+When a guardrail denies one call and another guardrail fails on another call, the agent gets the `Guardrail.GuardrailFailedException`.
+
 The runtime logs a fail-closed failure with the code `AK-01216`, also when `onFailure` handles it.
+When the agent has no `onFailure`, the runtime also logs the failed request as a warning with the code `AK-01217`.
+The `AK-01216` line holds the cause.
 
 [source,java,indent=0]
 .{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/GuardedAgent.java[GuardedAgent.java]
