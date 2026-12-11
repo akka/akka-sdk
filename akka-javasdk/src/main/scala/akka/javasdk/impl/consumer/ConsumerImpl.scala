@@ -174,7 +174,7 @@ private[impl] final class ConsumerImpl[C <: Consumer](
       timerClient,
       tracerFactory,
       telemetryContext,
-      regionInfo.selfRegion,
+      regionInfo,
       message.originRegion.toJava)
 
   private def toSpiEffect(message: Message, effect: Consumer.Effect): Future[Effect] = {
@@ -248,9 +248,9 @@ private[impl] final class MessageContextImpl(
     timerClient: TimerClient,
     tracerFactory: () => Tracer,
     val telemetryContext: Option[OtelContext],
-    override val selfRegion: String,
+    regionInfo: RegionInfo,
     override val originRegion: Optional[String])
-    extends AbstractContext
+    extends AbstractContext(regionInfo)
     with MessageContext {
 
   val timers: TimerScheduler = new TimerSchedulerImpl(timerClient, componentCallMetadata)
