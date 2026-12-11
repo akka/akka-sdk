@@ -9,7 +9,7 @@ Akka allows exporting and importing data to and from your services.
 * Migrating data out of Akka
 * Disaster recovery - note, Akka already backs up all data for disaster recovery purposes
 
-Akka exports/imports data to/from local cloud object stores. If your service is deployed to an AWS region, then you can export/import data to/from S3, if GCP, then to/from GCS, and if Azure, then to/from Azure Blob Storage. Event sourced entities are supported, however at present views are not supported.
+Akka exports/imports data to/from local cloud object stores. If your service is deployed to an AWS region, then you can export/import data to/from S3, if GCP, then to/from GCS, and if Azure, then to/from Azure Blob Storage. Event sourced entities can be exported and imported on their own. All data of a service, including its views, can be copied as described in <<_copying_all_data_of_a_service>>.
 
 The export format can either be protobuf or line separated JSON.
 
@@ -238,6 +238,60 @@ If you wish to clear the services database before importing, use the `--truncate
 The names of the files to import can either be specified explicitly, by passing `--event-sourced-entity-object` and `--event-sourced-entity-snapshot-object` flags, or Akka can use the default filenames that it selects when creating an export. In the latter case, the `--include-event-sourced-entities` flag is required, so Akka knows to look for the default event sourced entity object. `--s3-object-prefix`, `--gcs-object-prefix`, and `--abs-object-prefix` can be used to prepend a prefix to those default filenames.
 
 The flags for specifying credentials and object names specific to S3, GCS, and Azure Blob Storage are the same as for exporting. When you use workload identity, the role or application needs read access only. See the setup page for your cloud provider.
+
+== Copying all data of a service
+
+An export of entities does not contain views or the progress of consumers. After an import of such an export, the target service builds its views again from the first event, and its consumers process every imported event again.
+
+To copy a service without this, export and import all data of the service with the `--all-service-data` flag. The copy contains:
+
+* the event sourced entities, the key value entities, the workflows and the timers
+* the view tables with their indexes
+* the progress of the views and the consumers
+
+After the import, the target service answers view queries at once, and its consumers continue where the consumers of the source service stopped.
+
+NOTE: This option is not enabled in every region yet. A region where it is not enabled rejects the command.
+
+=== Exporting all data
+
+[source,bash]
+----
+akka service data export assets --s3-secret my-credentials \
+  --s3-bucket my-bucket --s3-object-prefix assets-copy/ --all-service-data
+----
+
+Akka pauses the service for the whole export, so that the entities, the views and the progress are one consistent copy. The service does not serve requests during the export. When the export ends, Akka resumes the service. A service that was paused before the export stays paused, so you can pause several services, export each of them, and resume them together.
+
+The export time grows with the amount of data in the service. Run the export at a time when the service can be unavailable.
+
+The following rules apply:
+
+* `--all-service-data` cannot be combined with `--include-event-sourced-entities` or the flags that select entity types.
+* `--all-service-data` cannot be combined with `--split-objects-at`.
+* The `--format` and `--compression` flags apply to the entity data. The view tables and the progress are always written as CSV.
+* Use an object prefix that holds no other export. The import reads the file `export-manifest.json` under the prefix to find the objects of the export.
+
+=== Importing all data
+
+[source,bash]
+----
+akka service data import assets-copy --s3-secret my-credentials \
+  --s3-bucket my-bucket --s3-object-prefix assets-copy/ --all-service-data
+----
+
+Before you run the import:
+
+. Deploy the target service with the same service version as the source service.
+. Check that the target service runs in the same region as the source service. An export can only be imported in the region that it was made in.
+
+Akka pauses the target service, deletes all its existing data, imports the export, and resumes the service. The import replaces the view tables of the target service with those of the export.
+
+The following rules apply:
+
+* `--all-service-data` cannot be combined with `--include-event-sourced-entities` or the flags that name objects.
+* The format and the compression are read from the export. The `--format` and `--compression` flags are not used.
+* An export that was made without `--all-service-data` is rejected.
 
 == Managing tasks
 
