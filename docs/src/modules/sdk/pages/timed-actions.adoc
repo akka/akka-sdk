@@ -149,6 +149,11 @@ If the handler fails, Akka retries the timer and the work runs again. Make the w
 
 When each run is a multi-step process, start a new xref:workflows.adoc[Workflow] from the Timed Action for each run. Give each run its own workflow id, for example an id that includes the time of the run.
 
+A Workflow can also start the next run itself, without a Timed Action. The last step of the Workflow schedules a timer that calls the start method of a new Workflow with a new id. Then the Workflow ends. This option has two consequences:
+
+* The next run exists only if the current run reaches the step that schedules it. A run that fails or is terminated before that step stops the schedule. Schedule the next run on each path that ends the Workflow, including the failure path.
+* The delay counts from the end of the previous run, not from a fixed time.
+
 Do not keep one Workflow running forever with a step that waits and then transitions back to an earlier step. A Workflow keeps the events of every step until it is deleted, so the stored events of that Workflow grow with every run. A Workflow that handles one run reaches its end, and it can delete its state as described in xref:workflows.adoc#_deleting_state[Deleting state].
 
 == Best practices

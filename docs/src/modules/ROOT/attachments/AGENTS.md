@@ -858,7 +858,7 @@ public class MyEndpointIntegrationTest extends TestKitSupport {
 - Omit `@Acl` on endpoints
 - Use `definition()` in Workflow → use `settings()` + step methods
 - Use string step names → use method references (`::`)
-- Keep one Workflow running forever to repeat scheduled work → a Timed Action starts a new Workflow for each run and schedules the next run; a Workflow keeps the events of every step until it is deleted
+- Keep one Workflow running forever to repeat scheduled work → start a new Workflow for each run, from a Timed Action or from the last step of the previous run; a Workflow keeps the events of every step until it is deleted
 - Create a `Main` class for bootstrapping → use a `Bootstrap` class that implements `ServiceSetup`
 - Inject `ComponentClient` into Entities and Views → `ComponentClient` is only allowed in ServiceSetup, Endpoints, Agents, Consumers, TimedActions, and Workflows
 - Create empty command record classes without fields → causes serialization errors; if no fields needed, make the command handler method parameterless

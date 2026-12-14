@@ -185,7 +185,7 @@ Use a *Workflow* when the delay is a step inside a process: waiting for a paymen
 
 Do not build a workflow whose only content is "wait, then call one method"; that is a Timed Action. Do not chain timed actions to simulate a multi-step process; that is a workflow.
 
-Do not keep one workflow running forever to repeat work on a schedule. A workflow keeps the events of every step until it is deleted, so its stored events grow with every run. Let a Timed Action start a new workflow for each run and schedule the next run. A Timed Action that schedules its next run is a schedule, not a chained process. See xref:sdk:timed-actions.adoc#_recurring_schedules[Recurring schedules with a Timed Action].
+Do not keep one workflow running forever to repeat work on a schedule. A workflow keeps the events of every step until it is deleted, so its stored events grow with every run. Start a new workflow for each run, from a Timed Action or from the last step of the previous run. A Timed Action that schedules its next run is a schedule, not a chained process. See xref:sdk:timed-actions.adoc#_recurring_schedules[Recurring schedules with a Timed Action].
 
 [#cs6-agent-kind]
 === Agent, Autonomous Agent, or a Workflow around agents
