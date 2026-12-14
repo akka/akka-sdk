@@ -8,7 +8,7 @@ In addition to the Akka-specific metrics listed below, standard JVM runtime metr
 
 [NOTE]
 ====
-This page lists the metrics that you can rely on. Akka can also export metrics that this page does not list. Those metrics are internal or experimental. Akka can change, rename, or remove them in any release without notice. Do not use them in dashboards or alerts.
+This page lists the supported metrics. Akka can also export metrics that this page does not list. Those metrics are internal or experimental. Akka can change, rename, or remove them in any release without notice. Do not use them in dashboards or alerts.
 ====
 
 
