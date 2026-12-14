@@ -8,7 +8,7 @@ In addition to the Akka-specific metrics listed below, standard JVM runtime metr
 
 [NOTE]
 ====
-This page lists the supported metrics. Treat any other metric that Akka exports as volatile. It can change or be removed without notice.
+This page lists the supported metrics. Any other metrics that Akka exports should be treated as volatile, because they can change or be removed without notice.
 ====
 
 
