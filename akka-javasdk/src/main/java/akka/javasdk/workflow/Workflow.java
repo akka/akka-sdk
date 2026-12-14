@@ -417,6 +417,16 @@ public abstract class Workflow<S> {
        * with a configurable delay to allow downstream consumers to observe that fact.
        */
       Transitional delete(String reason);
+
+      /**
+       * Keep the workflow where it is, with its current pause timeout and timeout handler.
+       *
+       * <p>Only a command handler on a paused workflow may return this transition. Any other
+       * workflow rejects it with an error. A pause timeout handler must return another transition.
+       *
+       * @return A transitional effect
+       */
+      Transitional noTransition();
     }
   }
 
