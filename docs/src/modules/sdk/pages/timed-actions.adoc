@@ -135,6 +135,22 @@ timer fails, the `OrderEntity.cancel` method, as seen earlier, ensures proper ha
 TIP: You could entirely skip timer deletion when handling confirmation. In this case, the registered timer would be
 triggered later, and `OrderEntity.cancel` would handle this case gracefully. However, it is always good practice to perform housekeeping to save resources.
 
+[#_recurring_schedules]
+== Recurring schedules with a Timed Action
+
+A timer fires once. For work that repeats, the Timed Action schedules the next timer itself:
+
+* Inject `TimerScheduler` into the Timed Action.
+* In the handler, do the work, or call the component that does it. Then call `createSingleTimer` for the next run.
+* Give each run its own timer name, for example a name that includes the time of the run.
+* Schedule the first timer from the code that sets up the schedule, for example an endpoint.
+
+If the handler fails, Akka retries the timer and the work runs again. Make the work safe to repeat.
+
+When each run is a multi-step process, start a new xref:workflows.adoc[Workflow] from the Timed Action for each run. Give each run its own workflow id, for example an id that includes the time of the run.
+
+Do not keep one Workflow running forever with a step that waits and then transitions back to an earlier step. A Workflow keeps the events of every step until it is deleted, so the stored events of that Workflow grow with every run. A Workflow that handles one run reaches its end, and it can delete its state as described in xref:workflows.adoc#_deleting_state[Deleting state].
+
 == Best practices
 
 When a timer is scheduled, the component method call is serialized and stored. The serialized data includes the component id, method name, and method parameter. Therefore, method signatures must remain stable across deployments.
