@@ -310,7 +310,11 @@ object SdkRunner {
       devModeSettings,
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
-      ledgerSettings)
+      ledgerSettings,
+      a2aAgentSettings = Map.empty,
+      mcpServerSettings = Map.empty,
+      httpServerSettings = Map.empty,
+      grpcServerSettings = Map.empty)
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
@@ -1758,7 +1762,7 @@ private final class Sdk(
 
       lazy val grpcRequestContext = new GrpcRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.service)
+          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {
@@ -1798,7 +1802,7 @@ private final class Sdk(
 
       lazy val mcpRequestContext = new McpRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.service)
+          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {
