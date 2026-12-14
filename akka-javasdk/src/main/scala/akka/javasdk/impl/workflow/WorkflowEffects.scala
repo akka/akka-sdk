@@ -150,6 +150,12 @@ object WorkflowEffects {
         TransitionalEffectImpl(persistence, DeleteTransition.withReason(reason))
       }
 
+      override def thenReply[R](message: R): Effect[R] =
+        WorkflowEffectImpl(persistence, NoTransition, ReplyValue(message, Metadata.EMPTY))
+
+      override def thenReply[R](message: R, metadata: Metadata): Effect[R] =
+        WorkflowEffectImpl(persistence, NoTransition, ReplyValue(message, metadata))
+
     }
 
     final case class TransitionalEffectImpl[S](persistence: Persistence[S], transition: Transition)
