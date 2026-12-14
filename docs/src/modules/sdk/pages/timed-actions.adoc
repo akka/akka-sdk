@@ -138,16 +138,11 @@ triggered later, and `OrderEntity.cancel` would handle this case gracefully. How
 [#_recurring_schedules]
 == Recurring schedules with a Timed Action
 
-A timer fires once. For work that repeats, the Timed Action schedules the next timer itself:
-
-* Inject `TimerScheduler` into the Timed Action.
-* In the handler, do the work, or call the component that does it. Then call `createSingleTimer` for the next run.
-* Give each run its own timer name, for example a name that includes the time of the run.
-* Schedule the first timer from the code that sets up the schedule, for example an endpoint.
+A timer fires once. For work that repeats, the Timed Action schedules the next timer itself. Inject `TimerScheduler` into the Timed Action. In the handler, do the work, or call the component that does it. Then call `createSingleTimer` for the next run.
 
 If the handler fails, Akka retries the timer and the work runs again. Make the work safe to repeat.
 
-When each run is a multi-step process, start a new xref:workflows.adoc[Workflow] from the Timed Action for each run. Give each run its own workflow id, for example an id that includes the time of the run.
+When each run is a multi-step process, start a new xref:workflows.adoc[Workflow] from the Timed Action for each run. Give each run its own workflow id.
 
 A Workflow can also start the next run itself, without a Timed Action. The last step of the Workflow schedules a timer that calls the start method of a new Workflow with a new id. Then the Workflow ends. This option has two consequences:
 
