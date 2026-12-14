@@ -71,8 +71,13 @@ public class EvaluatorIntegrationTest extends TestKitSupport {
     assertThat(record.evaluatorComponentId()).isEqualTo("response-quality-evaluator");
     // response-quality-evaluator declares no control id
     assertThat(record.controlId()).isEmpty();
-    assertThat(record.agentComponentId()).isEqualTo("stateless-evaluated-agent");
-    assertThat(record.interactionId()).isNotBlank();
+    assertThat(record.subject())
+        .isInstanceOfSatisfying(
+            EvaluationRecord.Subject.Interaction.class,
+            subject -> {
+              assertThat(subject.agentComponentId()).isEqualTo("stateless-evaluated-agent");
+              assertThat(subject.interactionId()).isNotBlank();
+            });
     assertThat(record.trigger()).isEqualTo(EvaluationRecord.Trigger.ON_INTERACTION);
     assertThat(record.outcome()).isInstanceOf(EvaluationRecord.Outcome.Verdict.class);
 
@@ -157,7 +162,10 @@ public class EvaluatorIntegrationTest extends TestKitSupport {
                 () -> getLedgerClient().getEvaluations(interactionId), found -> !found.isEmpty());
 
     assertThat(records).hasSize(1);
-    assertThat(records.getFirst().interactionId()).isEqualTo(interactionId);
+    assertThat(records.getFirst().subject())
+        .isInstanceOfSatisfying(
+            EvaluationRecord.Subject.Interaction.class,
+            subject -> assertThat(subject.interactionId()).isEqualTo(interactionId));
     return records.getFirst();
   }
 }

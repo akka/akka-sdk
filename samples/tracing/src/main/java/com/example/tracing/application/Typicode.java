@@ -1,7 +1,6 @@
 package com.example.tracing.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.base.Charsets;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.Context;
@@ -11,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import org.slf4j.Logger;
@@ -67,7 +67,7 @@ public class Typicode {
     @Override
     public HttpResponse.BodySubscriber<T> apply(HttpResponse.ResponseInfo responseInfo) {
       return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofString(
-          Charsets.UTF_8
+          StandardCharsets.UTF_8
         ), responseBody -> {
           try {
             return new ObjectMapper().readValue(responseBody, responseType);

@@ -210,7 +210,7 @@ Set `control-id` to name the control that the guardrail implements. See xref:con
 
 A guardrail can delegate its decision to a xref:sdk:agents/classifiers.adoc[classifier], resolved by name through `GuardrailContext.classifierClient()`.
 The classifier computes the score, for example how toxic the text is, and the guardrail turns that score into an allow or a deny.
-Because the classifier name comes from config, you can configure the guardrail to use a different classifier without rebuilding. The blocking `classify` call is safe here, because guardrails are evaluated on virtual threads; to compose futures instead, use `classifyAsync` and override `decideAsync`:
+Because the classifier name comes from config, you can configure the guardrail to use a different classifier without rebuilding. The blocking `classifyWithResult` call is safe here, because guardrails are evaluated on virtual threads; to compose futures instead, use `classifyWithResultAsync` and override `decideAsync`:
 
 [source,java,indent=0]
 .{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/ClassifierBackedGuard.java[ClassifierBackedGuard.java]

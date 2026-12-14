@@ -70,7 +70,10 @@ public class EvaluatorRoleBindingIntegrationTest extends TestKitSupport {
     assertThat(records).hasSize(1);
     var record = records.getFirst();
     assertThat(record.evaluatorComponentId()).isEqualTo("response-quality-evaluator");
-    assertThat(record.agentComponentId()).isEqualTo("role-evaluated-agent");
+    assertThat(record.subject())
+        .isInstanceOfSatisfying(
+            EvaluationRecord.Subject.Interaction.class,
+            subject -> assertThat(subject.agentComponentId()).isEqualTo("role-evaluated-agent"));
     assertThat(record.outcome()).isInstanceOf(EvaluationRecord.Outcome.Verdict.class);
   }
 }
