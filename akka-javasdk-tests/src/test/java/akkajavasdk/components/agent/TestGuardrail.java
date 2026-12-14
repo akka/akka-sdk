@@ -7,6 +7,7 @@ package akkajavasdk.components.agent;
 import akka.javasdk.agent.GuardrailContext;
 import akka.javasdk.agent.TextGuardrail;
 
+@SuppressWarnings("removal")
 public class TestGuardrail implements TextGuardrail {
   private final String searchFor;
 

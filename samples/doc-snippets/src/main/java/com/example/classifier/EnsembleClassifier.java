@@ -21,8 +21,8 @@ public class EnsembleClassifier implements Classifier {
   public Classification classify(String input) {
     double worst = members
       .stream()
-      .map(name -> classifierClient.classify(name, input)) // <3>
-      .flatMap(c -> c.score().stream())
+      .map(name -> classifierClient.classifyWithResult(name, input)) // <3>
+      .flatMap(r -> r.classification().score().stream())
       .max(Double::compare)
       .orElse(0.0);
     return Classification.score(worst); // <4>

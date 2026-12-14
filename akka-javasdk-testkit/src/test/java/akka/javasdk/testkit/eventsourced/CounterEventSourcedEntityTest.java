@@ -122,7 +122,7 @@ public class CounterEventSourcedEntityTest {
     EventSourcedTestKit<Integer, CounterEvent, CounterEventSourcedEntity> testKit =
         EventSourcedTestKit.of(ctx -> new CounterEventSourcedEntity());
     var result = testKit.method(CounterEventSourcedEntity::returnList).invoke();
-    assertThat(result.getReply()).asList().hasSize(1);
+    assertThat(result.getReply()).hasSize(1);
     assertThat(result.getReply().getFirst())
         .isEqualTo(new CounterEventSourcedEntity.SomeRecord("ok"));
   }
