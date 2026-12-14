@@ -11,7 +11,7 @@ When updating observability configuration, the changes will not take effect unti
 
 For a complete list of metrics recorded and exported by Akka, see the xref:reference:telemetry/metrics.adoc[metrics reference].
 
-IMPORTANT: Only the metrics in the metrics reference are supported. An exporter can also receive metrics that the reference does not list. Akka can change or remove those metrics without notice, so do not depend on them.
+IMPORTANT: Only the metrics in the metrics reference are supported. An exporter can also receive metrics that the reference does not list. Akka can change or remove them without notice, so do not use them in dashboards or alerts.
 
 == Working with observability descriptors
 
