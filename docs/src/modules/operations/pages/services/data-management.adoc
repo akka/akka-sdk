@@ -251,6 +251,8 @@ To copy a service without this, export and import all data of the service with t
 
 After the import, the target service answers view queries at once, and its consumers continue where the consumers of the source service stopped.
 
+The copy has a format of its own. Akka writes every database table of the service as one CSV object, as the database stores it. This format is made for the import with `--all-service-data`. To read or change the data of entities, export the entities as described in <<_running_exports>>.
+
 NOTE: This option is not enabled in every region yet. A region where it is not enabled rejects the command.
 
 === Exporting all data
@@ -269,7 +271,8 @@ The following rules apply:
 
 * `--all-service-data` cannot be combined with `--include-event-sourced-entities` or the flags that select entity types.
 * `--all-service-data` cannot be combined with `--split-objects-at`.
-* The `--format` and `--compression` flags apply to the entity data. The view tables and the progress are always written as CSV.
+* `--all-service-data` cannot be combined with `--format`.
+* The `--compression` flag applies to every object of the export.
 * Use an object prefix that holds no other export. The import reads the file `export-manifest.json` under the prefix to find the objects of the export.
 
 === Importing all data
@@ -290,7 +293,8 @@ Akka pauses the target service, deletes all its existing data, imports the expor
 The following rules apply:
 
 * `--all-service-data` cannot be combined with `--include-event-sourced-entities` or the flags that name objects.
-* The format and the compression are read from the export. The `--format` and `--compression` flags are not used.
+* `--all-service-data` cannot be combined with `--format`.
+* The compression is read from the export. The `--compression` flag is not used.
 * An export that was made without `--all-service-data` is rejected.
 
 == Managing tasks
