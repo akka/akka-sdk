@@ -141,24 +141,6 @@ After you read a doc, take the code examples as the basis for your code. Check e
 - Simple CRUD patterns for entities
 - Patterns matching quick reference below
 
-## Incremental Generation Workflow
-
-Applies to interactive, ad-hoc requests. It does not apply to the spec-driven loop.
-
-Work step by step. Keep explanations brief. Create one component and its test at a time. For several components, repeat the steps for each (for example: entity, entity test, view, view test, endpoint, integration test).
-
-**After each step, STOP and wait for explicit user approval ("yes", "proceed", "y") before starting the next. Never create code for a later step before that.** If the user gives feedback, adjust and re-present. If the user says "skip X", skip that step. Do not jump ahead or combine steps.
-
-Verify each step with the build tooling from "Driving the project with the Akka MCP server" (compile, test, or verify for integration tests).
-
-1. **Design.** Read the docs per "When to Read Documentation", then present a concise design: components (each with the reason from "Choosing the Right Component", and why the alternative was not chosen for close calls), domain model (state, events, commands), and integration (what the view consumes, what the endpoint exposes). Ask whether to proceed.
-2. **Domain layer.** Create state, event and command classes. Compile. Report briefly, ask "Ready for Entity?".
-3. **Application layer.** Create one component, for example the entity. Compile. Report briefly, ask "Ready for tests?".
-4. **Tests.** Create one test at a time for the component from the previous step (`test`, or `verify` for integration tests). Report briefly, ask "Ready for API layer?".
-5. **API layer.** Create or update the endpoint. Compile. Report briefly, list the routes, ask "Ready for integration tests?".
-6. **API integration tests.** Create tests for the endpoint (`verify`). Report briefly, ask whether to update the README with example curl commands.
-7. **Documentation.** Update the README with curl examples. Summarize what was created.
-
 ## Component Architecture
 
 ### Choosing the Right Component
