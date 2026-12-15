@@ -246,9 +246,9 @@ public interface LedgerClient {
 
   /**
    * Fetch the records that carry the given {@code externalId}, newest first. The records are the
-   * {@link InteractionRecord}s, the {@link ActivityRecord}s and the {@link
-   * GuardrailDecisionRecord}s of the runs that a caller started with {@link
-   * akka.javasdk.client.ComponentClient#withExternalId(String)}. No other kind of record is
+   * {@link InteractionRecord}s, the {@link ActivityRecord}s, the {@link GuardrailDecisionRecord}s
+   * and the {@link ClassificationRecord}s of the runs that a caller started with {@link
+   * akka.javasdk.client.ComponentClient#withExternalId(String)}. No {@link EvaluationRecord} is
    * returned. At most the 100 newest records are returned.
    *
    * <p>Blocks the calling thread until the records have been fetched. Safe to call on a virtual

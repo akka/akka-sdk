@@ -63,6 +63,7 @@ class ComponentClientImplSpec extends AnyWordSpec with Matchers with OptionValue
       intercept[NullPointerException](client.withExternalId(null))
       intercept[IllegalArgumentException](client.withExternalId(""))
       intercept[IllegalArgumentException](client.withExternalId("x" * 257))
+      intercept[IllegalArgumentException](client.withExternalId("call\u0000-1"))
       client.withExternalId("x" * 256)
     }
   }

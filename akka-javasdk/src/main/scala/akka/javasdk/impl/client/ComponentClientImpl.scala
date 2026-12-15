@@ -136,6 +136,8 @@ private[javasdk] final case class ComponentClientImpl(
     if (externalId.length > ComponentClientImpl.MaxExternalIdLength)
       throw new IllegalArgumentException(
         s"External id is longer than ${ComponentClientImpl.MaxExternalIdLength} characters")
+    if (externalId.indexOf('\u0000') >= 0)
+      throw new IllegalArgumentException("External id with the null character U+0000 not allowed")
     val context = telemetryContext.getOrElse(OtelContext.root())
     val baggage = Baggage.fromContext(context)
     if (baggage.getEntryValue(ComponentClientImpl.ExternalIdBaggageKey) ne null) this

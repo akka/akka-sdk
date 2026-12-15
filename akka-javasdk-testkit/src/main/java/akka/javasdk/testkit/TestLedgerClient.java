@@ -46,6 +46,8 @@ import java.util.stream.Collectors;
 public final class TestLedgerClient implements LedgerClient {
 
   private static final int FLOW_PAGE_LIMIT = 100;
+  private static final int EXTERNAL_ID_READ_LIMIT = 100;
+  private static final int MAX_EXTERNAL_ID_LENGTH = 256;
 
   private final ConcurrentMap<String, InteractionRecord> records = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, EvaluationRecord> evaluations = new ConcurrentHashMap<>();
@@ -262,43 +264,62 @@ public final class TestLedgerClient implements LedgerClient {
   }
 
   /**
-   * Seed an interaction, a guardrail decision or an activity record, as {@link
-   * #seed(InteractionRecord)}, {@link #seed(GuardrailDecisionRecord)} or {@link
-   * #seed(ActivityRecord)} does, and give it an external id. {@link #getExternalIdRecords(String)}
-   * returns the record for that id.
+   * Seed an interaction, a guardrail decision, an activity or a classification record, as {@link
+   * #seed(InteractionRecord)}, {@link #seed(GuardrailDecisionRecord)}, {@link
+   * #seed(ActivityRecord)} or {@link #seed(ClassificationRecord)} does, and give it an external id.
+   * {@link #getExternalIdRecords(String)} returns the record for that id.
    *
-   * @param externalId the external id of the record
+   * @param externalId the external id of the record, at most 256 characters and without the null
+   *     character U+0000
    * @param record the record to seed
    * @return this client, for chaining
-   * @throws IllegalArgumentException if the record is an evaluation record or a classification
-   *     record, which carry no external id
+   * @throws IllegalArgumentException if the external id is empty, is longer than 256 characters or
+   *     holds the null character U+0000, or if the record is an evaluation record, which carries no
+   *     external id
+   * @throws NullPointerException if {@code externalId} is null
    */
   public TestLedgerClient seed(String externalId, FlowRecord record) {
+    if (externalId == null) {
+      throw new NullPointerException("External id is null");
+    }
+    if (externalId.isEmpty()) {
+      throw new IllegalArgumentException("Empty external id not allowed");
+    }
+    if (externalId.length() > MAX_EXTERNAL_ID_LENGTH) {
+      throw new IllegalArgumentException(
+          "External id is longer than " + MAX_EXTERNAL_ID_LENGTH + " characters");
+    }
+    if (externalId.indexOf('\u0000') >= 0) {
+      throw new IllegalArgumentException("External id with the null character U+0000 not allowed");
+    }
     switch (record) {
       case InteractionRecord interaction -> seed(interaction);
       case GuardrailDecisionRecord decision -> seed(decision);
       case ActivityRecord activity -> seed(activity);
+      case ClassificationRecord classification -> seed(classification);
       case EvaluationRecord ignored ->
           throw new IllegalArgumentException("An evaluation record carries no external id");
-      case ClassificationRecord ignored ->
-          throw new IllegalArgumentException("A classification record carries no external id");
     }
     externalIds.put(record, externalId);
     return this;
   }
 
   /**
-   * The seeded records with the given external id, newest first by their timestamp. See {@link
-   * #seed(String, FlowRecord)}.
+   * The seeded records with the given external id, newest first by their timestamp, at most the 100
+   * newest. Of two records with the same timestamp, the record that was seeded later comes first.
+   * See {@link #seed(String, FlowRecord)}.
    */
   @Override
   public List<FlowRecord> getExternalIdRecords(String externalId) {
     List<FlowRecord> seeded = new ArrayList<>(records.values());
     seeded.addAll(guardrailDecisions.values());
     seeded.addAll(activities.values());
+    seeded.addAll(classifications.values());
     return seeded.stream()
         .filter(record -> externalId.equals(externalIds.get(record)))
-        .sorted(Comparator.comparing(FlowRecord::timestamp).reversed())
+        .sorted(
+            Comparator.comparing(FlowRecord::timestamp).thenComparing(seedOrder::get).reversed())
+        .limit(EXTERNAL_ID_READ_LIMIT)
         .toList();
   }
 

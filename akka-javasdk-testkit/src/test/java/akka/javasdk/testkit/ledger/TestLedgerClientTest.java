@@ -383,6 +383,57 @@ public class TestLedgerClientTest {
   }
 
   @Test
+  public void listsAClassificationRecordOfAnExternalId() {
+    var classification = classification("c1", Optional.empty(), Instant.ofEpochSecond(1));
+    var ledger = TestLedgerClient.create().seed("call-1", classification);
+
+    assertEquals(List.of(classification), ledger.getExternalIdRecords("call-1"));
+    assertEquals(classification, ledger.getClassification("c1"));
+  }
+
+  @Test
+  public void listsTheLaterSeededRecordFirstWhenTimestampsAreEqual() {
+    var t0 = Instant.parse("2026-01-01T00:00:00Z");
+    var activity = activity("activity-1", "flow-1", t0);
+    var interaction = interaction("interaction-1", "support-agent", "session-1", t0);
+    var decision = decision("decision-1", "interaction-1", "session-1", t0);
+    var ledger =
+        TestLedgerClient.create()
+            .seed("call-1", activity)
+            .seed("call-1", interaction)
+            .seed("call-1", decision);
+
+    assertEquals(List.of(decision, interaction, activity), ledger.getExternalIdRecords("call-1"));
+  }
+
+  @Test
+  public void listsAtMostTheHundredNewestRecordsOfAnExternalId() {
+    var t0 = Instant.parse("2026-01-01T00:00:00Z");
+    var ledger = TestLedgerClient.create();
+    for (int i = 0; i < 101; i++) {
+      ledger.seed(
+          "call-1",
+          interaction("interaction-" + i, "support-agent", "session-1", t0.plusSeconds(i)));
+    }
+
+    var records = ledger.getExternalIdRecords("call-1");
+    assertEquals(100, records.size());
+    assertEquals("interaction-100", ((InteractionRecord) records.get(0)).interactionId());
+    assertEquals("interaction-1", ((InteractionRecord) records.get(99)).interactionId());
+  }
+
+  @Test
+  public void rejectsAnExternalIdThatTheRuntimeDoesNotAccept() {
+    var interaction = interaction("interaction-1", "support-agent", "session-1", Instant.EPOCH);
+    var ledger = TestLedgerClient.create();
+    assertThrows(NullPointerException.class, () -> ledger.seed(null, interaction));
+    assertThrows(IllegalArgumentException.class, () -> ledger.seed("", interaction));
+    assertThrows(IllegalArgumentException.class, () -> ledger.seed("x".repeat(257), interaction));
+    assertThrows(IllegalArgumentException.class, () -> ledger.seed("call\u0000-1", interaction));
+    assertTrue(ledger.getExternalIdRecords("").isEmpty());
+  }
+
+  @Test
   public void rejectsAnEvaluationRecordWithAnExternalId() {
     var evaluation = interactionEvaluation("evaluation-1", "interaction-1", Instant.EPOCH);
     assertThrows(

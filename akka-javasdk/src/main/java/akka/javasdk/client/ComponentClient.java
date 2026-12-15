@@ -104,9 +104,10 @@ public interface ComponentClient {
    * <p>An external id that the incoming request already carries stays in place. The returned client
    * then makes its calls with that id.
    *
-   * @param externalId the external id, at most 256 characters
+   * @param externalId the external id, at most 256 characters and without the null character U+0000
    * @return a client that makes its calls with the external id
-   * @throws IllegalArgumentException if the external id is empty or longer than 256 characters
+   * @throws IllegalArgumentException if the external id is empty, is longer than 256 characters or
+   *     holds the null character U+0000
    * @throws NullPointerException if {@code externalId} is null
    */
   ComponentClient withExternalId(String externalId);
