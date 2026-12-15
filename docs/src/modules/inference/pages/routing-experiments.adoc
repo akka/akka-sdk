@@ -212,7 +212,7 @@ A limit that has nothing to judge is `not-judged`, with the first of these reaso
 | The window holds no whole hour, as in the first hours after a start or a resume.
 
 | `no-traffic`
-| An arm has no exchange in the window. At 100 percent, the baseline has none.
+| An arm has no exchange in the window. At 100 percent, the baseline has none once the window holds only hours of that step.
 
 | `unpriced`
 | `costPerThousand` only. An arm has an exchange that used tokens and has no price, so its spend is a lower bound.
