@@ -36,7 +36,7 @@ public class WorkflowWithPausedStateUpdate extends Workflow<WorkflowWithPausedSt
   public Effect<String> start() {
     return effects()
         .updateState(Inputs.empty())
-        .pause(pauseSetting(ofSeconds(3)).timeoutHandler(WorkflowWithPausedStateUpdate::timeout))
+        .pause(pauseSetting(ofSeconds(5)).timeoutHandler(WorkflowWithPausedStateUpdate::timeout))
         .thenReply("started");
   }
 
