@@ -277,6 +277,49 @@ class HttpEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers {
       }.getMessage shouldBe AclDescriptorFactory.invalidProjectScopeUsage
     }
 
+    "replace env vars in ACL service and project names" in {
+      val descriptor =
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointEnvVarAcls], _ => null)
+
+      descriptor.componentOptions.aclOpt.get.allow.collect { case p: ServiceNamePattern =>
+        p.pattern -> p.project
+      } shouldBe Seq("value1-frontend" -> Some("value2"))
+
+      val parent = descriptor.methods.find(_.userMethod.getName == "parent").get
+      parent.methodOptions.acl.get.deny.collect { case p: ProjectServiceNamePattern => p.pattern } shouldBe Seq(
+        "value1")
+    }
+
+    "replace env vars in ACL SPIFFE patterns and check the result" in {
+      val descriptor =
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointEnvVarSpiffeAcl], _ => null)
+
+      descriptor.componentOptions.aclOpt.get.allow.collect { case p: SpiffePattern => p.pattern } shouldBe Seq(
+        "svc/value1-checkout/**")
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointInvalidEnvVarSpiffeAcl], _ => null)
+      }.getMessage should include("Invalid SPIFFE ACL pattern [svc/**/agent]")
+    }
+
+    "fail on a missing or empty env var in an ACL" in {
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointMissingEnvVarAcl], _ => null)
+      }.getMessage should include("env var is missing but it is used in ACL project [${MISSING_ENV}]")
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointEmptyEnvVarAcl], _ => null)
+      }.getMessage should include("Empty ACL project after replacing env vars in [${EMPTY_ENV}]")
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointBlankEnvVarAcl], _ => null)
+      }.getMessage should include("Empty ACL service after replacing env vars in [${BLANK_ENV}]")
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointPaddedEnvVarAcl], _ => null)
+      }.getMessage should include("leading or trailing whitespace after replacing env vars in [${PADDED_ENV}]")
+    }
+
     "throw error if annotations are not valid" in {
       assertThrows[IllegalArgumentException] {
         HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointInvalidAcl], _ => null)
@@ -364,6 +407,22 @@ class HttpEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers {
         new StaticClaim("aud", new ClaimValues(Set("value1.kalix.dev"))),
         new StaticClaim("roles", new ClaimValues(Set("admin"))),
         new StaticClaim("sub", new ClaimPattern("^-\\S+$")))
+    }
+
+    "replace env vars with lower case names" in {
+      HttpEndpointDescriptorFactory.extractEnvVars("one-${lower_env}-two", "origin-ref") shouldBe "one-lower-value-two"
+    }
+
+    "use the value of an env var as it is, including $ and \\" in {
+      HttpEndpointDescriptorFactory.extractEnvVars("${DOLLAR_ENV}", "origin-ref") shouldBe "a$1\\b"
+    }
+
+    "complain about a placeholder that is not a valid env var name" in {
+      Seq("${VAR:-x}", "${}", "${1ENV}", "one-${ENV}-${bad-name}").foreach { value =>
+        intercept[IllegalArgumentException] {
+          HttpEndpointDescriptorFactory.extractEnvVars(value, "origin-ref")
+        }.getMessage should include(s"Invalid env var placeholder in claim [$value] in [origin-ref]")
+      }
     }
 
     "complain if an ENV is missing in component level" in {

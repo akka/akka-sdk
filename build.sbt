@@ -79,7 +79,8 @@ lazy val akkaJavaSdk =
         "akkaVersion" -> Dependencies.AkkaVersion),
       buildInfoPackage := "akka.javasdk",
       Test / javacOptions ++= Seq("-parameters"), // for Jackson
-      Test / envVars ++= Map("ENV" -> "value1", "ENV2" -> "value2"),
+      Test / envVars ++= Map("ENV" -> "value1", "ENV2" -> "value2", "EMPTY_ENV" -> "", "GLOB_ENV" -> "**",
+        "BLANK_ENV" -> " ", "PADDED_ENV" -> "frontend\n", "lower_env" -> "lower-value", "DOLLAR_ENV" -> "a$1\\b"),
       Test / akkaGrpcGeneratedLanguages := Seq(AkkaGrpc.Java))
     .settings(DocSettings.forModule("Akka SDK"))
     .settings(Dependencies.javaSdk)

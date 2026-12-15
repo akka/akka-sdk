@@ -102,6 +102,8 @@ By default, a `service` matcher matches only services in the same project. To ma
 include::example$doc-snippets/src/main/java/com/example/acl/UserEndpoint.java[tag=other-project]
 ----
 
+Both `service` and `project` support environment variables, such as `$\{CART_PROJECT_ID}` in this example. Use them when the value differs between environments. A variable name has letters, digits and underscores, and does not start with a digit. The service fails at start if a variable is missing, if a placeholder is not valid, or if the resulting value is empty or has leading or trailing whitespace. See xref:reference:cli/akka-cli/index.adoc[`akka service deploy -h`] for details on how to set environment variables when you deploy a service.
+
 Both `service` and `project` support `*`. For example, `service = "*", project = "*"` matches all services in all projects.
 
 The xref:operations:projects/network-policies.adoc[network policies] of both projects must also allow the request.
@@ -119,7 +121,11 @@ The pattern is matched against the component-path suffix of the caller's SPIFFE 
 `svc/<service>/<component-type>/<component-id>`. It supports segment-aware glob matching over the `/`-separated path:
 `*` matches within a single path segment, while `**` (only allowed as the final token) matches across segments. An
 exact value therefore matches a single component, a single `*` matches one path segment, and a trailing `**` matches
-everything below a prefix:
+everything below a prefix.
+
+The `spiffe` matcher supports environment variables, such as `svc/$\{CHECKOUT_SERVICE}/**`. The service fails at start if a variable is missing, or if the resulting pattern is empty or not valid.
+
+Examples:
 
 [source,java,indent=0]
 ----

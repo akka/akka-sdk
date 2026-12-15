@@ -180,6 +180,40 @@ public class TestEndpoints {
   @Acl(allow = @Acl.Matcher(service = "frontend", project = "other-project"))
   public static class TestEndpointOtherProjectAcls {}
 
+  @HttpEndpoint("env-var-acls")
+  @Acl(allow = @Acl.Matcher(service = "${ENV}-frontend", project = "${ENV2}"))
+  public static class TestEndpointEnvVarAcls {
+    @Get("/parent")
+    @Acl(deny = @Acl.Matcher(service = "${ENV}", scope = Acl.Scope.PARENT_PROJECT))
+    public String parent() {
+      return "parent";
+    }
+  }
+
+  @HttpEndpoint("missing-env-var-acl")
+  @Acl(allow = @Acl.Matcher(service = "frontend", project = "${MISSING_ENV}"))
+  public static class TestEndpointMissingEnvVarAcl {}
+
+  @HttpEndpoint("empty-env-var-acl")
+  @Acl(deny = @Acl.Matcher(service = "frontend", project = "${EMPTY_ENV}"))
+  public static class TestEndpointEmptyEnvVarAcl {}
+
+  @HttpEndpoint("env-var-spiffe-acl")
+  @Acl(allow = @Acl.Matcher(spiffe = "svc/${ENV}-checkout/**"))
+  public static class TestEndpointEnvVarSpiffeAcl {}
+
+  @HttpEndpoint("invalid-env-var-spiffe-acl")
+  @Acl(allow = @Acl.Matcher(spiffe = "svc/${GLOB_ENV}/agent"))
+  public static class TestEndpointInvalidEnvVarSpiffeAcl {}
+
+  @HttpEndpoint("blank-env-var-acl")
+  @Acl(deny = @Acl.Matcher(service = "${BLANK_ENV}"))
+  public static class TestEndpointBlankEnvVarAcl {}
+
+  @HttpEndpoint("padded-env-var-acl")
+  @Acl(deny = @Acl.Matcher(service = "${PADDED_ENV}"))
+  public static class TestEndpointPaddedEnvVarAcl {}
+
   @HttpEndpoint("invalid-acl-project")
   @Acl(allow = @Acl.Matcher(principal = Acl.Principal.INTERNET, project = "other-project"))
   public static class TestEndpointInvalidAclProject {}

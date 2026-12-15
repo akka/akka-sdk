@@ -27,6 +27,7 @@ class AclDescriptorFactorySpec extends AnyWordSpec with Matchers {
       val acl = AclDescriptorFactory
         .deriveAclOptions(
           Option(classOf[TestEndpoints.TestEndpointParentProjectAcls].getAnnotation(classOf[Acl])),
+          "test",
           isGrpc = true)
         .get
       acl.allow.collect { case p: ProjectServiceNamePattern => p.pattern } shouldBe Seq("parent-service")

@@ -74,6 +74,10 @@ public @interface Acl {
      *
      * <p>Supports glob matching, that is, * means all services in this project, or in the projects
      * that {@link #project()} matches.
+     *
+     * <p>You can use environment variables, such as {@code ${PAYMENT_SERVICE}}. The service fails
+     * at start if a variable is missing, or if the resulting name is empty or has leading or
+     * trailing whitespace.
      */
     String service() default "";
 
@@ -94,6 +98,10 @@ public @interface Acl {
      * Scope#PARENT_PROJECT} for those.
      *
      * <p>In dev mode and in the test kit, the local project has the ID {@code local}.
+     *
+     * <p>You can use environment variables, such as {@code ${PAYMENT_PROJECT_ID}}. The service
+     * fails at start if a variable is missing, or if the resulting ID is empty or has leading or
+     * trailing whitespace.
      */
     String project() default "";
 
@@ -112,6 +120,10 @@ public @interface Acl {
      * <p>Only requests from in-mesh peers carry a SPIFFE identity (internet/ingress callers never
      * match). The {@code svc/<service>} part is authenticated; the {@code
      * <component-type>/<component-id>} part is self-asserted by the calling service.
+     *
+     * <p>You can use environment variables, such as {@code svc/${CHECKOUT_SERVICE}/**}. The service
+     * fails at start if a variable is missing, or if the resulting pattern is empty, has leading or
+     * trailing whitespace, or is not valid.
      */
     String spiffe() default "";
 
