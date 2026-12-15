@@ -90,7 +90,7 @@ public class CounterKeyValueEntityTest {
     KeyValueEntityTestKit<Integer, CounterValueEntity> testKit =
         KeyValueEntityTestKit.of(ctx -> new CounterValueEntity());
     var result = testKit.method(CounterValueEntity::returnList).invoke();
-    assertThat(result.getReply()).asList().hasSize(1);
+    assertThat(result.getReply()).hasSize(1);
     assertThat(result.getReply().getFirst()).isEqualTo(new CounterValueEntity.SomeRecord("ok"));
   }
 

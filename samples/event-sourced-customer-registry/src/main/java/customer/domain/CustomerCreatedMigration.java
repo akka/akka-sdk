@@ -16,7 +16,7 @@ public class CustomerCreatedMigration extends JsonMigration {
   public JsonNode transform(int fromVersion, JsonNode json) {
     if (fromVersion == 0) {
       ObjectNode root = ((ObjectNode) json);
-      ObjectNode address = root.with("address"); // <1>
+      ObjectNode address = root.withObjectProperty("address"); // <1>
       address.set("street", root.get("street"));
       address.set("city", root.get("city"));
       root.remove("city");

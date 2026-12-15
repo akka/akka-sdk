@@ -270,8 +270,8 @@ public final class TestLedgerClient implements LedgerClient {
    * @param externalId the external id of the record
    * @param record the record to seed
    * @return this client, for chaining
-   * @throws IllegalArgumentException if the record is an evaluation record, which carries no
-   *     external id
+   * @throws IllegalArgumentException if the record is an evaluation record or a classification
+   *     record, which carry no external id
    */
   public TestLedgerClient seed(String externalId, FlowRecord record) {
     switch (record) {
@@ -280,6 +280,8 @@ public final class TestLedgerClient implements LedgerClient {
       case ActivityRecord activity -> seed(activity);
       case EvaluationRecord ignored ->
           throw new IllegalArgumentException("An evaluation record carries no external id");
+      case ClassificationRecord ignored ->
+          throw new IllegalArgumentException("A classification record carries no external id");
     }
     externalIds.put(record, externalId);
     return this;
