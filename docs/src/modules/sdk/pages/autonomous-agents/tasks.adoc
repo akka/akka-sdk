@@ -126,7 +126,9 @@ A task transitions to `FAILED` when the agent decides it cannot complete the wor
 * The task is terminal, there is no automatic retry. If the work needs to be reattempted, application code creates a new task.
 * Tasks depending on the failed task transition to `CANCELLED` automatically.
 
-Both failure paths (model decision and iteration-limit termination) emit `Notification.TaskFailed`; the recorded failure reason distinguishes them. `Notification.TaskCancelled` is emitted only for the separate `CANCELLED` state, when a task is terminated before it begins, for example by a dependency failure. The task snapshot reports the resulting status. See xref:sdk:autonomous-agents/notifications.adoc[Notifications] for the full event catalog.
+A task also transitions to `FAILED` when its agent stops while the agent works on the task. The stopped agent cancels the tasks that it had not started.
+
+Each failure path emits `Notification.TaskFailed`; the recorded failure reason distinguishes them. `Notification.TaskCancelled` is emitted only for the separate `CANCELLED` state, when a task is terminated before it begins, for example by a dependency failure or a stop of the agent. The task snapshot reports the resulting status. See xref:sdk:autonomous-agents/notifications.adoc[Notifications] for the full event catalog.
 
 == Task snapshots
 
