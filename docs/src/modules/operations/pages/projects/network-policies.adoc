@@ -21,7 +21,7 @@ To see the current network policy configuration for your project:
 akka projects network-policy get
 ----
 
-If no rules have been configured, the output looks like this:
+When Akka creates a project, the network policy has no ingress rules and one egress rule. The egress rule allows traffic to all destinations on a default list of ports for the region, such as `443` for HTTPS, `5432` for PostgreSQL and `9092` for Kafka. The output looks like this, shortened here:
 
 [source, text]
 ----
@@ -30,10 +30,21 @@ Akka Network Policy Configuration
 
 Ingress Rules: (none)
 
-Egress Rules: (none)
+Egress Rules:
+  [1]
+    Ports:
+      22/TCP
+      25/TCP
+      53/UDP
+      80/TCP
+      443/TCP
+      ...
+    To: (all)
 ----
 
-With this default configuration, no traffic beyond same-project and infrastructure traffic is allowed in or out. Once rules have been added, they are listed with a 1-based index that you use to refer to them when removing a rule:
+With this default configuration, the project allows no ingress traffic beyond same-project and infrastructure traffic. It allows egress traffic only on the ports in the default list. To reach a port outside that list, such as the port of a managed Kafka service, add an egress rule (see <<_adding_rules>>).
+
+Rules are listed with a 1-based index that you use to refer to them when removing a rule:
 
 [source, text]
 ----
@@ -50,7 +61,12 @@ Ingress Rules:
 Egress Rules:
   [1]
     Ports:
-      443/TCP
+      22/TCP
+      ...
+    To: (all)
+  [2]
+    Ports:
+      9094/TCP
     To:
       CIDR: 0.0.0.0/0
 ----
@@ -134,6 +150,8 @@ Rules are removed by their 1-based index, as shown by `akka projects network-pol
 akka projects network-policy remove ingress-rule 1
 akka projects network-policy remove egress-rule 2
 ----
+
+If you remove the egress rule that Akka created with the project, your services cannot reach the ports in the default list, unless another egress rule allows them.
 
 == Working with a network policy descriptor
 

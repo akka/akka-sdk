@@ -212,7 +212,8 @@ public class HttpEndpointTest extends TestKitSupport {
     assertThat(response.body()).isEqualTo("Here's a string to sanitize: ************************");
 
     var directUsageResult =
-        getSanitizer().sanitize("Here's a string to sanitize: sanitizesanitizesanitize");
+        getSanitizerClient()
+            .sanitize("sanitized", "Here's a string to sanitize: sanitizesanitizesanitize");
     assertThat(directUsageResult)
         .isEqualTo("Here's a string to sanitize: ************************");
   }
@@ -235,7 +236,8 @@ public class HttpEndpointTest extends TestKitSupport {
   public void classifierCycleFailsTheCallWithTheChain() {
     // "cycle-test-ensemble-a" and "cycle-test-ensemble-b" list each other, see test
     // application.conf
-    assertThatThrownBy(() -> getClassifierClient().classify("cycle-test-ensemble-a", "anything"))
+    assertThatThrownBy(
+            () -> getClassifierClient().classifyWithResult("cycle-test-ensemble-a", "anything"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
             "Classifier cycle detected: cycle-test-ensemble-a -> cycle-test-ensemble-b ->"

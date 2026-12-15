@@ -9,8 +9,10 @@ The receipt records the time, HEAD, the files changed since the run's start comm
 A Conform close keeps the /akka:conform manifest beside the receipt with the engine's verdict: the file --manifest names, or without it the manifest written from the results the last akka specify conform recorded.
 --outcome says how the run ended: ok;
 failed or stopped, with --error saying why;
-or waiting, with --question asking a person what the command needs before it runs again.
-It is required, except in the console run AKKA_RUN_ID names, where it defaults to ok.
+or waiting, with --question asking a person what the command needs before it runs again, and --experience-question naming the question of the idea's experience.yaml it asks, if it is one: an open question, whose text --question gives or quotes whole.
+Each --option is one choice the question offers, a JSON object: {"key", "text", "effect"}, where effect is send-back, with "to" (an earlier station) and "reason", or go-on;
+the answer that chooses it takes effect at once.
+--outcome is required, except in the console run AKKA_RUN_ID names, where it defaults to ok.
 The idea then waits on its owner;
 the answer is in idea show --json under questions.
 In a command the console started (AKKA_RUN_ID naming the run), only that run is closed, and only its outputs, tasks, manifest and a worse outcome are recorded: the run is left open for the console to end with the outcome of the process it started.
@@ -25,18 +27,21 @@ akka specify run close [flags]
 
 [source,text]
 ----
-      --dir string         project directory (default: current)
-      --error string       why a failed or stopped run ended
-      --file stringArray   a file or folder in the project the command produced; repeat for each; one outside the project is left out
-  -h, --help               help for close
-      --idea string        the idea holding the run (default: found by the run's id)
-      --json               print the run as JSON
-      --manifest string    the /akka:conform manifest file, a path in the project (Conform runs; default, and always in a command the console started: written from the recorded results)
-      --outcome string     how the run ended: ok, failed, stopped or waiting; required but in the console run AKKA_RUN_ID names
-      --policy string      path to an org governance policy-as-code file (policy.yaml)
-      --question string    with --outcome waiting, what the run asks a person
-      --run string         the run's id
-      --task stringArray   a task the run worked on; repeat for each
+      --dir string                   project directory (default: current)
+      --error string                 why a failed or stopped run ended
+      --experience-question string   with --question, the id of the open experience question of the idea's topic it asks, such as XQ-1; --question gives the question's text or quotes it whole; answering it settles the question in the topic's experience.yaml
+      --file stringArray             a file or folder in the project the command produced; repeat for each; one outside the project is left out
+      --gate string                  with --outcome waiting and in place of --question, the idea's review gate the run holds a phase on
+  -h, --help                         help for close
+      --idea string                  the idea holding the run (default: found by the run's id)
+      --json                         print the run as JSON
+      --manifest string              the /akka:conform manifest file, a path in the project (Conform runs; default, and always in a command the console started: written from the recorded results)
+      --option stringArray           with --question, a choice it offers as JSON: {"key","text","effect":"send-back","to","reason"} or {"key","text","effect":"go-on"}; repeat for each
+      --outcome string               how the run ended: ok, failed, stopped or waiting; required but in the console run AKKA_RUN_ID names
+      --policy string                path to an org governance policy-as-code file (policy.yaml)
+      --question string              with --outcome waiting, what the run asks a person
+      --run string                   the run's id
+      --task stringArray             a task the run worked on; repeat for each
 ----
 
 == Options inherited from parent commands
