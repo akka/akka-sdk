@@ -63,8 +63,9 @@ public class Validations {
   /**
    * Validates the {@code @Acl} matchers on the class and its methods. A {@code **} (cross-segment
    * wildcard) is only valid as the final token of a SPIFFE pattern; mirrors the runtime glob
-   * compiler in akka-runtime's {@code PrincipalMatcher.compileSegmentGlob}. A {@code scope} is only
-   * valid together with {@code service}.
+   * compiler in akka-runtime's {@code PrincipalMatcher.compileSegmentGlob}. A {@code scope} and a
+   * {@code project} are only valid together with {@code service}, and a {@code project} is not
+   * valid with the scope {@code PARENT_PROJECT}.
    *
    * @param typeDef the class to validate
    * @return a Validation result indicating success or failure
@@ -103,6 +104,14 @@ public class Validations {
       String scope = matcher.getEnumValue("scope").orElse("LOCAL");
       if (!scope.equals("LOCAL") && matcher.getStringValue("service").orElse("").isEmpty()) {
         invalid.add("@Acl.Matcher has 'scope' defined without 'service'.");
+      }
+      if (!matcher.getStringValue("project").orElse("").isEmpty()) {
+        if (matcher.getStringValue("service").orElse("").isEmpty()) {
+          invalid.add("@Acl.Matcher has 'project' defined without 'service'.");
+        }
+        if (scope.equals("PARENT_PROJECT")) {
+          invalid.add("@Acl.Matcher cannot have both 'project' and scope PARENT_PROJECT.");
+        }
       }
     }
     return invalid;

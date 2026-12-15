@@ -125,6 +125,7 @@ final class InventoryJson {
   private static String matcher(InventoryRoute.Matcher matcher) {
     List<String> entries = new ArrayList<>();
     entries.add(entry(matcher.key(), quote(matcher.value())));
+    matcher.project().ifPresent(project -> entries.add(entry("project", quote(project))));
     if (matcher.parentProject()) {
       entries.add(entry("scope", quote("PARENT_PROJECT")));
     }
