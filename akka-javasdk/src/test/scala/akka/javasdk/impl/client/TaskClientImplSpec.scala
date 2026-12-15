@@ -657,6 +657,10 @@ class TaskClientImplSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       assertNotFound(notFoundClient().failAsync("not good enough").asScala)
     }
 
+    "fail cancelAsync with NotFound" in {
+      assertNotFound(notFoundClient().cancelAsync("no longer needed").asScala)
+    }
+
     "fail resultAsync with NotFound" in {
       assertNotFound(resultFuture(notFoundClient()))
     }
