@@ -229,7 +229,7 @@ A limit that has nothing to judge is `not-judged`, with the first of these reaso
 
 A limit acts up to about two and a half hours after the traffic that crossed it. The portfolio service counts the usage of an hour about half an hour after the hour ends, and a check judges only the whole hours that the service has counted. The gateway router checks a running experiment an hour after a start or a resume and every hour after that, so the first check that judges the limits comes two or three hours after the start or the resume. The limits judge a whole hour of a step up to about three and a half hours after the step began. Before you advance, wait until the `Window` of the last check that `get` prints ends at least an hour after the current step began.
 
-Usage that arrives after the service counted its hour is added to that hour. A later check judges it while the window still holds the hour.
+When usage arrives after the service counted its hour, the service adds the usage to that hour. A later check judges it while the window still holds the hour.
 
 To see where the limits of a running or held experiment stand now:
 
