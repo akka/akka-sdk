@@ -234,6 +234,20 @@ public class TaskClientIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void createOfDeletedTaskFailsWithNotFound() {
+    var taskId = newTaskId();
+    componentClient.forTask(taskId).create(TEST_TASK.instructions("do something"));
+    componentClient.forTask(taskId).assign("reviewer@example.com");
+    componentClient.forTask(taskId).complete(TEST_TASK, new TestResult("done", 100));
+    componentClient.forTask(taskId).delete();
+
+    assertThatThrownBy(
+            () -> componentClient.forTask(taskId).create(TEST_TASK.instructions("do it again")))
+        .isInstanceOf(TaskException.NotFound.class)
+        .satisfies(ex -> assertThat(((TaskException.NotFound) ex).taskId()).isEqualTo(taskId));
+  }
+
+  @Test
   public void deleteOfTaskThatHasNotEndedFails() {
     var taskId = newTaskId();
     componentClient.forTask(taskId).create(TEST_TASK.instructions("do something"));

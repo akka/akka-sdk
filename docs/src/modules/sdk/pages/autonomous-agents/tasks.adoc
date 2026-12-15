@@ -163,7 +163,7 @@ include::example$autonomous-agent-playground/src/test/java/demo/docs/ClientApiSa
 
 Only a task that has ended can be deleted. Deleting a task that does not exist, or that was already deleted, succeeds.
 
-After a delete or an expiry, the task reads as a task that does not exist: `get`, `result`, `assign`, `complete`, `fail` and `cancel` fail with `TaskException.NotFound`. A consumer of task events gets a `TaskEvent.TaskDeleted` event for a delete and no event for an expiry. Akka removes the stored data of the task after `akka.javasdk.entity.cleanup-deleted-after`, 7 days by default. That setting applies to all entities, see xref:sdk:event-sourced-entities.adoc#_deleting_an_entity[Deleting an entity].
+After a delete or an expiry, the task reads as a task that does not exist: `create`, `get`, `result`, `assign`, `complete`, `fail` and `cancel` fail with `TaskException.NotFound`. A consumer of task events gets a `TaskEvent.TaskDeleted` event for a delete and no event for an expiry. Akka removes the stored data of the task after `akka.javasdk.entity.cleanup-deleted-after`, 7 days by default. That setting applies to all entities, see xref:sdk:event-sourced-entities.adoc#_deleting_an_entity[Deleting an entity]. After the removal, `create` with the id of the task creates a new task.
 
 A delete or an expiry removes only the task. The agents that worked on the task or delegated it keep copies of its instructions, its result and the messages that clients sent for it, in their stored state and in their session memory. The interactions that the xref:sdk:evaluators.adoc#_the_ledger_client[ledger] recorded keep them too.
 

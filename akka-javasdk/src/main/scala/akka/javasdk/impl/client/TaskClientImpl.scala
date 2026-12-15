@@ -84,7 +84,14 @@ private[javasdk] final class TaskClientImpl(
     log.debug("createTask: sending Create to entity [{}], payload contentType=[{}]", taskId, createPayload.contentType)
     runtimeComponentClients.eventSourcedEntityClient
       .send(new EntityRequest(TaskEntityComponentId, taskId, "Create", createPayload, spiMetadata))
-      .map { _ =>
+      .map { reply =>
+        // Other error replies, such as "Task already exists", keep the id as the result.
+        reply.exceptionPayload.foreach { exBytes =>
+          serializer.json.exceptionFromBytes(exBytes) match {
+            case _: TaskNotFoundCommandException => throw new TaskException.NotFound(taskId)
+            case _                               =>
+          }
+        }
         log.debug("createTask: entity [{}] created successfully", taskId)
         taskId
       }

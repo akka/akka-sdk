@@ -95,12 +95,15 @@ public final class TaskEntity extends EventSourcedEntity<TaskState, TaskEvent> {
   }
 
   /**
-   * Create the task. Fails if a task with this ID already exists, or was deleted and the runtime
-   * has not yet removed its data.
+   * Create the task. Fails if a task with this ID already exists. Fails with the not found error if
+   * the task was deleted and the runtime has not yet removed its data.
    */
   public Effect<Done> create(CreateRequest request) {
     // A persist on a deleted entity fails, so the id of a deleted task is not free.
-    if (isDeleted() || !currentState().taskId().isEmpty()) {
+    if (isDeleted()) {
+      return notFound();
+    }
+    if (!currentState().taskId().isEmpty()) {
       return effects().error("Task already exists");
     }
     var expireAfter = request.expireAfter();

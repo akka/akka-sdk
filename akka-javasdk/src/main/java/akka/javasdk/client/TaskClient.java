@@ -22,7 +22,8 @@ import java.util.concurrent.CompletionStage;
  *
  * <p>{@link #assign}, {@link #complete}, {@link #fail}, {@link #cancel}, {@link #get} and {@link
  * #result} fail with {@link akka.javasdk.agent.task.TaskException.NotFound} when the task does not
- * exist, for example because it was deleted.
+ * exist, for example because it was deleted. {@link #create} fails with it for a task that was
+ * deleted or expired, until the runtime has removed its data.
  *
  * <p>Not for user extension or instantiation, returned by the SDK component client.
  */
@@ -31,11 +32,14 @@ public interface TaskClient {
 
   /**
    * Create a task entity. The task definition provides the type, description, and instructions.
-   * Returns the task ID (the same ID this client was created with).
+   * Returns the task ID (the same ID this client was created with). If a task with this ID already
+   * exists, the existing task stays as it is and the ID is returned.
    *
    * @param task the task to create, with instructions and any attachments
    * @param <R> the result type of the task
    * @return the task ID
+   * @throws akka.javasdk.agent.task.TaskException.NotFound if the task with this ID was deleted or
+   *     expired, until the runtime has removed its data
    */
   default <R> String create(Task<R> task) {
     try {

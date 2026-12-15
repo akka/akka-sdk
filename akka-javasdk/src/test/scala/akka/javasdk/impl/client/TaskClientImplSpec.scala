@@ -237,6 +237,12 @@ class TaskClientImplSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       sentExpireAfter(TEST_TASK, Some(oneHour)) shouldBe oneHour
       sentExpireAfter(TEST_TASK, None) shouldBe null
     }
+
+    "return the id when the task already exists" in {
+      val client = createClient(new ErrorEntityClient(new CommandException("Task already exists")))
+
+      client.createAsync(TEST_TASK.instructions("do something")).asScala.futureValue shouldBe "test-task"
+    }
   }
 
   "TaskClientImpl assignAsync" should {
@@ -629,6 +635,10 @@ class TaskClientImplSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       val ex = notFound(future)
       ex.taskId() shouldBe "test-task"
       ex.reason() shouldBe "Task [test-task] does not exist"
+    }
+
+    "fail createAsync with NotFound" in {
+      assertNotFound(notFoundClient().createAsync(TEST_TASK.instructions("do something")).asScala)
     }
 
     "fail getAsync with NotFound" in {

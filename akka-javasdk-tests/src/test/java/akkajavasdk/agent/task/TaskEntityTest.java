@@ -561,11 +561,7 @@ public class TaskEntityTest {
             .method(TaskEntity::reassign)
             .invoke(new TaskEntity.ReassignRequest("agent-2", "handover")));
 
-    EventSourcedResult<Done> create =
-        testKit.method(TaskEntity::create).invoke(createRequest("research"));
-    assertThat(create.isError()).isTrue();
-    assertThat(create.getError()).isEqualTo("Task already exists");
-    assertThat(create.didPersistEvents()).isFalse();
+    assertNotFound(testKit.method(TaskEntity::create).invoke(createRequest("research")));
 
     assertThat(publishedNotifications).isEmpty();
   }
