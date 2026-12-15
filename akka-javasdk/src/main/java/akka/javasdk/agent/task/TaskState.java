@@ -41,7 +41,7 @@ public record TaskState(
   /**
    * @deprecated Use the constructor with {@code expireAfter}.
    */
-  @Deprecated(since = "3.7.3", forRemoval = true)
+  @Deprecated(since = "3.8.0", forRemoval = true)
   public TaskState(
       String taskId,
       String name,
