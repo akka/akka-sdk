@@ -419,31 +419,15 @@ public abstract class Workflow<S> {
       Transitional delete(String reason);
 
       /**
-       * Store the new state and reply without a transition.
+       * Keep the paused workflow paused, with its current pause timeout and timeout handler.
        *
-       * <p>A paused workflow stays paused and keeps its pause timeout. A workflow that has not
-       * started or has finished rejects the update with an error. A pause timeout handler must
-       * return a transition instead.
+       * <p>Only a command handler on a paused workflow may return this transition. A workflow that
+       * is not paused rejects it with an error. A pause timeout handler must return another
+       * transition.
        *
-       * @param message The payload of the reply.
-       * @param <R> The type of the message that must be returned by this call.
-       * @return A message reply.
+       * @return A transitional effect
        */
-      <R> Effect<R> thenReply(R message);
-
-      /**
-       * Store the new state and reply without a transition.
-       *
-       * <p>A paused workflow stays paused and keeps its pause timeout. A workflow that has not
-       * started or has finished rejects the update with an error. A pause timeout handler must
-       * return a transition instead.
-       *
-       * @param message The payload of the reply.
-       * @param metadata The metadata for the message.
-       * @param <R> The type of the message that must be returned by this call.
-       * @return A message reply.
-       */
-      <R> Effect<R> thenReply(R message, Metadata metadata);
+      Transitional stayPaused();
     }
   }
 

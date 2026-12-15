@@ -42,7 +42,7 @@ public class WorkflowWithPausedStateUpdate extends Workflow<WorkflowWithPausedSt
 
   public Effect<String> add(String input) {
     var state = currentState() == null ? Inputs.empty() : currentState();
-    return effects().updateState(state.with(input)).thenReply("added " + input);
+    return effects().updateState(state.with(input)).stayPaused().thenReply("added " + input);
   }
 
   public Effect<String> finish() {

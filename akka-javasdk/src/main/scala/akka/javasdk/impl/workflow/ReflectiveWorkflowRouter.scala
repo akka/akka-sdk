@@ -26,6 +26,7 @@ import akka.javasdk.impl.workflow.WorkflowEffects.DeleteTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.EndTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.NoPersistence
 import akka.javasdk.impl.workflow.WorkflowEffects.NoTransition
+import akka.javasdk.impl.workflow.WorkflowEffects.StayPausedTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.PauseTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.Persistence
 import akka.javasdk.impl.workflow.WorkflowEffects.StepTransition
@@ -274,6 +275,7 @@ class ReflectiveWorkflowRouter[S, W <: Workflow[S]](
         val pauseSetting = deferredReg.map(req => new SpiWorkflow.PauseSettings(settings.duration, req))
         new SpiWorkflow.PauseTransition(reason, pauseSetting)
       case NoTransition                   => SpiWorkflow.NoTransition
+      case StayPausedTransition           => SpiWorkflow.StayPaused
       case EndTransition(Some(reason))    => new SpiWorkflow.EndTransition(reason)
       case EndTransition(_)               => SpiWorkflow.End
       case DeleteTransition(Some(reason)) => new SpiWorkflow.DeleteTransition(reason)

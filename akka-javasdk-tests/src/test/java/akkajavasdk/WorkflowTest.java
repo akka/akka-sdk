@@ -818,7 +818,8 @@ public class WorkflowTest extends TestKitSupport {
 
     // when
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"));
+        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
+        .withMessageContaining("Stay paused is not allowed for a [NotStarted] workflow");
 
     // then
     var exception =
@@ -839,7 +840,8 @@ public class WorkflowTest extends TestKitSupport {
 
     // when
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"));
+        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
+        .withMessageContaining("Transition not allowed for a [Completed] workflow");
 
     // then
     var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
