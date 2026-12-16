@@ -26,6 +26,7 @@ Tasks can now be deleted, cancelled from the task client, and expire. A task tha
 * A `switch` over `TaskException` without a `default` branch fails compilation. Add a case for `NotFound`.
 * `get`, `result`, `assign`, `complete` and `fail` of the task client on a task id that does not exist throw `TaskException.NotFound`. Before, they threw a `CommandException`. Catch `TaskException.NotFound` instead.
 * The constructors of `TaskEntity.CreateRequest`, `TaskEvent.TaskCreated` and `TaskState` without `expireAfter` are deprecated for removal. Use the constructors with `expireAfter`.
+* A record pattern over `TaskEntity.CreateRequest`, `TaskEvent.TaskCreated` or `TaskState` fails compilation, because each has a new last component, `expireAfter`. Add a pattern for it at the end.
 
 See xref:sdk:autonomous-agents/tasks.adoc#task-retention[Task retention].
 
