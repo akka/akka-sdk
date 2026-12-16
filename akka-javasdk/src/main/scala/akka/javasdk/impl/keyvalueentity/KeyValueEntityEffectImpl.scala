@@ -116,6 +116,13 @@ private[javasdk] final class KeyValueEntityEffectImpl[S]
   }
 
   override def expireAfter(ttl: Duration): OnSuccessBuilder[S] = {
+    // OnSuccessBuilder cannot add a state update, so the primary effect is final here.
+    // Only a state update carries the TTL to the runtime: KeyValueEntityImpl sends none for a delete.
+    _primaryEffect match {
+      case _: UpdateState[_] =>
+      case DeleteEntity | NoPrimaryEffect =>
+        throw new IllegalStateException("expireAfter requires a state update in the same effect")
+    }
     _ttl = Some(ttl)
     this
   }

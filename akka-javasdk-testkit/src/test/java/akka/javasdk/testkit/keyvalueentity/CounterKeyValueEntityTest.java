@@ -129,4 +129,19 @@ public class CounterKeyValueEntityTest {
                 + " akka.javasdk.testkit.keyvalueentity.CounterValueEntity");
     assertThat(ex.getCause().getMessage()).contains("could not be decoded into");
   }
+
+  @Test
+  public void failExpireAfterWithDelete() {
+    KeyValueEntityTestKit<Integer, CounterValueEntity> testKit =
+        KeyValueEntityTestKit.of(ctx -> new CounterValueEntity());
+
+    // the test kit wraps an exception of the command handler in a RuntimeException
+    var ex =
+        assertThrows(
+            RuntimeException.class,
+            () -> testKit.method(CounterValueEntity::deleteWithExpiry).invoke());
+    assertThat(ex.getCause())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("expireAfter requires a state update in the same effect");
+  }
 }
