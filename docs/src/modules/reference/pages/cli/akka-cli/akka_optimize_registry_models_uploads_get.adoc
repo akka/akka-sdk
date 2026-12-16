@@ -1,12 +1,31 @@
-= akka optimize training curations
+= akka optimize registry models uploads get
 
-Judge raw sessions into a training dataset
+Show where a weights upload stands
+
+== Synopsis
+
+Read a weights upload: its status, which files it holds and which it lacks, what its last refused seal found in each file, and the version once it is sealed.
+Only the caller that opened an upload can read it.
+-o json prints the upload as the registry answers it.
+
+[source,shell]
+----
+akka optimize registry models uploads get UPLOAD [flags]
+----
+
+== Examples
+
+[source,shell]
+----
+  # Show an upload
+  akka optimize registry models uploads get 6369f89e5213427d98d23770112fcead
+----
 
 == Options
 
 [source,text]
 ----
-  -h, --help   help for curations
+  -h, --help   help for get
 ----
 
 == Options inherited from parent commands
@@ -34,11 +53,7 @@ Judge raw sessions into a training dataset
 
 == SEE ALSO
 
-* link:akka_optimize_training.html[akka optimize training]	 - Base models, training projects, runs, snapshots, comparisons, pipelines, evaluations, distillations, endpoints and their data
-* link:akka_optimize_training_curations_apply.html[akka optimize training curations apply]	 - Start a curation run
-* link:akka_optimize_training_curations_get.html[akka optimize training curations get]	 - Phase, counts, mean score and resulting dataset
-* link:akka_optimize_training_curations_list.html[akka optimize training curations list]	 - List curation runs
-* link:akka_optimize_training_curations_wait.html[akka optimize training curations wait]	 - Wait for a curation to finish
+* link:akka_optimize_registry_models_uploads.html[akka optimize registry models uploads]	 - Weights uploads that `registry models import` opened
 
 [discrete]
 

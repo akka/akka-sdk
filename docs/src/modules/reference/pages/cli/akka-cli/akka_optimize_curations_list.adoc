@@ -1,33 +1,43 @@
-= akka optimize training curations apply
+= akka optimize curations list
 
-Start a curation run
+List curation runs
 
 == Synopsis
 
-Judging calls a model once per extracted candidate, so a curation over a large corpus runs for as long as that many model calls take.
---wait follows it, reporting how many candidates have been judged of how many there are.
+List curation runs, newest first, with what each kept of what it extracted.
+
+--phase active lists the curations still running, and a phase name lists the curations in it.
+--search lists the curations whose ID starts with the prefix, comparing letters and digits only.
+--session lists the curations made from one session, by its whole hash, and combines with neither --phase nor --search.
+--offset and --limit page through a long list.
+Where more curations remain, the command names the --offset of the next page.
 
 [source,shell]
 ----
-akka optimize training curations apply -f FILE [flags]
+akka optimize curations list [--phase PHASE] [--search PREFIX] [--session HASH] [--offset N] [--limit N] [flags]
 ----
 
 == Examples
 
 [source,shell]
 ----
-  akka optimize training curations apply -f curation.json
-  akka optimize training curations apply -f curation.json --wait
+  # List the newest curations
+  akka optimize curations list
+
+  # Extract curation IDs using jq
+  akka optimize curations list --jq '.curations[].curationId'
 ----
 
 == Options
 
 [source,text]
 ----
-      --exit-status   exit non-zero unless it completed
-  -f, --file string   curation request; - reads stdin
-  -h, --help          help for apply
-      --wait          follow it until it finishes
+  -h, --help             help for list
+      --limit int        Number of entries on the page to print, at most 100. With --offset alone, the page holds 50
+      --offset int       Index of the first entry to return. With --offset or --limit, the list prints that one page
+      --phase string     Filter by phase. Pass 'active' to list unfinished entries ('open' is another word for it) and 'finished' to list the rest
+      --search string    Only the curations whose ID starts with this prefix, in any case
+      --session string   Only the curations made from this session, by its whole hash
 ----
 
 == Options inherited from parent commands
@@ -55,7 +65,7 @@ akka optimize training curations apply -f FILE [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_curations.html[akka optimize training curations]	 - Judge raw sessions into a training dataset
+* link:akka_optimize_curations.html[akka optimize curations]	 - Judge uploaded sessions into a training dataset
 
 [discrete]
 

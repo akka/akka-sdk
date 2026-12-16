@@ -4,7 +4,8 @@ The registry service identity
 
 == Synopsis
 
-Report the area served by the registry, the version it was built at, and how large a dataset upload it takes: one upload, one shard of an upload session, and the shards of one version.
+Report the registry service identity, dataset and model-weights upload limits, and reported weights-storage configuration.
+Older services can omit that configuration.
 The command exits non-zero when the request or credential fails.
 
 [source,shell]
