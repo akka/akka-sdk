@@ -336,7 +336,7 @@ Set it on the component client that starts the run:
 ----
 include::example$doc-snippets/src/main/java/com/example/evaluator/LedgerUsage.java[tag=external-id-call]
 ----
-<1> `withExternalId` returns a client that makes its calls with the external id. The id has at most 256 characters and must not hold the null character `U+0000`.
+<1> `withExternalId` returns a client that makes its calls with the external id. The id has at most 256 characters.
 
 The runtime writes the external id on the records of the agents that run in the call, and on the records of the calls that those agents make.
 An autonomous agent keeps the external id of the call that starts its flow. The agents that it delegates to or hands off to write the same id.

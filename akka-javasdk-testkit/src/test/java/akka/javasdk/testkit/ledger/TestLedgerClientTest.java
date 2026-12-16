@@ -392,18 +392,18 @@ public class TestLedgerClientTest {
   }
 
   @Test
-  public void listsTheLaterSeededRecordFirstWhenTimestampsAreEqual() {
+  public void listsRecordsWithEqualTimestampsByDescendingRecordId() {
     var t0 = Instant.parse("2026-01-01T00:00:00Z");
     var activity = activity("activity-1", "flow-1", t0);
     var interaction = interaction("interaction-1", "support-agent", "session-1", t0);
     var decision = decision("decision-1", "interaction-1", "session-1", t0);
     var ledger =
         TestLedgerClient.create()
-            .seed("call-1", activity)
+            .seed("call-1", decision)
             .seed("call-1", interaction)
-            .seed("call-1", decision);
+            .seed("call-1", activity);
 
-    assertEquals(List.of(decision, interaction, activity), ledger.getExternalIdRecords("call-1"));
+    assertEquals(List.of(interaction, decision, activity), ledger.getExternalIdRecords("call-1"));
   }
 
   @Test

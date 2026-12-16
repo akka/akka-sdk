@@ -306,8 +306,8 @@ public final class TestLedgerClient implements LedgerClient {
 
   /**
    * The seeded records with the given external id, newest first by their timestamp, at most the 100
-   * newest. Of two records with the same timestamp, the record that was seeded later comes first.
-   * See {@link #seed(String, FlowRecord)}.
+   * newest. Two records with the same timestamp come in descending order of their record id. See
+   * {@link #seed(String, FlowRecord)}.
    */
   @Override
   public List<FlowRecord> getExternalIdRecords(String externalId) {
@@ -318,7 +318,9 @@ public final class TestLedgerClient implements LedgerClient {
     return seeded.stream()
         .filter(record -> externalId.equals(externalIds.get(record)))
         .sorted(
-            Comparator.comparing(FlowRecord::timestamp).thenComparing(seedOrder::get).reversed())
+            Comparator.comparing(FlowRecord::timestamp)
+                .thenComparing(FlowRecord::recordId)
+                .reversed())
         .limit(EXTERNAL_ID_READ_LIMIT)
         .toList();
   }

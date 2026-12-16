@@ -474,6 +474,16 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       val interaction = spiInteractionRecord()
       val activity = spiActivityRecord(new SpiLedger.ActivityEvent.TaskAssigned("task-1"))
       val decision = spiGuardrailDecisionRecord(controlId = None, toolCall = None)
+      val classification = new SpiLedger.ClassificationRecord(
+        classificationId = "classification-1",
+        classifierComponentId = "sentiment-classifier",
+        label = Some("positive"),
+        score = Some(0.9),
+        confidence = Some(0.8),
+        attributes = Map.empty,
+        flowId = Some("flow-1"),
+        evaluationId = None,
+        timestamp = Instant.EPOCH)
       val reads = mutable.ArrayBuffer.empty[(String, Option[Instant], Int)]
       val spiClient = new EmptySpiLedgerClient {
         override def getExternalIdRecords(
@@ -481,12 +491,13 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
             from: Option[Instant],
             limit: Int): Future[Seq[SpiLedger.FlowRecord]] = {
           reads += ((externalId, from, limit))
-          Future.successful(Seq(decision, activity, interaction))
+          Future.successful(Seq(classification, decision, activity, interaction))
         }
       }
       val client = new LedgerClientImpl(spiClient, ExecutionContext.parasitic)
 
       val expected = Seq(
+        LedgerClientImpl.toClassificationRecord(classification),
         LedgerClientImpl.toGuardrailDecisionRecord(decision),
         LedgerClientImpl.toActivityRecord(activity),
         LedgerClientImpl.toInteractionRecord(interaction))

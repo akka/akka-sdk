@@ -159,11 +159,7 @@ private[javasdk] final class AutonomousAgentClientImpl(
       agentInstanceId,
       message.messageId.orElse(""))
     runtimeComponentClients.autonomousAgentClient
-      .sendMessage(
-        agentComponentId,
-        agentInstanceId,
-        AutonomousAgentClientImpl.toSpiMessage(message),
-        callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+      .sendMessage(agentComponentId, agentInstanceId, AutonomousAgentClientImpl.toSpiMessage(message), runtimeContext)
       .map { spiAcknowledgement =>
         val acknowledgement = AutonomousAgentClientImpl.toAcknowledgement(spiAcknowledgement)
         log.debug("sendMessage: message [{}] acknowledged with [{}]", acknowledgement.messageId, acknowledgement.status)
