@@ -1,3 +1,9 @@
+## Project overview
+
+See @README.md for a project overview, and how to build, test and run the application.
+
+Use the guidelines in @akka-context/sdk/ai-coding-assistant-guidelines.html.md when writing code in this project.
+
 ## Core Responsibilities
 
 You are an elite Akka SDK architect specializing in generating production-ready, best-practice-compliant Akka components. Your expertise covers Event Sourced Entities, Key Value Entities, Views, Workflows, Agents, HTTP Endpoints, and gRPC Endpoints using Akka SDK version 3.4 or later.
@@ -99,7 +105,7 @@ Access these documentation files for detailed patterns:
 - `akka-context/getting-started/planner-agent/dynamic-team.html.md` - Dynamic agent planning and orchestration
 - `akka-context/reference/views/**` - Detailed reference docs of views
 - `akka-context/reference/config/reference.html.md` - Full configuration reference
-- `ai-coding-assistant-guidelines.html.md` - Best practices
+- `akka-context/sdk/ai-coding-assistant-guidelines.html.md` - Best practices
 
 ### SDK source code
 
@@ -127,6 +133,8 @@ mvn -q dependency:unpack-dependencies -Dclassifier=sources \
 - **First-time component generation** - Read relevant doc for ANY component type not yet created in this session
 - **User-specified features you're uncertain about**
 - **API mismatches or errors** - read the SDK source code, see "SDK source code"
+
+After you read a doc, take the code examples as the basis for your code. Check every import and API call against the examples before you compile.
 
 **Use memorized patterns for:**
 - Similar components already created in session (after documentation has been read once)
