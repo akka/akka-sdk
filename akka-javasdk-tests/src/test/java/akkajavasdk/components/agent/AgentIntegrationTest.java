@@ -12,7 +12,10 @@ import akka.javasdk.CommandException;
 import akka.javasdk.DependencyProvider;
 import akka.javasdk.agent.Agent;
 import akka.javasdk.agent.AgentRegistry;
+import akka.javasdk.agent.Decision;
 import akka.javasdk.agent.Guardrail;
+import akka.javasdk.agent.Guardrail.PriorDecision;
+import akka.javasdk.agent.Guardrail.PriorDecision.Boundary;
 import akka.javasdk.agent.MessageContent;
 import akka.javasdk.agent.ToolCallGuardrail;
 import akka.javasdk.ledger.ToolCall;
@@ -28,6 +31,7 @@ import akkajavasdk.components.mcp.TestMcpEndpoint;
 import akkajavasdk.protocol.SerializationTestProtos.SimpleMessage;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -81,6 +85,7 @@ public class AgentIntegrationTest extends TestKitSupport {
         .withModelProvider(ModelCallJailbreakTestAgent.class, testModelProvider)
         .withModelProvider(ModelCallJailbreakReportOnlyTestAgent.class, testModelProvider)
         .withModelProvider(NonBlockingGuardrailsTestAgent.class, testModelProvider)
+        .withModelProvider(PriorDecisionsTestAgent.class, testModelProvider)
         .withModelProvider(MixedGuardrailsTestAgent.class, testModelProvider)
         .withModelProvider(ToolCallGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(McpToolCallGuardrailTestAgent.class, testModelProvider)
@@ -930,6 +935,70 @@ public class AgentIntegrationTest extends TestKitSupport {
     assertThat(result.response()).isEqualTo("Today is 2025-01-01");
     assertThat(RecordingModelCallGuard.newMessageTypesBySession.get(sessionId))
         .containsExactly(List.of("UserMessage"), List.of("ToolCallResponse"));
+  }
+
+  @Test
+  public void shouldPassPriorDecisionsToEachGuardrail() {
+    // given
+    testModelProvider
+        .whenMessage(s -> s.equals("what day is it?"))
+        .reply(new ToolInvocationRequest("PriorDecisionsTestAgent_getDateOfToday", ""));
+    testModelProvider
+        .whenToolResult(result -> result.content().equals("2025-01-01"))
+        .thenReply(result -> new AiResponse("Today is " + result.content()));
+
+    // when
+    var sessionId = newSessionId();
+    var result =
+        componentClient
+            .forAgent()
+            .inSession(sessionId)
+            .method(PriorDecisionsTestAgent::ask)
+            .invoke("what day is it?");
+
+    // then
+    assertThat(result.response()).isEqualTo("Today is 2025-01-01");
+
+    var evaluations = PriorDecisionsRecorder.evaluationsBySession.get(sessionId);
+    assertThat(evaluations)
+        .extracting(PriorDecisionsRecorder.Evaluation::boundary)
+        .containsExactly(
+            Boundary.BEFORE_MODEL_CALL,
+            Boundary.BEFORE_TOOL_CALL,
+            Boundary.BEFORE_MODEL_CALL,
+            Boundary.BEFORE_AGENT_RESPONSE);
+
+    var toolCallId = evaluations.get(1).toolCallId().orElseThrow();
+    assertThat(toolCallId).isNotBlank();
+
+    var modelDecision =
+        new PriorDecision(
+            "prior-model",
+            "PROMPT_INJECTION",
+            Boundary.BEFORE_MODEL_CALL,
+            new Decision.Allow(),
+            false,
+            Optional.empty());
+    var toolDecision =
+        new PriorDecision(
+            "prior-tool",
+            "TOOL_POLICY",
+            Boundary.BEFORE_TOOL_CALL,
+            new Decision.Allow(),
+            false,
+            Optional.of(
+                new PriorDecision.ToolCall(
+                    toolCallId,
+                    "PriorDecisionsTestAgent_getDateOfToday",
+                    new ToolCallGuardrail.ToolOrigin.FunctionTool())));
+
+    assertThat(evaluations)
+        .extracting(PriorDecisionsRecorder.Evaluation::priorDecisions)
+        .containsExactly(
+            List.of(),
+            List.of(modelDecision),
+            List.of(modelDecision, toolDecision),
+            List.of(modelDecision, toolDecision, modelDecision));
   }
 
   @Test

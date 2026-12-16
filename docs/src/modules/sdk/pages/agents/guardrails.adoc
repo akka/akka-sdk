@@ -141,6 +141,61 @@ For an MCP tool, `toolName()` returns the name of the tool on the MCP server.
 If the `RemoteMcpTools` has a `ToolInterceptor`, the runtime evaluates the guardrail after `interceptRequest`.
 The guardrail then sees the arguments that the interceptor returns.
 
+== Prior decisions
+
+The `CallContext` of each guardrail interface has a `priorDecisions()` method. It returns the history of the interaction: the decisions that guardrails made at earlier evaluation points.
+An interaction is one agent request, or one iteration of an autonomous agent. Each iteration starts with an empty history.
+An evaluation point is one model call, one tool call, or one agent response.
+An agent response ends the interaction, so the history holds no agent response decisions.
+
+Each decision is a link:{attachmentsdir}/api/akka/javasdk/agent/Guardrail.PriorDecision.html[`Guardrail.PriorDecision`] with the guardrail name, the category, the evaluation point, the `Decision`, the `report-only` setting, and the tool call, if any.
+
+A message can be harmless alone and harmful together with another message.
+For example, one tool returns a diagnosis without a name.
+The user message or a second tool result holds the name of the patient.
+This guardrail stores its labels in the reason of its `Allow` decisions.
+It denies the model call when the labels together identify a patient:
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/guardrail/ReidentificationGuard.java[ReidentificationGuard.java]
+----
+include::example$doc-snippets/src/main/java/com/example/guardrail/ReidentificationGuard.java[tag=prior-decisions]
+----
+<1> Read the name of the xref:sdk:agents/classifiers.adoc[classifier] from the guardrail's configuration. The classifier labels a text as `identity`, `diagnosis`, or neither.
+<2> Collect the labels from the reasons of the earlier `Allow` decisions of this guardrail.
+<3> Classify the messages that are new to this model call: the user message, or the tool results.
+<4> Deny the model call when the labels hold both an identity and a diagnosis.
+<5> Return `Decision.Allow` with the labels as the reason. The guardrail reads them on the next model call.
+
+Set the classifier in the guardrail's configuration:
+
+[source,conf,indent=0]
+.src/main/resources/application.conf
+----
+akka.javasdk.agent.guardrails {
+  "reidentification guard" {
+    class = "com.example.guardrail.ReidentificationGuard"
+    agents = ["planner-agent"]
+    category = PII
+    classifier = "patient-data"
+  }
+}
+----
+
+The history holds all decisions: `Allow`, `Deny`, and `Fail`. It includes the decisions of guardrails with `report-only = true` or `fail-mode = fail-open`.
+A `Deny` from a guardrail with `report-only = false` ends the interaction. A `Fail` from such a guardrail with `fail-mode = fail-closed` also ends it.
+A `Deny` in the history therefore comes from a guardrail with `report-only = true`.
+
+The order of the history is as follows:
+
+* The oldest evaluation point is first.
+* The runtime sorts the decisions of one evaluation point by guardrail name.
+* The decisions of tool calls in the same model reply follow the order of the calls in that reply.
+
+The runtime evaluates all guardrails of one evaluation point concurrently, so a guardrail does not see decisions of its own evaluation point.
+The runtime also runs the tool calls of one model reply concurrently, so a guardrail does not see decisions of the other tool calls in the same reply.
+It sees the decisions of earlier model calls and of earlier rounds of tool calls.
+
 == Configuring guardrails
 
 You enable guardrails in configuration, so you can enforce at deployment time that certain guardrails are always active.
@@ -270,6 +325,29 @@ Here, it is using predefined examples of jailbreak prompts in `guardrail/jailbre
 You can use this for other things than jailbreak attempt detection.
 
 == Testing
+
+=== Testing a guardrail in isolation
+
+Use link:{attachmentsdir}/testkit/akka/javasdk/testkit/GuardrailTestKit.html[`GuardrailTestKit`] to call the `decide` method of a guardrail directly.
+`GuardrailTestKit.guardrailContext` builds the `GuardrailContext` for the constructor.
+`modelCall()`, `toolCall`, and `agentResponse` return builders of a `CallContext`.
+Each builder has default values, and its `with` methods replace them.
+
+This test checks the `ReidentificationGuard` from <<Prior decisions>>:
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/test/java/com/example/guardrail/ReidentificationGuardIntegrationTest.java[ReidentificationGuardIntegrationTest.java]
+----
+include::example$doc-snippets/src/test/java/com/example/guardrail/ReidentificationGuardIntegrationTest.java[tag=test]
+----
+<1> Build the guardrail with its name, its config section, and a classifier client. `getClassifierClient()` comes from `TestKitSupport` and uses the classifiers configured for the test.
+<2> Call `decide` for the first model call. The classifier labels the user message as `identity`.
+<3> Build the decision of the first model call as a `PriorDecision`.
+<4> The tool result in the second model call holds a diagnosis. With the `identity` label from the prior decision, the guardrail denies the call.
+
+A guardrail that does not use a classifier needs no `TestKitSupport`. Build its context with `GuardrailTestKit.guardrailContext(name, config)` in a plain JUnit test.
+
+=== Testing a guardrail in an agent
 
 Guardrails run in integration tests the same way they run in production. Configure the guardrail in `src/test/resources/application.conf`, run the agent with `TestKitSupport`, and use a `TestModelProvider` to produce text that triggers or passes the guardrail. A denied interaction surfaces as a `GuardrailException`, which the agent handles as shown in <<Handling a denied interaction>>.
 
