@@ -87,6 +87,11 @@
   "cli": {
     "releases": [
       {
+        "version": "3.0.88",
+        "releasedAt": "2026-12-16T07:04:54Z",
+        "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html#cli-3-0-88"
+      },
+      {
         "version": "3.0.87",
         "releasedAt": "2026-12-09T01:21:27Z",
         "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html"
