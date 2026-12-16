@@ -331,7 +331,7 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
           externalId: String,
           from: Option[Instant],
           limit: Int): Future[Seq[SpiLedger.FlowRecord]] =
-        Future.successful(Seq.empty)
+        Future.successful(flowPage.records)
     }
     new LedgerClientImpl(spiLedgerClient, ExecutionContext.parasitic)
   }

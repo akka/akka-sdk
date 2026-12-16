@@ -83,7 +83,13 @@ private[javasdk] final case class ComponentClientImpl(
   override def forView(): ViewClient = ViewClientImpl(runtimeComponentClients.viewClient, serializer, callMetadata)
 
   override def forAgent(): AgentClient =
-    AgentClientImpl(runtimeComponentClients.agentClient, serializer, callMetadata, agentClassById, sessionId = "")
+    AgentClientImpl(
+      runtimeComponentClients.agentClient,
+      serializer,
+      callMetadata,
+      agentClassById,
+      sessionId = "",
+      telemetryContext)
 
   override def forAutonomousAgent[T <: AutonomousAgent](agentClass: Class[T], agentId: String): AutonomousAgentClient =
     if (agentId eq null) throw new NullPointerException("Autonomous agent id is null")
@@ -95,7 +101,8 @@ private[javasdk] final case class ComponentClientImpl(
         runtimeComponentClients,
         agentCapabilityConverter,
         serializer,
-        callMetadata)
+        callMetadata,
+        telemetryContext)
 
   override def forTask(taskId: String): TaskClient =
     if (taskId eq null) throw new NullPointerException("Task ID is null")

@@ -146,6 +146,18 @@ private[javasdk] final class LedgerClientImpl(spiLedgerClient: SpiLedgerClient, 
       .getFlowRecords(flowId, fromPosition, limit = LedgerClientImpl.ListLimit)
       .map(LedgerClientImpl.toFlowPage)
       .asJava
+
+  override def getExternalIdRecords(externalId: String): util.List[FlowRecord] =
+    try getExternalIdRecordsAsync(externalId).toCompletableFuture.join()
+    catch {
+      case e: CompletionException => throw ErrorHandling.unwrapCompletionException(e)
+    }
+
+  override def getExternalIdRecordsAsync(externalId: String): CompletionStage[util.List[FlowRecord]] =
+    spiLedgerClient
+      .getExternalIdRecords(externalId, from = None, limit = LedgerClientImpl.ListLimit)
+      .map(_.flatMap(LedgerClientImpl.toFlowRecord).asJava)
+      .asJava
 }
 
 /**

@@ -40,6 +40,8 @@ import akka.runtime.sdk.spi.SpiAutonomousAgent.{ Notification => SpiNotification
 import akka.runtime.sdk.spi.{ ComponentClients => RuntimeComponentClients }
 import akka.stream.Materializer
 import akka.stream.javadsl.Source
+import io.opentelemetry.api.baggage.Baggage
+import io.opentelemetry.context.{ Context => OtelContext }
 import org.slf4j.LoggerFactory
 
 /**
@@ -52,8 +54,31 @@ private[javasdk] final class AutonomousAgentClientImpl(
     runtimeComponentClients: RuntimeComponentClients,
     agentCapabilityConverter: Option[CapabilityConverter],
     serializer: Serializer,
-    callMetadata: Option[Metadata])(implicit ec: ExecutionContext, system: ActorSystem[_])
+    callMetadata: Option[Metadata],
+    telemetryContext: Option[OtelContext],
+    externalIdContext: Option[OtelContext] = None)(implicit ec: ExecutionContext, system: ActorSystem[_])
     extends AutonomousAgentClient {
+
+  // The trace context of the call, with the external id of the call as its only baggage.
+  private[client] val runtimeContext: Option[OtelContext] = {
+    val traceContext = callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context)
+    externalIdContext.orElse(telemetryContext).flatMap(ExternalId.get).fold(traceContext) { id =>
+      val baggage = Baggage.builder().put(ExternalId.BaggageKey, id).build()
+      Some(traceContext.getOrElse(OtelContext.root()).`with`(baggage))
+    }
+  }
+
+  override def withExternalId(externalId: String): AutonomousAgentClient =
+    new AutonomousAgentClientImpl(
+      agentInstanceId,
+      agentComponentId,
+      runtimeComponentClients,
+      agentCapabilityConverter,
+      serializer,
+      callMetadata,
+      telemetryContext,
+      // telemetryContext stays the context of the incoming request, so a later call replaces this external id.
+      Some(ExternalId.set(telemetryContext, externalId)))
 
   private val log = LoggerFactory.getLogger(classOf[AutonomousAgentClientImpl])
 
@@ -79,12 +104,7 @@ private[javasdk] final class AutonomousAgentClientImpl(
           agentInstanceId)
 
         runtimeComponentClients.autonomousAgentClient
-          .assignTask(
-            agentComponentId,
-            agentInstanceId,
-            taskId,
-            stopWhenDone = true,
-            callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+          .assignTask(agentComponentId, agentInstanceId, taskId, stopWhenDone = true, runtimeContext)
           .map { _ =>
             log.debug("runSingleTask: AssignTask ack for task [{}], returning id [{}]", taskId, agentInstanceId)
             taskId
@@ -104,12 +124,7 @@ private[javasdk] final class AutonomousAgentClientImpl(
       .foldLeft(Future.successful(Done.done())) { (prev, taskId) =>
         prev.flatMap { _ =>
           runtimeComponentClients.autonomousAgentClient
-            .assignTask(
-              agentComponentId,
-              agentInstanceId,
-              taskId,
-              stopWhenDone = false,
-              callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+            .assignTask(agentComponentId, agentInstanceId, taskId, stopWhenDone = false, runtimeContext)
         }
       }
       .asJava
@@ -154,11 +169,7 @@ private[javasdk] final class AutonomousAgentClientImpl(
       agentInstanceId,
       message.messageId.orElse(""))
     runtimeComponentClients.autonomousAgentClient
-      .sendMessage(
-        agentComponentId,
-        agentInstanceId,
-        AutonomousAgentClientImpl.toSpiMessage(message),
-        callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+      .sendMessage(agentComponentId, agentInstanceId, AutonomousAgentClientImpl.toSpiMessage(message), runtimeContext)
       .map { spiAcknowledgement =>
         val acknowledgement = AutonomousAgentClientImpl.toAcknowledgement(spiAcknowledgement)
         log.debug("sendMessage: message [{}] acknowledged with [{}]", acknowledgement.messageId, acknowledgement.status)
@@ -170,29 +181,21 @@ private[javasdk] final class AutonomousAgentClientImpl(
   override def suspendAsync(reason: String): CompletionStage[Done] = {
     log.debug("suspend: agent [{}] instance [{}] reason [{}]", agentComponentId, agentInstanceId, reason)
     runtimeComponentClients.autonomousAgentClient
-      .suspend(
-        agentComponentId,
-        agentInstanceId,
-        Option(reason),
-        callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+      .suspend(agentComponentId, agentInstanceId, Option(reason), runtimeContext)
       .asJava
   }
 
   override def resumeAsync(): CompletionStage[Done] = {
     log.debug("resume: agent [{}] instance [{}]", agentComponentId, agentInstanceId)
     runtimeComponentClients.autonomousAgentClient
-      .resume(agentComponentId, agentInstanceId, callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+      .resume(agentComponentId, agentInstanceId, runtimeContext)
       .asJava
   }
 
   override def terminateAsync(reason: String): CompletionStage[Done] = {
     log.debug("terminate: agent [{}] instance [{}] reason [{}]", agentComponentId, agentInstanceId, reason)
     runtimeComponentClients.autonomousAgentClient
-      .terminate(
-        agentComponentId,
-        agentInstanceId,
-        Option(reason),
-        callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context))
+      .terminate(agentComponentId, agentInstanceId, Option(reason), runtimeContext)
       .asJava
   }
 
