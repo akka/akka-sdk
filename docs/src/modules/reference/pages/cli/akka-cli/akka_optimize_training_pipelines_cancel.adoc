@@ -7,10 +7,13 @@ Cancel an active training pipeline
 Cancel an active training pipeline and terminate its running stage.
 
 Compute resources provisioned by the active stage are released.
-Curation stages cannot be cancelled directly and run to completion.
+A curate stage's cancellation is delivered asynchronously and can remain pending while its refinery is unavailable.
+A model call or dataset registration already executing may finish first.
 
 The command returns immediately after the cancellation request is accepted.
 Use "training pipelines wait" to monitor until the pipeline reaches the CANCELLED phase.
+Use "training pipelines get" to inspect curation cancellation delivery;
+the pipeline's terminal phase does not imply acknowledgement.
 
 [source,shell]
 ----

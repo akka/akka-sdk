@@ -6,14 +6,15 @@ List endpoints
 
 List one page of endpoints, newest first, or oldest first with --order oldest.
 
-MODELS is how many models one endpoint serves.
+MODELS is how many models one endpoint has attached, with "+ base" where only adapters are attached and the base model is listed beside them.
 An endpoint that is AWAITING_CAPACITY is queued behind other work for its devices.
 Use --project to list the endpoints one training project brought up, named by its name or ID.
 
 --phase active lists the endpoints that have not failed or been taken down, --phase open is another word for it, and --phase finished lists the rest.
 --base-model takes the repository an endpoint loads, and --model takes a model it serves, as NS/NAME, which matches every version of the model, or NS/NAME:vN.
 --search takes the start of an endpoint ID and compares letters and digits alone, so a UUID prefix matches with or without its dashes.
---project, --phase, --base-model and --model each take a comma-separated list of values, any of which match, such as --phase ready,failed.
+--endpoint-id takes whole endpoint IDs.
+--endpoint-id, --project, --phase, --base-model and --model each take a comma-separated list of values, any of which match, such as --phase ready,failed.
 Each takes at most 8 values.
 The filters combine.
 
@@ -60,6 +61,7 @@ akka optimize training endpoints list [flags]
 ----
       --archived string[="true"]   Include the endpoints of archived training projects, or with --archived=only list them alone
       --base-model string          List only the endpoints that load these base models, by repository, comma-separated
+      --endpoint-id string         List only the endpoints with these whole IDs, comma-separated
   -h, --help                       help for list
       --limit int                  Number of entries on the page to print, at most 100. With --offset alone, the page holds 50
       --model string               List only the endpoints serving these models, as NS/NAME for every version or NS/NAME:vN, comma-separated

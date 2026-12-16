@@ -20,7 +20,7 @@ To drive the model from an application or a test script, use "endpoints proxy", 
 If the endpoint serves one model, that model is used.
 If it serves several, choose one with --model.
 The value may be the displayed model name (including a shortened adapter) or the model's registry reference, NS/NAME:vN, as "endpoints get" shows it.
---model also takes the endpoint's base model repository, as "endpoints get" shows it on the Base model line, where only adapters are attached.
+Where only adapters are attached, --model also takes the base model, which "endpoints get" lists as "base model, not attached".
 The base model answers with no adapter and no instructions, so the same input can be compared with and without an adapter.
 
 Use --tools to offer tools to the model.

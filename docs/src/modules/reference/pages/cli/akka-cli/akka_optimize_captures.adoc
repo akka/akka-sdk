@@ -1,6 +1,6 @@
 = akka optimize captures
 
-Captured exchanges, raw or normalized, read from files
+Captured exchanges, raw or normalized, and uploaded conversation sessions
 
 == Synopsis
 
@@ -11,6 +11,9 @@ list and show read files and talk to no service, so they need no URL and no toke
 
 download fetches captures from the capture refinery into a directory.
 It needs the refinery's address, REFINERY_URL, and a token, as every command that calls a service does.
+
+`sessions` holds conversation corpora uploaded to the capture refinery.
+`curations` judges a session into a training dataset.
 
 == Options
 
@@ -47,6 +50,7 @@ It needs the refinery's address, REFINERY_URL, and a token, as every command tha
 * link:akka_optimize.html[akka optimize]	 - Own your intelligence: cost, models, training and routing
 * link:akka_optimize_captures_download.html[akka optimize captures download]	 - Save captures from the capture refinery into a directory
 * link:akka_optimize_captures_list.html[akka optimize captures list]	 - Every exchange captured in a directory, newest first
+* link:akka_optimize_captures_sessions.html[akka optimize captures sessions]	 - Raw conversation corpora
 * link:akka_optimize_captures_show.html[akka optimize captures show]	 - One capture, raw or normalized, read forward
 
 [discrete]
