@@ -1,17 +1,19 @@
-= akka optimize training curations get
+= akka optimize captures sessions create
 
-Phase, counts, mean score and resulting dataset
+Upload a raw conversation corpus
 
 [source,shell]
 ----
-akka optimize training curations get ID [flags]
+akka optimize captures sessions create -f CORPUS --source SOURCE [flags]
 ----
 
 == Options
 
 [source,text]
 ----
-  -h, --help   help for get
+  -f, --file string     corpus to upload
+  -h, --help            help for create
+      --source string   oasst1, otel or canonical
 ----
 
 == Options inherited from parent commands
@@ -39,7 +41,7 @@ akka optimize training curations get ID [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_curations.html[akka optimize training curations]	 - Judge raw sessions into a training dataset
+* link:akka_optimize_captures_sessions.html[akka optimize captures sessions]	 - Raw conversation corpora
 
 [discrete]
 

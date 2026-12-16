@@ -1,12 +1,12 @@
-= akka optimize training curations
+= akka optimize captures sessions
 
-Judge raw sessions into a training dataset
+Raw conversation corpora
 
 == Options
 
 [source,text]
 ----
-  -h, --help   help for curations
+  -h, --help   help for sessions
 ----
 
 == Options inherited from parent commands
@@ -34,10 +34,10 @@ Judge raw sessions into a training dataset
 
 == SEE ALSO
 
-* link:akka_optimize_training.html[akka optimize training]	 - Base models, training projects, runs, snapshots, comparisons, pipelines, evaluations, distillations, endpoints and their data
-* link:akka_optimize_training_curations_apply.html[akka optimize training curations apply]	 - Start a curation run
-* link:akka_optimize_training_curations_get.html[akka optimize training curations get]	 - Phase, counts, mean score and resulting dataset
-* link:akka_optimize_training_curations_wait.html[akka optimize training curations wait]	 - Wait for a curation to finish
+* link:akka_optimize_captures.html[akka optimize captures]	 - Captured exchanges, raw or normalized, and uploaded conversation sessions
+* link:akka_optimize_captures_sessions_create.html[akka optimize captures sessions create]	 - Upload a raw conversation corpus
+* link:akka_optimize_captures_sessions_lines.html[akka optimize captures sessions lines]	 - Print the recorded conversations of one session
+* link:akka_optimize_captures_sessions_list.html[akka optimize captures sessions list]	 - List uploaded sessions
 
 [discrete]
 

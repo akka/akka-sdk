@@ -1,19 +1,24 @@
-= akka optimize training sessions create
+= akka optimize use-cases manifests history
 
-Upload a raw conversation corpus
+Every deploy, undeploy and canary change, oldest first
+
+== Synopsis
+
+One line per change to the deployment, with who made it.
+A deploy can end a running canary, so the canary changes and the deploys are listed together.
+
+The history can lag a write by a moment.
 
 [source,shell]
 ----
-akka optimize training sessions create -f CORPUS --source SOURCE [flags]
+akka optimize use-cases manifests history [flags]
 ----
 
 == Options
 
 [source,text]
 ----
-  -f, --file string     corpus to upload
-  -h, --help            help for create
-      --source string   oasst1, otel or canonical
+  -h, --help   help for history
 ----
 
 == Options inherited from parent commands
@@ -41,7 +46,7 @@ akka optimize training sessions create -f CORPUS --source SOURCE [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_sessions.html[akka optimize training sessions]	 - Raw conversation corpora
+* link:akka_optimize_use-cases_manifests.html[akka optimize use-cases manifests]	 - Frozen use-case sets, and which one is routing
 
 [discrete]
 

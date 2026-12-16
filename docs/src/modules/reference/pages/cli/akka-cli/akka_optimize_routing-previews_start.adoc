@@ -1,33 +1,42 @@
-= akka optimize training curations apply
+= akka optimize routing-previews start
 
-Start a curation run
+Preview a draft of one ruleset over recorded traffic
 
 == Synopsis
 
-Judging calls a model once per extracted candidate, so a curation over a large corpus runs for as long as that many model calls take.
---wait follows it, reporting how many candidates have been judged of how many there are.
+Start a preview of a draft of one ruleset over a period, and print the run.
+
+The draft is a ruleset document as `rulesets apply -f` reads it, for a ruleset in force or a new one.
+The period is by when the gateway shipped each capture: --from inclusive, --to exclusive.
+--to defaults to a minute before now, which leaves room for a clock ahead of the service's, and --from to 24 hours before --to.
+
+--sample-percent reads that percent of the period's exchanges, chosen by exchange id, so two previews of the same period at the same percent read the same exchanges.
 
 [source,shell]
 ----
-akka optimize training curations apply -f FILE [flags]
+akka optimize routing-previews start --ruleset NAME --draft FILE [flags]
 ----
 
 == Examples
 
 [source,shell]
 ----
-  akka optimize training curations apply -f curation.json
-  akka optimize training curations apply -f curation.json --wait
+  akka optimize routing-previews start --ruleset optimize --draft optimize.yaml --watch
+  akka optimize routing-previews start --ruleset optimize --draft optimize.yaml \
+      --from 2026-11-16T09:00:00Z --to 2026-11-17T09:00:00Z --sample-percent 10
 ----
 
 == Options
 
 [source,text]
 ----
-      --exit-status   exit non-zero unless it completed
-  -f, --file string   curation request; - reads stdin
-  -h, --help          help for apply
-      --wait          follow it until it finishes
+      --draft string           the draft ruleset document; - reads stdin
+      --from string            start of the period, an RFC 3339 instant, inclusive; 24 hours before --to by default
+  -h, --help                   help for start
+      --ruleset string         the ruleset the draft is for
+      --sample-percent float   the percent of the period's exchanges to read, more than 0 and at most 100 (default 100)
+      --to string              end of the period, an RFC 3339 instant, exclusive; a minute before now by default
+      --watch                  read the preview every 2 seconds until it ends, then print it
 ----
 
 == Options inherited from parent commands
@@ -55,7 +64,7 @@ akka optimize training curations apply -f FILE [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_curations.html[akka optimize training curations]	 - Judge raw sessions into a training dataset
+* link:akka_optimize_routing-previews.html[akka optimize routing-previews]	 - See what a draft ruleset would change in traffic the gateway already served
 
 [discrete]
 

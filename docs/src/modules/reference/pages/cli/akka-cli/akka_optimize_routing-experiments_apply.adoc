@@ -1,12 +1,26 @@
-= akka optimize training sessions
+= akka optimize routing-experiments apply
 
-Raw conversation corpora
+Create a draft, or replace one that has not started
+
+== Synopsis
+
+The document names the target, either {"useCase": LABEL} or {"ruleset", "match", "priority", "baseline"}, the candidate, and optionally the steps, limits, windowHours, onCrossed, origin and technique.
+A draft that could not start is refused with the reason its start would get.
+A name is never used twice.
+
+[source,shell]
+----
+akka optimize routing-experiments apply NAME -f FILE [flags]
+----
 
 == Options
 
 [source,text]
 ----
-  -h, --help   help for sessions
+      --create-only          only create; refused when an experiment of that name exists
+  -f, --file string          document to send; - reads stdin
+  -h, --help                 help for apply
+      --if-revision string   only write if the experiment is still at this revision
 ----
 
 == Options inherited from parent commands
@@ -34,8 +48,7 @@ Raw conversation corpora
 
 == SEE ALSO
 
-* link:akka_optimize_training.html[akka optimize training]	 - Base models, training projects, runs, snapshots, comparisons, pipelines, evaluations, distillations, endpoints and their data
-* link:akka_optimize_training_sessions_create.html[akka optimize training sessions create]	 - Upload a raw conversation corpus
+* link:akka_optimize_routing-experiments.html[akka optimize routing-experiments]	 - Run a canary as a record of steps, limits and who did what
 
 [discrete]
 

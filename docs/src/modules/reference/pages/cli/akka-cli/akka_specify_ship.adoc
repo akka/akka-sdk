@@ -15,6 +15,7 @@ In enforced mode, a ship that fails them stops there: the review-time and releas
 An active waiver satisfies the precondition the same way it satisfies any other condition.
 
 Ship steps are shown but NOT executed unless --execute is passed.
+Without --execute nothing is written: not the project's screens, and not the idea's hand-over, even when no ship steps are defined.
 
 [source,shell]
 ----
@@ -25,10 +26,12 @@ akka specify ship <review|release> [directory] [flags]
 
 [source,text]
 ----
-      --dir string      project directory (default: current directory or positional arg)
-      --execute         actually run the ship steps (default: dry run)
-  -h, --help            help for ship
-      --policy string   path to an org governance policy-as-code file (policy.yaml)
+      --dir string           project directory (default: current directory or positional arg)
+      --execute              actually run the ship steps (default: dry run)
+  -h, --help                 help for ship
+      --idea string          with release, the idea the release ships (default: the one a branch named for it is on)
+      --policy string        path to an org governance policy-as-code file (policy.yaml)
+      --service-url string   base URL of the running service for the live-service conditions (default: the service the local runtime runs from the project directory)
 ----
 
 == Options inherited from parent commands

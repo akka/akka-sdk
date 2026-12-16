@@ -12,7 +12,7 @@ Each plan submission starts a new training run.
 Submitting an identical plan starts a distinct run for that configuration.
 
 A run commits snapshots as it trains.
-"snapshots" lists them, and "branch" submits a child run from one source snapshot with a budget of additional optimizer updates.
+"snapshots" lists them, and "branch" submits a child run from one source snapshot with a budget of additional training steps.
 "sweep" submits one child run for each point of a parameter grid from a single source snapshot, and can score the source against the resulting fan.
 "branches" lists direct child runs, "tree" displays descendants across all generations, and "ancestry" traces a run back to its root.
 

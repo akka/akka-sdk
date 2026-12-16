@@ -20,9 +20,14 @@ Without it, or with 0, you see every example.
 --offset skips that many matching examples, counted from the first in the split, and pages with --limit.
 A page says how many examples match.
 
+--order worst sorts a page by score from the lowest, and --order best from the highest.
+Examples that score alike keep their split order, and the unscored and then the ungraded examples follow the scored ones.
+A sorted read needs --limit, starts at the first example in that order, and pages with --offset.
+While an evaluation runs, an example graded or rescored between the service's two reads of the answers is left out, so a page can come back short.
+
 [source,shell]
 ----
-akka optimize training evaluations predictions EVALUATION [--offset N] [--limit N] [--result RESULT,...] [--below SCORE] [flags]
+akka optimize training evaluations predictions EVALUATION [--offset N] [--limit N] [--result RESULT,...] [--below SCORE] [--order index|worst|best] [flags]
 ----
 
 == Examples
@@ -40,6 +45,10 @@ akka optimize training evaluations predictions EVALUATION [--offset N] [--limit 
 
   # Display the examples a judge scored below 0.5
   akka optimize training evaluations predictions 9c2e4b7a1d63f085 --below 0.5
+
+  # Display the 20 lowest-scoring incorrect examples, then the unscored ones
+  akka optimize training evaluations predictions 9c2e4b7a1d63f085 \
+    --order worst --result incorrect,unscored --limit 20
 ----
 
 == Options
@@ -48,8 +57,9 @@ akka optimize training evaluations predictions EVALUATION [--offset N] [--limit 
 ----
       --below float      Display only the examples scoring below this threshold
   -h, --help             help for predictions
-      --limit int        Display at most this many examples, up to 200: the last examples answered so far, or with --offset a page; 0 displays every example
-      --offset int       Skip this many matching examples, counted from the first in the split
+      --limit int        Display at most this many examples, up to 200: the last examples answered so far, or with --offset or a sorting --order a page; 0 displays every example
+      --offset int       Skip this many matching examples, counted from the first in the split or in the --order
+      --order string     Display the examples in split order (index, the default), lowest score first (worst) or highest score first (best); worst and best need --limit
       --result strings   Display only the examples with these results: correct, incorrect, unscored, ungraded
 ----
 
