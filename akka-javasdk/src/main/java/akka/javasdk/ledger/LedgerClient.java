@@ -248,8 +248,12 @@ public interface LedgerClient {
    * Fetch the records that carry the given {@code externalId}, newest first. The records are the
    * {@link InteractionRecord}s, the {@link ActivityRecord}s, the {@link GuardrailDecisionRecord}s
    * and the {@link ClassificationRecord}s of the runs that a caller started with {@link
-   * akka.javasdk.client.ComponentClient#withExternalId(String)}. No {@link EvaluationRecord} is
-   * returned. At most the 100 newest records are returned.
+   * akka.javasdk.client.AgentClientInSession#withExternalId(String)} or {@link
+   * akka.javasdk.client.AutonomousAgentClient#withExternalId(String)}. No {@link EvaluationRecord}
+   * is returned.
+   *
+   * <p>At most the 100 newest records are returned. A list of 100 records can leave out older
+   * records, and this read cannot fetch them.
    *
    * <p>Blocks the calling thread until the records have been fetched. Safe to call on a virtual
    * thread. Use {@link #getExternalIdRecordsAsync(String)} for the non-blocking variant.

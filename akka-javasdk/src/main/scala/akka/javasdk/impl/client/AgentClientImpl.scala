@@ -31,6 +31,7 @@ import akka.runtime.sdk.spi.AgentRequest
 import akka.runtime.sdk.spi.AgentType
 import akka.runtime.sdk.spi.BytesPayload
 import akka.runtime.sdk.spi.{ AgentClient => RuntimeAgentClient }
+import io.opentelemetry.context.{ Context => OtelContext }
 
 /**
  * INTERNAL API
@@ -67,7 +68,8 @@ private[javasdk] final case class AgentClientImpl(
     serializer: Serializer,
     callMetadata: Option[Metadata],
     agentClassById: Map[String, Class[Agent]],
-    sessionId: String)(implicit val executionContext: ExecutionContext, system: ActorSystem[_])
+    sessionId: String,
+    telemetryContext: Option[OtelContext])(implicit val executionContext: ExecutionContext, system: ActorSystem[_])
     extends AgentClient
     with AgentClientInSession {
   import AgentClientImpl.validateAndExtractAgentMethodProperties
@@ -75,7 +77,12 @@ private[javasdk] final case class AgentClientImpl(
   override def inSession(sessionId: String): AgentClientInSession = {
     if ((sessionId eq null) || sessionId.trim.isBlank)
       throw new IllegalArgumentException("sessionId must be defined")
-    AgentClientImpl(agentClient, serializer, callMetadata, agentClassById, sessionId)
+    AgentClientImpl(agentClient, serializer, callMetadata, agentClassById, sessionId, telemetryContext)
+  }
+
+  override def withExternalId(externalId: String): AgentClientInSession = {
+    val context = ExternalId.set(telemetryContext, externalId)
+    copy(callMetadata = Some(MetadataImpl.Empty.withTelemetryContext(context)), telemetryContext = Some(context))
   }
 
   override def method[T, R](methodRef: function.Function[T, Agent.Effect[R]]): AgentMethodRef[R] =

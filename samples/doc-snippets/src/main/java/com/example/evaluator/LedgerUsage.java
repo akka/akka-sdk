@@ -56,9 +56,9 @@ public class LedgerUsage {
   String summarizeForCall(ComponentClient componentClient, String callId, String document) {
     // tag::external-id-call[]
     String summary = componentClient
-      .withExternalId(callId) // <1>
       .forAgent()
       .inSession(callId)
+      .withExternalId(callId) // <1>
       .method(DocumentSummarizer::summarize)
       .invoke(new DocumentSummarizer.Request(document, ""));
     // end::external-id-call[]

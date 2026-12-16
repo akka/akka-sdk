@@ -59,16 +59,23 @@ private[javasdk] final class AutonomousAgentClientImpl(
     extends AutonomousAgentClient {
 
   // The trace context of the call, with the external id of the call as its only baggage.
-  private val runtimeContext: Option[OtelContext] = {
+  private[client] val runtimeContext: Option[OtelContext] = {
     val traceContext = callMetadata.flatMap(_.asInstanceOf[MetadataImpl].context)
-    val externalId = telemetryContext.flatMap { context =>
-      Option(Baggage.fromContext(context).getEntryValue(ComponentClientImpl.ExternalIdBaggageKey))
-    }
-    externalId.fold(traceContext) { id =>
-      val baggage = Baggage.builder().put(ComponentClientImpl.ExternalIdBaggageKey, id).build()
+    telemetryContext.flatMap(ExternalId.get).fold(traceContext) { id =>
+      val baggage = Baggage.builder().put(ExternalId.BaggageKey, id).build()
       Some(traceContext.getOrElse(OtelContext.root()).`with`(baggage))
     }
   }
+
+  override def withExternalId(externalId: String): AutonomousAgentClient =
+    new AutonomousAgentClientImpl(
+      agentInstanceId,
+      agentComponentId,
+      runtimeComponentClients,
+      agentCapabilityConverter,
+      serializer,
+      callMetadata,
+      Some(ExternalId.set(telemetryContext, externalId)))
 
   private val log = LoggerFactory.getLogger(classOf[AutonomousAgentClientImpl])
 

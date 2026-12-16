@@ -29,6 +29,27 @@ import java.util.concurrent.CompletionStage;
 public interface AutonomousAgentClient {
 
   /**
+   * Set the external id of the calls that the returned client makes. Use an id of another system,
+   * such as the id of a phone call, to find the records of a run later.
+   *
+   * <p>The agent keeps the external id of the call that starts its flow. The runtime writes that id
+   * on the ledger records of the flow, and on the records of the agents that this agent delegates
+   * to or hands off to. A later call does not change the external id of the agent, and an agent
+   * whose flow started without an external id stays without one. Read the records with {@link
+   * akka.javasdk.ledger.LedgerClient#getExternalIdRecords(String)}.
+   *
+   * <p>An external id that the incoming request already carries stays in place. The returned client
+   * then makes its calls with that id.
+   *
+   * @param externalId the external id, at most 256 characters and without the null character U+0000
+   * @return a client that makes its calls with the external id
+   * @throws IllegalArgumentException if the external id is empty, is longer than 256 characters or
+   *     holds the null character U+0000
+   * @throws NullPointerException if {@code externalId} is null
+   */
+  AutonomousAgentClient withExternalId(String externalId);
+
+  /**
    * Create a task, assign it to a fresh agent instance, and automatically stop the agent when done.
    * Each call starts an independent agent instance. Returns the task ID for later status checks via
    * {@link TaskClient}.

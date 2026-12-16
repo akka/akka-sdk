@@ -50,4 +50,23 @@ public interface AgentClientInSession {
    * @param <R> the return type of the call
    */
   <A1, R> DynamicMethodRef<A1, R> dynamicCall(String agentId);
+
+  /**
+   * Set the external id of the calls that the returned client makes. Use an id of another system,
+   * such as the id of a phone call, to find the records of a run later.
+   *
+   * <p>The runtime writes the external id on the ledger records of the agent that runs in the call,
+   * and on the records of the calls that this agent makes. Read the records with {@link
+   * akka.javasdk.ledger.LedgerClient#getExternalIdRecords(String)}.
+   *
+   * <p>An external id that the incoming request already carries stays in place. The returned client
+   * then makes its calls with that id.
+   *
+   * @param externalId the external id, at most 256 characters and without the null character U+0000
+   * @return a client that makes its calls with the external id
+   * @throws IllegalArgumentException if the external id is empty, is longer than 256 characters or
+   *     holds the null character U+0000
+   * @throws NullPointerException if {@code externalId} is null
+   */
+  AgentClientInSession withExternalId(String externalId);
 }

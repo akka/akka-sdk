@@ -30,21 +30,7 @@ import akka.javasdk.impl.serialization.Serializer
 import akka.runtime.sdk.spi.SpiEvaluationClient
 import akka.runtime.sdk.spi.{ ComponentClients => RuntimeComponentClients }
 import akka.stream.Materializer
-import io.opentelemetry.api.baggage.Baggage
 import io.opentelemetry.context.{ Context => OtelContext }
-
-/**
- * INTERNAL API
- */
-@InternalApi
-private[javasdk] object ComponentClientImpl {
-
-  /** The baggage key that carries the external id to the runtime. */
-  val ExternalIdBaggageKey = "akka.external.id"
-
-  /** The longest external id that the runtime lists ledger records by. */
-  val MaxExternalIdLength = 256
-}
 
 /**
  * Note: new instance per call since it includes call metadata
@@ -97,7 +83,13 @@ private[javasdk] final case class ComponentClientImpl(
   override def forView(): ViewClient = ViewClientImpl(runtimeComponentClients.viewClient, serializer, callMetadata)
 
   override def forAgent(): AgentClient =
-    AgentClientImpl(runtimeComponentClients.agentClient, serializer, callMetadata, agentClassById, sessionId = "")
+    AgentClientImpl(
+      runtimeComponentClients.agentClient,
+      serializer,
+      callMetadata,
+      agentClassById,
+      sessionId = "",
+      telemetryContext)
 
   override def forAutonomousAgent[T <: AutonomousAgent](agentClass: Class[T], agentId: String): AutonomousAgentClient =
     if (agentId eq null) throw new NullPointerException("Autonomous agent id is null")
@@ -128,22 +120,6 @@ private[javasdk] final case class ComponentClientImpl(
     if (evaluatorComponentId.isEmpty)
       throw new IllegalArgumentException(s"Evaluator [${evaluatorClass.getName}] has no component id")
     new EvaluatorClientImpl(evaluatorComponentId, evaluationClient, telemetryContext)
-  }
-
-  override def withExternalId(externalId: String): ComponentClient = {
-    if (externalId eq null) throw new NullPointerException("External id is null")
-    if (externalId.isEmpty) throw new IllegalArgumentException("Empty external id not allowed")
-    if (externalId.length > ComponentClientImpl.MaxExternalIdLength)
-      throw new IllegalArgumentException(
-        s"External id is longer than ${ComponentClientImpl.MaxExternalIdLength} characters")
-    if (externalId.indexOf('\u0000') >= 0)
-      throw new IllegalArgumentException("External id with the null character U+0000 not allowed")
-    val context = telemetryContext.getOrElse(OtelContext.root())
-    val baggage = Baggage.fromContext(context)
-    if (baggage.getEntryValue(ComponentClientImpl.ExternalIdBaggageKey) ne null) this
-    else
-      copy(telemetryContext =
-        Some(context.`with`(baggage.toBuilder.put(ComponentClientImpl.ExternalIdBaggageKey, externalId).build())))
   }
 
 }

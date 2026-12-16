@@ -44,9 +44,9 @@ public class LedgerExternalIdIntegrationTest extends TestKitSupport {
 
     var withExternalId =
         componentClient
-            .withExternalId(externalId)
             .forAgent()
             .inSession(UUID.randomUUID().toString())
+            .withExternalId(externalId)
             .method(SomeAgent::mapLlmResponse)
             .withDetailedReply()
             .invoke("hello");
@@ -89,8 +89,8 @@ public class LedgerExternalIdIntegrationTest extends TestKitSupport {
     var externalId = "call-" + UUID.randomUUID();
     var taskId =
         componentClient
-            .withExternalId(externalId)
             .forAutonomousAgent(CoordinatorAgent.class, UUID.randomUUID().toString())
+            .withExternalId(externalId)
             .runSingleTask(TestTasks.RESEARCH.instructions("Research quantum computing"));
 
     Awaitility.await()
