@@ -81,8 +81,9 @@ private[javasdk] final case class AgentClientImpl(
   }
 
   override def withExternalId(externalId: String): AgentClientInSession = {
+    // telemetryContext stays the context of the incoming request, so a later call replaces this external id.
     val context = ExternalId.set(telemetryContext, externalId)
-    copy(callMetadata = Some(MetadataImpl.Empty.withTelemetryContext(context)), telemetryContext = Some(context))
+    copy(callMetadata = Some(MetadataImpl.Empty.withTelemetryContext(context)))
   }
 
   override def method[T, R](methodRef: function.Function[T, Agent.Effect[R]]): AgentMethodRef[R] =

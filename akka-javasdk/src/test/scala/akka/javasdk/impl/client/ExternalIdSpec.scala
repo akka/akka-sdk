@@ -72,6 +72,19 @@ class ExternalIdSpec extends AnyWordSpec with Matchers with OptionValues {
       baggageHeader(agentClient(Some(context)).withExternalId("call-2")).value shouldBe "akka.external.id=call-1"
     }
 
+    "replace the external id of an earlier call" in {
+      val client = agentClient(None).withExternalId("call-1").withExternalId("call-2")
+
+      baggageHeader(client).value shouldBe "akka.external.id=call-2"
+    }
+
+    "keep an external id that the telemetry context already carries on a second call" in {
+      val context = OtelContext.root().`with`(Baggage.builder().put("akka.external.id", "call-1").build())
+      val client = agentClient(Some(context)).withExternalId("call-2").withExternalId("call-3")
+
+      baggageHeader(client).value shouldBe "akka.external.id=call-1"
+    }
+
     "leave the client it is called on without an external id" in {
       val client = agentClient(None)
       client.withExternalId("call-1")
@@ -90,6 +103,19 @@ class ExternalIdSpec extends AnyWordSpec with Matchers with OptionValues {
       val context = OtelContext.root().`with`(Baggage.builder().put("akka.external.id", "call-1").build())
 
       runtimeExternalId(autonomousAgentClient(Some(context)).withExternalId("call-2")).value shouldBe "call-1"
+    }
+
+    "replace the external id of an earlier call" in {
+      val client = autonomousAgentClient(None).withExternalId("call-1").withExternalId("call-2")
+
+      runtimeExternalId(client).value shouldBe "call-2"
+    }
+
+    "keep an external id that the telemetry context already carries on a second call" in {
+      val context = OtelContext.root().`with`(Baggage.builder().put("akka.external.id", "call-1").build())
+      val client = autonomousAgentClient(Some(context)).withExternalId("call-2").withExternalId("call-3")
+
+      runtimeExternalId(client).value shouldBe "call-1"
     }
 
     "leave the client it is called on without an external id" in {
