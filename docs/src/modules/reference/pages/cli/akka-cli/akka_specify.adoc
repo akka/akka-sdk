@@ -39,6 +39,7 @@ Use 'akka specify init' to create a new project with all the resources needed fo
 * link:akka_specify_conditions.html[akka specify conditions]	 - [Incubating] Write, list, and graduate the conditions a tool derived;
 add, change, remove and approve the project's own.
 * link:akka_specify_conform.html[akka specify conform]	 - Evaluate exit conditions and report the engine verdict.
+* link:akka_specify_discover.html[akka specify discover]	 - [Incubating] Show a topic's discovery plan, and run it once confirmed.
 * link:akka_specify_docs.html[akka specify docs]	 - Show where the generated project documentation is, and optionally open it.
 * link:akka_specify_experience.html[akka specify experience]	 - [Incubating] Show the experience standard: the company's rules and the project's own.
 * link:akka_specify_extension.html[akka specify extension]	 - [Incubating] Verify an auditor or a probe against the extension contract.

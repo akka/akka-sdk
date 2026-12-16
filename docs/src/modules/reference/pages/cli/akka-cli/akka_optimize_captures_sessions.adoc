@@ -1,19 +1,12 @@
-= akka optimize training sessions create
+= akka optimize captures sessions
 
-Upload a raw conversation corpus
-
-[source,shell]
-----
-akka optimize training sessions create -f CORPUS --source SOURCE [flags]
-----
+Raw conversation corpora
 
 == Options
 
 [source,text]
 ----
-  -f, --file string     corpus to upload
-  -h, --help            help for create
-      --source string   oasst1, otel or canonical
+  -h, --help   help for sessions
 ----
 
 == Options inherited from parent commands
@@ -41,7 +34,10 @@ akka optimize training sessions create -f CORPUS --source SOURCE [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_sessions.html[akka optimize training sessions]	 - Raw conversation corpora
+* link:akka_optimize_captures.html[akka optimize captures]	 - Captured exchanges, raw or normalized, and uploaded conversation sessions
+* link:akka_optimize_captures_sessions_create.html[akka optimize captures sessions create]	 - Upload a raw conversation corpus
+* link:akka_optimize_captures_sessions_lines.html[akka optimize captures sessions lines]	 - Print the recorded conversations of one session
+* link:akka_optimize_captures_sessions_list.html[akka optimize captures sessions list]	 - List uploaded sessions
 
 [discrete]
 

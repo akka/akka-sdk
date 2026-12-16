@@ -10,6 +10,8 @@ For a version registered from a training run's snapshot, Snapshot names that sna
 The version keeps its own copy of the weights, so a swept snapshot does not affect it.
 The version a run finishes with records no source snapshot;
 "training runs get" names the save it is.
+For an adapter, Merged lists each merge of it with its base, in the serving projects where you may get models.
+A merge is read whole with "training models merges get MERGE".
 -o json is the registry's record alone.
 
 The registry records no scores.
