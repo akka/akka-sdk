@@ -12,6 +12,11 @@ Current versions
 
 == December 2026
 
+* [[cli-3-0-88]]Akka CLI 3.0.88
+- Local console improvements
+- Akka Specify / Optimize improvements
+- Bug fixes
+
 * [[sdk-3-7-4]]https://github.com/akka/akka-sdk/releases/tag/v3.7.4[Akka SDK 3.7.4,window="new"]
 - Runtime 1.7.9
 - **Breaking change**: `FlowRecord` has a new kind, `ClassificationRecord`, and `EvaluationRecord` has a new component, `flowId`, see xref:reference:migration-guide.adoc#flow-record-changes[Changes to FlowRecord]
