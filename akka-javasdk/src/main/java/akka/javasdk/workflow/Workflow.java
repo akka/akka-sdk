@@ -992,6 +992,12 @@ public abstract class Workflow<S> {
       Optional<T> failoverStepInput,
       Optional<StepHandler> stepHandler) {
 
+    public RecoverStrategy {
+      if (failoverStepName == null || failoverStepName.isBlank()) {
+        throw new IllegalArgumentException("failoverStepName is null or blank");
+      }
+    }
+
     public record RecoveryInput<I>(
         int maxRetries, String stepName, akka.japi.function.Function2<?, I, StepEffect> lambda)
         implements WithInput<I, RecoverStrategy<I>> {
