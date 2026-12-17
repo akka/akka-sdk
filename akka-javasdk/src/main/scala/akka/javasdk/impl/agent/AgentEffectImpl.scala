@@ -58,7 +58,7 @@ private[javasdk] object BaseAgentEffectBuilder {
 
   sealed trait SystemMessage
   final case class ConstantSystemMessage(message: String) extends SystemMessage
-  final case class TemplateSystemMessage(templateId: String, args: Object*) extends SystemMessage
+  final case class TemplateSystemMessage(templateId: String, args: Seq[AnyRef]) extends SystemMessage
 
   final case class RequestModel(
       modelProvider: ModelProvider,
@@ -167,11 +167,13 @@ private[javasdk] final class BaseAgentEffectBuilder[Reply]
   }
 
   override def systemMessageFromTemplate(templateId: String): Builder = {
-    updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId)))
+    updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId, Seq.empty)))
     this
   }
 
   override def systemMessageFromTemplate(templateId: String, args: Object*): Builder = {
+    // A null array from Java arrives here as a null Seq.
+    require(args ne null, "systemMessageFromTemplate args must not be null")
     updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId, args)))
     this
   }
