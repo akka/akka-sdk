@@ -455,18 +455,6 @@ service:
 
 The workload identity pool provider must trust the issuer of the Akka region. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and for the access of the service to Google Cloud resources.
 
-A gRPC server of `GrpcClientProvider.grpcClientForServer` takes the same `auth` block, with the `host` of the Google Cloud API, such as `storage.googleapis.com`. Some Google Cloud gRPC APIs also need a routing header, which your code sets on the call. Cloud Storage needs the bucket in `x-goog-request-params`. Without it the call fails with `INVALID_ARGUMENT`, after Google accepted the credentials.
-
-[source,java,indent=0]
-----
-var bucket = "projects/_/buckets/<bucket-name>";
-var object = grpcClientProvider
-    .grpcClientForServer(StorageClient.class, "storage")
-    .getObject()
-    .addHeader("x-goog-request-params", "bucket=" + bucket)
-    .invoke(GetObjectRequest.newBuilder().setBucket(bucket).setObject("<object-name>").build());
-----
-
 ==== Rules for an access token from a token endpoint
 
 * The service does not start when the token is not mounted. A local run has no workload identity token, so use another type there. See xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity].
