@@ -8,6 +8,7 @@ import akka.javasdk.annotations.Acl
 import akka.javasdk.impl.http.TestEndpoints
 import akka.runtime.sdk.spi.DeploymentInfo
 import akka.runtime.sdk.spi.ProjectServiceNamePattern
+import akka.runtime.sdk.spi.ServiceNamePattern
 import com.google.rpc.Code
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -32,6 +33,24 @@ class AclDescriptorFactorySpec extends AnyWordSpec with Matchers {
         .get
       acl.allow.collect { case p: ProjectServiceNamePattern => p.pattern } shouldBe Seq("parent-service")
       acl.denyGrpcCode shouldBe Some(Code.PERMISSION_DENIED)
+    }
+
+    "replace env vars in ACL rules for gRPC and other callers, and report the location" in {
+      def derive(clazz: Class[_], isGrpc: Boolean) =
+        AclDescriptorFactory.deriveAclOptions(Option(clazz.getAnnotation(classOf[Acl])), "my-location", isGrpc)
+
+      Seq(true, false).foreach { isGrpc =>
+        derive(classOf[TestEndpoints.TestEndpointEnvVarAcls], isGrpc).get.allow
+          .collect { case p: ServiceNamePattern => p.pattern -> p.project } shouldBe Seq(
+          "value1-frontend" -> Some("value2"))
+
+        intercept[IllegalArgumentException] {
+          derive(classOf[TestEndpoints.TestEndpointMissingEnvVarAcl], isGrpc)
+        }.getMessage should include("in [my-location]")
+        intercept[IllegalArgumentException] {
+          derive(classOf[TestEndpoints.TestEndpointEmptyEnvVarAcl], isGrpc)
+        }.getMessage should include("in [my-location]")
+      }
     }
 
     "find PARENT_PROJECT rules at class and method level" in {

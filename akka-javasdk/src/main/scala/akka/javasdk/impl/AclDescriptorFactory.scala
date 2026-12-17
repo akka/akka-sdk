@@ -47,7 +47,8 @@ private[impl] object AclDescriptorFactory {
       throw new IllegalArgumentException(invalidAnnotationUsage)
     // Same rule the compile-time/runtime validation framework applies (Validations.isValidSpiffePattern) and that
     // the runtime glob compiler enforces: `**` is only valid as the final token. Checked here too so a pattern that
-    // somehow slipped past validation still fails when the service descriptor is built.
+    // slipped past validation still fails when the service descriptor is built. An env var can change the pattern, so
+    // it is checked again after replacement.
     if (matcher.spiffe().nonEmpty)
       checkSpiffePattern(matcher.spiffe())
     if (matcher.scope() != Acl.Scope.LOCAL && matcher.service().isEmpty)
@@ -130,6 +131,11 @@ private[impl] object AclDescriptorFactory {
     if (resolved != resolved.strip())
       throw new IllegalArgumentException(
         s"The $kind has leading or trailing whitespace after replacing env vars in [$value] in [$location].")
+    // replacement runs once, so a value that contains a placeholder would stay unresolved and match nothing
+    if (resolved.contains("${"))
+      throw new IllegalArgumentException(
+        s"The $kind contains a placeholder after replacing env vars in [$value] in [$location]. " +
+        "The value of an env var must not contain ${.")
     resolved
   }
 

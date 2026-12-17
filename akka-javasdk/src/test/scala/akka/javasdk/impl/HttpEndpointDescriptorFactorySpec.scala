@@ -320,6 +320,33 @@ class HttpEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers {
       }.getMessage should include("leading or trailing whitespace after replacing env vars in [${PADDED_ENV}]")
     }
 
+    "fail on literal blank or padded ACL values" in {
+      Seq(
+        classOf[http.TestEndpoints.TestEndpointLiteralPaddedAcl],
+        classOf[http.TestEndpoints.TestEndpointLiteralBlankAcl],
+        classOf[http.TestEndpoints.TestEndpointDefaultMatcherAcl]).foreach { endpoint =>
+        intercept[IllegalArgumentException] {
+          HttpEndpointDescriptorFactory(endpoint, _ => null)
+        }.getMessage should (include("Empty ACL service").or(include("leading or trailing whitespace")))
+      }
+    }
+
+    "fail on an ACL env var value that contains a placeholder" in {
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointNestedEnvVarAcl], _ => null)
+      }.getMessage should include("contains a placeholder after replacing env vars in [${NESTED_ENV}]")
+    }
+
+    "replace env vars in bearer token issuers and reject invalid placeholders" in {
+      val descriptor =
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointJwtIssuerEnvVar], _ => null)
+      descriptor.componentOptions.jwtOpt.get.bearerTokenIssuers shouldBe List("value1-issuer", "b")
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointJwtIssuerInvalidPlaceholder], _ => null)
+      }.getMessage should (include("bearer token issuer [${bad-name}]") and include("TestEndpointJwtIssuerInvalid"))
+    }
+
     "throw error if annotations are not valid" in {
       assertThrows[IllegalArgumentException] {
         HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointInvalidAcl], _ => null)

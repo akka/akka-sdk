@@ -210,6 +210,32 @@ public class TestEndpoints {
   @Acl(deny = @Acl.Matcher(service = "${BLANK_ENV}"))
   public static class TestEndpointBlankEnvVarAcl {}
 
+  @HttpEndpoint("nested-env-var-acl")
+  @Acl(deny = @Acl.Matcher(service = "${NESTED_ENV}"))
+  public static class TestEndpointNestedEnvVarAcl {}
+
+  @HttpEndpoint("literal-padded-acl")
+  @Acl(deny = @Acl.Matcher(service = " frontend"))
+  public static class TestEndpointLiteralPaddedAcl {}
+
+  @HttpEndpoint("literal-blank-acl")
+  @Acl(deny = @Acl.Matcher(service = " "))
+  public static class TestEndpointLiteralBlankAcl {}
+
+  @HttpEndpoint("default-matcher-acl")
+  @Acl(deny = @Acl.Matcher())
+  public static class TestEndpointDefaultMatcherAcl {}
+
+  @HttpEndpoint("jwt-issuer-env-var")
+  @JWT(
+      validate = JWT.JwtMethodMode.BEARER_TOKEN,
+      bearerTokenIssuers = {"${ENV}-issuer", "b"})
+  public static class TestEndpointJwtIssuerEnvVar {}
+
+  @HttpEndpoint("jwt-issuer-invalid-placeholder")
+  @JWT(validate = JWT.JwtMethodMode.BEARER_TOKEN, bearerTokenIssuers = "${bad-name}")
+  public static class TestEndpointJwtIssuerInvalidPlaceholder {}
+
   @HttpEndpoint("padded-env-var-acl")
   @Acl(deny = @Acl.Matcher(service = "${PADDED_ENV}"))
   public static class TestEndpointPaddedEnvVarAcl {}

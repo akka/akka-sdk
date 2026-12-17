@@ -77,7 +77,7 @@ public @interface Acl {
      *
      * <p>You can use environment variables, such as {@code ${PAYMENT_SERVICE}}. The service fails
      * at start if a variable is missing, or if the resulting name is empty or has leading or
-     * trailing whitespace.
+     * trailing whitespace, or contains a placeholder.
      */
     String service() default "";
 
@@ -101,7 +101,7 @@ public @interface Acl {
      *
      * <p>You can use environment variables, such as {@code ${PAYMENT_PROJECT_ID}}. The service
      * fails at start if a variable is missing, or if the resulting ID is empty or has leading or
-     * trailing whitespace.
+     * trailing whitespace, or contains a placeholder.
      */
     String project() default "";
 
@@ -123,7 +123,7 @@ public @interface Acl {
      *
      * <p>You can use environment variables, such as {@code svc/${CHECKOUT_SERVICE}/**}. The service
      * fails at start if a variable is missing, or if the resulting pattern is empty, has leading or
-     * trailing whitespace, or is not valid.
+     * trailing whitespace, contains a placeholder, or is not valid.
      */
     String spiffe() default "";
 

@@ -102,7 +102,7 @@ By default, a `service` matcher matches only services in the same project. To ma
 include::example$doc-snippets/src/main/java/com/example/acl/UserEndpoint.java[tag=other-project]
 ----
 
-Both `service` and `project` support environment variables, such as `$\{CART_PROJECT_ID}` in this example. Use them when the value differs between environments. A variable name has letters, digits and underscores, and does not start with a digit. The service fails at start if a variable is missing, if a placeholder is not valid, or if the resulting value is empty or has leading or trailing whitespace. See xref:reference:cli/akka-cli/index.adoc[`akka service deploy -h`] for details on how to set environment variables when you deploy a service.
+Both `service` and `project` support environment variables, such as `$\{CART_PROJECT_ID}` in this example. Use them when the value differs between environments. A variable name has letters, digits and underscores, and does not start with a digit. The service fails at start if a variable is missing, if a placeholder is not valid, or if the resulting value is empty, has leading or trailing whitespace or contains a placeholder. See xref:reference:cli/akka-cli/index.adoc[`akka service deploy -h`] for details on how to set environment variables when you deploy a service.
 
 Both `service` and `project` support `*`. For example, `service = "*", project = "*"` matches all services in all projects.
 
