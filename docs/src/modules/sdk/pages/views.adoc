@@ -2,7 +2,7 @@
 
 include::ROOT:partial$include.adoc[]
 
-image:ROOT:view.png[View,width=100,float=left] Views allow you to access multiple entities or retrieve entities by attributes other than their _entity id_. You can create Views for different access patterns, optimized by specific queries, or combine multiple queries into a single View.
+image:ROOT:view.png[View,width=100,float=left] Views allow you to access multiple entities or retrieve entities by attributes other than their _entity id_. One View can serve several queries over the same rows, such as customers by name and customers by email. Prefer one View with several queries to several Views of the same rows. Akka updates each View separately for every change of its source, so one View has fewer updates than several.
 
 Views can be defined from any of the following:
 
