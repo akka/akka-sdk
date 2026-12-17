@@ -135,6 +135,12 @@ public class TestGrpcServiceImpl implements TestGrpcService {
     return simple(in);
   }
 
+  @Acl(allow = @Acl.Matcher(service = "other-service", project = "other-project"))
+  @Override
+  public TestGrpcServiceOuterClass.Out aclServiceInProject(TestGrpcServiceOuterClass.In in) {
+    return simple(in);
+  }
+
   @Override
   public TestGrpcServiceOuterClass.Out aclInheritedDenyCode(TestGrpcServiceOuterClass.In in) {
     return simple(in);
