@@ -30,6 +30,17 @@ Tasks can now be deleted, cancelled from the task client, and expire. A task tha
 
 See xref:sdk:autonomous-agents/tasks.adoc#task-retention[Task retention].
 
+[#prompt-template-without-arguments]
+=== Prompt templates without arguments
+
+`systemMessageFromTemplate` without arguments now uses the template as written. Before, it formatted the template. This affects services that upgrade:
+
+* `%%` in the template goes to the model as `%%`. Write `%` instead.
+* `%n` in the template goes to the model as `%n`. Write a line break instead.
+* A template with another `%`, such as `100% sure`, no longer fails the agent call.
+
+See xref:sdk:agents/prompt.adoc#_using_dynamic_prompts_with_templates[Using dynamic prompts with templates].
+
 == SDK 3.7.4
 
 [#flow-record-changes]

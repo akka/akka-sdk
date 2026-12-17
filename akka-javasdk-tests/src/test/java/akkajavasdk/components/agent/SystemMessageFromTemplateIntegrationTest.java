@@ -72,6 +72,17 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
     assertSystemMessage("Answer in French, in at most ten words.");
   }
 
+  @Test
+  public void shouldUseTheTemplateAsWrittenWithoutArguments() {
+    model.fixedResponse("ok");
+    var template = "Answer with 100% honesty. Write %s and %% as they are.";
+    var templateId = storeTemplate(template);
+
+    askRequestAgent(templateId, List.of());
+
+    assertSystemMessage(template);
+  }
+
   private String storeTemplate(String template) {
     var templateId = "prompt-" + UUID.randomUUID();
     componentClient.forEventSourcedEntity(templateId).method(PromptTemplate::init).invoke(template);

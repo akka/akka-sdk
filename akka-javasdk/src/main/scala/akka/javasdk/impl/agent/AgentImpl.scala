@@ -816,10 +816,11 @@ private[impl] final class AgentImpl(
           case req: RequestModel =>
             val systemMessage = req.systemMessage match {
               case ConstantSystemMessage(message) => message
-              case template: TemplateSystemMessage =>
-                promptTemplateClient(telemetryContext)
-                  .getPromptTemplate(template.templateId)
-                  .formatted(template.args: _*)
+              case TemplateSystemMessage(templateId, args) =>
+                val template = promptTemplateClient(telemetryContext).getPromptTemplate(templateId)
+                // A template without arguments is not formatted, so a % in it needs no escape.
+                if (args.isEmpty) template
+                else template.formatted(args: _*)
             }
             val modelProvider = overrideModelProvider.getModelProviderForAgent(componentId).getOrElse(req.modelProvider)
             val spiModelProvider = toSpiModelProvider(modelProvider)
