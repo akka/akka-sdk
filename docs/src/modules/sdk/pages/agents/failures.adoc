@@ -24,7 +24,8 @@ The `onFailure` method can handle the following types of exceptions:
   ** `JsonParsingException` - Response parsing failures (as shown in structured responses)
 
 * **Guardrail exceptions:**
-  ** `Guardrail.GuardrailException` - Guardrail violations
+  ** `Guardrail.GuardrailDeniedException` - Guardrail denials
+  ** `Guardrail.GuardrailFailedException` - Guardrails that could not decide
 
 * **Sanitizer exceptions:**
   ** `akka.javasdk.SanitizerException` - A sanitizer class failed
