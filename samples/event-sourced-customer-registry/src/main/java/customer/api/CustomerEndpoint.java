@@ -10,8 +10,7 @@ import akka.javasdk.client.ComponentClient;
 import akka.javasdk.http.HttpException;
 import akka.javasdk.http.HttpResponses;
 import customer.application.CustomerEntity;
-import customer.application.CustomersByEmailView;
-import customer.application.CustomersByNameView;
+import customer.application.CustomersView;
 import customer.domain.Address;
 import customer.domain.Customer;
 import customer.domain.CustomerEntries;
@@ -89,11 +88,11 @@ public class CustomerEndpoint {
 
   @Get("/by-name/{name}")
   public CustomerEntries customerByName(String name) {
-    return componentClient.forView().method(CustomersByNameView::getCustomers).invoke(name);
+    return componentClient.forView().method(CustomersView::getCustomersByName).invoke(name);
   }
 
   @Get("/by-email/{email}")
   public CustomerEntries customerByEmail(String email) {
-    return componentClient.forView().method(CustomersByEmailView::getCustomers).invoke(email);
+    return componentClient.forView().method(CustomersView::getCustomersByEmail).invoke(email);
   }
 }

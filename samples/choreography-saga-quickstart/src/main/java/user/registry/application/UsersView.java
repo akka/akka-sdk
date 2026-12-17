@@ -12,16 +12,13 @@ import user.registry.domain.UserEvent;
 import user.registry.domain.UserEvent.EmailAssigned;
 import user.registry.domain.UserEvent.UserWasCreated;
 
-/**
- * A View to query users by country.
- */
-@Component(id = "users-by-country")
-public class UsersByCountryView extends View {
+@Component(id = "users")
+public class UsersView extends View {
 
-  private static Logger logger = LoggerFactory.getLogger(UsersByCountryView.class);
+  private static Logger logger = LoggerFactory.getLogger(UsersView.class);
 
   @Consume.FromEventSourcedEntity(value = UserEntity.class)
-  public static class UsersByCountryUpdater extends TableUpdater<UserEntry> {
+  public static class UsersUpdater extends TableUpdater<UserEntry> {
 
     public Effect<UserEntry> onEvent(UserEvent evt) {
       return switch (evt) {
@@ -51,8 +48,8 @@ public class UsersByCountryView extends View {
 
   public record UserEntries(List<UserEntry> users) {}
 
-  @Query("SELECT * AS users FROM users_by_country WHERE country = :country")
-  public QueryEffect<UserEntries> getUserByCountry(String country) {
+  @Query("SELECT * AS users FROM users WHERE country = :country")
+  public QueryEffect<UserEntries> getUsersByCountry(String country) {
     return queryResult();
   }
 }

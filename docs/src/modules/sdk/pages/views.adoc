@@ -2,7 +2,7 @@
 
 include::ROOT:partial$include.adoc[]
 
-image:ROOT:view.png[View,width=100,float=left] Views allow you to access multiple entities or retrieve entities by attributes other than their _entity id_. You can create Views for different access patterns, optimized by specific queries, or combine multiple queries into a single View.
+image:ROOT:view.png[View,width=100,float=left] Views allow you to access multiple entities or retrieve entities by attributes other than their _entity id_. One View can serve several queries over the same rows, such as customers by name and customers by email. Prefer one View with several queries to several Views of the same rows. Akka updates each View separately for every change of its source, so one View has fewer updates than several.
 
 Views can be defined from any of the following:
 
@@ -40,7 +40,7 @@ For additional details, refer to xref:concepts:components.adoc#_effects_what_the
 == Creating a View from a Key Value Entity
 
 Consider an example of a Customer Registry service with a `Customer` Key Value Entity. When customer state changes, the entire state is emitted as a value change. Those value changes update any associated Views.
-To create a View that lists customers by their name, <<_define_the_view, define the view>> for a service that selects customers by name and associates a table name with the View. The table is created and used to store the View.
+To create a View of customers that you can query by email and by name, <<_define_the_view, define the view>> with a query for each lookup and a table name for the View. The table is created and used to store the View.
 
 
 This example assumes the following `Customer` exists:
@@ -59,36 +59,37 @@ As well as a Key Value Entity component `CustomerEntity.java` that will produce 
 You implement a View by extending `akka.javasdk.view.View` and subscribing to changes from an entity. You specify how to query it by providing one or more methods annotated with `@Query`, which can then be made accessible via an xref:sdk:http-endpoints.adoc[HTTP Endpoint].
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersByEmail.java[CustomersByEmail.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomersByEmail.java[tags=class]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomersView.java[tags=class]
 ----
 <1> Define a component id for the view.
 <2> Extend from `View`.
 <3> Subscribe to updates from Key Value Entity `CustomerEntity`.
 <4> Declare a `TableUpdater` of type `Customer` (entity's state type).
-<5> Define the query, including a table name (i.e. `customers_by_email`) of our choice.
+<5> Define the query, including a table name (i.e. `customers`) of our choice.
 <6> Use method `queryResult()` to return the result of the query.
+<7> Define another query over the same table. One View serves all queries over the same rows.
 
 
 IMPORTANT: Assigning a component identifier (i.e. `@Component`) to your View is mandatory, it must be unique, and it should be stable. This allows you to refactor the name of the class later on without the risk of losing the view. If you change this identifier later, Akka will not recognize this component as the same view and will create a brand-new view. For a view consuming from an Event Sourced Entity this becomes very resource consuming because it will reprocess all the events of that entity to rebuild it. While for a view built from a topic, you can lose all the previous events because, depending on the topic configuration, you may only process events from the current time forwards. Last but not least, it is also a problem for Key Value Entities because it will need to index them again when grouping them by some value.
 
 === Using a transformed model
 
-Often, you will want to transform the entity model to which the view is subscribing into a different representation. To do that, have a look at the example in which we store a summary of the `Customer` used in the previous section instead of the original one:
+Often, you will want to transform the entity model to which the view is subscribing into a different representation. To do that, have a look at the example in which we store a summary of the `Customer` used in the previous section instead of the original one. The summary rows have a different type than the rows of `CustomersView`, so they are in a separate View:
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersByName.java[CustomersByName.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[CustomerSummariesView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomersByName.java[tag=row]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[tag=row]
 ----
 
 In this scenario, the view state should be of type `CustomerSummary` and you will need to handle and transform the incoming state changes into it, as shown below:
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersByName.java[CustomersByName.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[CustomerSummariesView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomersByName.java[tags=class]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[tags=class]
 ----
 <1> Declares a `TableUpdater` of type `CustomerSummary`. This type represents each stored row.
 <2> Implements a handler method `onUpdate` that receives the latest state of the entity `Customer` and returns an `Effect` with the updated row.
@@ -107,21 +108,22 @@ When an entity is deleted, its corresponding view row will be deleted automatica
 If you want to customize this behavior, you can add a handler method marked with `@DeleteHandler` to your table updater. For example, instead of deleting the row, you can perform a logical deleted.
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomerSummaryByName.java[CustomerSummaryByName.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[CustomerSummariesView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomerSummaryByName.java[tag=delete]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[tag=delete]
 ----
 <1> Note the added handler on the existing table updater.
 <2> Marks the method as a delete handler.
 <3> Logical delete: use `effects().updateRow()` to keep the row but mark it as deleted by setting the `deleted` field to `true`.
-<4> Hard delete: use `effects().deleteRow()` to physically remove the row..
+
+To physically remove the row from a delete handler, return `effects().deleteRow()`.
 
 [#event-sourced-entity]
 == Creating a View from an Event Sourced Entity
 
 You can create a View from an Event Sourced Entity by using events that the Entity emits to build a state representation.
 
-Using our Customer Registry service example, to create a View for querying customers by name,
+Using our Customer Registry service example, to create a View of customers that you can query by name or by email,
 you have to <<_define_the_view_to_consume_events, define the view to consume events>>.
 
 This example assumes a Customer equal to the previous example and an Event Sourced Entity that uses this Customer. The Event Sourced Entity is in charge of producing the events that update the View. These events are defined as subtypes of the class `CustomerEvent` using a sealed interface:
@@ -143,13 +145,14 @@ Defining a view that consumes from an Event Sourced Entity is very similar to th
 Every time an event is processed by the view, the state of the view can be updated. You can do this with the `updateRow` method, which is available through the `effects()` API. Below you can see how the View is updated:
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-customer-registry/src/main/java/customer/application/CustomersByNameView.java[CustomersByNameView.java]
+.{sample-base-url}/event-sourced-customer-registry/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$event-sourced-customer-registry/src/main/java/customer/application/CustomersByNameView.java[tags=class]
+include::example$event-sourced-customer-registry/src/main/java/customer/application/CustomersView.java[tags=class]
 ----
 <1> Defines a component id for the view.
 <2> Declares a `TableUpdater` of type `CustomerEntry`.
 <3> Handles the super type `CustomerEvent` and defines the proper update row method for each subtype.
+<4> Defines a query by name. The query by email uses the same rows, so it is in the same View.
 
 
 === Ignoring events
@@ -170,9 +173,9 @@ A View that processes events from an Event Sourced Entity can optionally define 
 When a `@SnapshotHandler` is defined in the `TableUpdater`, the view will start processing from the most recent snapshot instead of replaying historical events. After processing the snapshot, subsequent events are processed normally.
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-customer-registry/src/main/java/customer/application/CustomersByNameView.java[CustomersByNameView.java]
+.{sample-base-url}/event-sourced-customer-registry/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$event-sourced-customer-registry/src/main/java/customer/application/CustomersByNameView.java[tags=snapshot]
+include::example$event-sourced-customer-registry/src/main/java/customer/application/CustomersView.java[tags=snapshot]
 ----
 
 The `@SnapshotHandler` annotation marks the method that will receive entity snapshots. The parameter type must match the state type of the Event Sourced Entity.
@@ -220,9 +223,9 @@ Instead of collecting the query result in memory as a collection before returnin
 To return the result as a stream, modify the returned type to be `QueryStreamEffect` and use `queryStreamResult()` to return the stream.
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersByCity.java[CustomersByCity.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomersByCity.java[tag=stream]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomersView.java[tag=stream]
 ----
 
 [#_streaming_view_updates]
@@ -238,9 +241,9 @@ To use streaming updates, add `streamUpdates = true` to the `Query` annotation. 
 query method must be `QueryStreamEffect`.
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersByCity.java[CustomersByCity.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomersByCity.java[tag=continuous-stream]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomersView.java[tag=continuous-stream]
 ----
 
 This example would return the customers living in the same city, and then emit every time a customer
@@ -369,20 +372,20 @@ NOTE: For Views based on Key Value Entities, the deduplication mechanism does no
 
 Testing Views is very similar to testing other xref:consuming-producing.adoc#_testkit_mocked_incoming_messages[subscription integrations].
 
-For a View definition that subscribes to changes from the `customer` Key Value Entity.
+The `CustomersView` from <<_define_the_view>> subscribes to changes from the `customer` Key Value Entity. It also has a query for the customers in a list of cities:
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersByCity.java[CustomersByCity.java]
+.{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$key-value-customer-registry/src/main/java/customer/application/CustomersByCity.java[tag=view-test]
+include::example$key-value-customer-registry/src/main/java/customer/application/CustomersView.java[tag=in-cities]
 ----
 
-An integration test can be implemented as below.
+An integration test for this query can be implemented as below.
 
 [source,java,indent=0]
-.{sample-base-url}/key-value-customer-registry/src/test/java/customer/application/CustomersByCityIntegrationTest.java[CustomersByCityIntegrationTest.java]
+.{sample-base-url}/key-value-customer-registry/src/test/java/customer/application/CustomersViewIntegrationTest.java[CustomersViewIntegrationTest.java]
 ----
-include::example$key-value-customer-registry/src/test/java/customer/application/CustomersByCityIntegrationTest.java[tag=view-test]
+include::example$key-value-customer-registry/src/test/java/customer/application/CustomersViewIntegrationTest.java[tag=view-test]
 ----
 <1> Mocks incoming messages from the `customer` Key Value Entity.
 <2> Gets an `IncomingMessages` from the `CustomerEntity`.

@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import user.registry.application.UniqueEmailEntity;
 import user.registry.application.UserEntity;
-import user.registry.application.UsersByCountryView;
+import user.registry.application.UsersView;
 import user.registry.domain.UniqueEmail;
 import user.registry.domain.User;
 
@@ -135,7 +135,7 @@ public class UserEndpoint {
   }
 
   @Get("/by-country/{country}")
-  public UsersByCountryView.UserEntries getUsersByCountry(String country) {
-    return client.forView().method(UsersByCountryView::getUserByCountry).invoke(country);
+  public UsersView.UserEntries getUsersByCountry(String country) {
+    return client.forView().method(UsersView::getUsersByCountry).invoke(country);
   }
 }

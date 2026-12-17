@@ -5,15 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import akka.javasdk.testkit.EventingTestKit.IncomingMessages;
 import akka.javasdk.testkit.TestKit;
 import customer.application.CustomerPublicEvent.Created;
-import customer.application.CustomersByEmailView;
-import customer.application.CustomersByNameView;
+import customer.application.CustomersView;
 import customer.domain.CustomerEntry;
 import java.util.concurrent.TimeUnit;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 
 // tag::class[]
-public class CustomersByNameViewIntegrationTest extends CustomerRegistryIntegrationTest {
+public class CustomersViewIntegrationTest extends CustomerRegistryIntegrationTest {
 
   // tag::eventing-config[]
   @Override
@@ -25,7 +24,7 @@ public class CustomersByNameViewIntegrationTest extends CustomerRegistryIntegrat
   // end::eventing-config[]
 
   @Test
-  public void shouldReturnCustomersFromViews() {
+  public void shouldReturnCustomersFromView() {
     IncomingMessages customerEvents = testKit.getStreamIncomingMessages( // <2>
       "customer-registry",
       "customer_events"
@@ -45,7 +44,7 @@ public class CustomersByNameViewIntegrationTest extends CustomerRegistryIntegrat
       .untilAsserted(() -> {
         CustomerEntry customer = componentClient
           .forView()
-          .method(CustomersByNameView::findByName)
+          .method(CustomersView::findByName)
           .invoke(created1.name())
           .customers()
           .stream()
@@ -58,7 +57,7 @@ public class CustomersByNameViewIntegrationTest extends CustomerRegistryIntegrat
 
         CustomerEntry customer2 = componentClient
           .forView()
-          .method(CustomersByEmailView::findByEmail)
+          .method(CustomersView::findByEmail)
           .invoke(created2.email())
           .customers()
           .stream()
