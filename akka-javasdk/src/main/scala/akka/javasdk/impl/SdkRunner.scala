@@ -1765,7 +1765,7 @@ private final class Sdk(
 
       lazy val grpcRequestContext = new GrpcRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
+          PrincipalsImpl(context.principal.source, context.principal.callerService)
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {
@@ -1807,7 +1807,7 @@ private final class Sdk(
 
       lazy val mcpRequestContext = new McpRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
+          PrincipalsImpl(context.principal.source, context.principal.callerService)
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {

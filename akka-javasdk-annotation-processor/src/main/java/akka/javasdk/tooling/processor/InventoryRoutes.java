@@ -263,12 +263,12 @@ final class InventoryRoutes {
         AnnotationValues.enumConstant(matcher, "principal")
             .filter(value -> !value.equals("UNSPECIFIED"));
     if (principal.isPresent()) {
-      return new InventoryRoute.Matcher("principal", principal.get(), false);
+      return new InventoryRoute.Matcher("principal", principal.get(), Optional.empty(), false);
     }
 
     var spiffe = AnnotationValues.string(matcher, "spiffe");
     if (spiffe.isPresent()) {
-      return new InventoryRoute.Matcher("spiffe", spiffe.get(), false);
+      return new InventoryRoute.Matcher("spiffe", spiffe.get(), Optional.empty(), false);
     }
 
     var parentProject =
@@ -276,7 +276,10 @@ final class InventoryRoutes {
             .filter("PARENT_PROJECT"::equals)
             .isPresent();
     return new InventoryRoute.Matcher(
-        "service", AnnotationValues.string(matcher, "service").orElse(""), parentProject);
+        "service",
+        AnnotationValues.string(matcher, "service").orElse(""),
+        AnnotationValues.string(matcher, "project"),
+        parentProject);
   }
 
   private static Optional<InventoryRoute.Jwt> jwt(

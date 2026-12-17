@@ -176,6 +176,23 @@ public class TestEndpoints {
     }
   }
 
+  @HttpEndpoint("other-project-acls")
+  @Acl(allow = @Acl.Matcher(service = "frontend", project = "other-project"))
+  public static class TestEndpointOtherProjectAcls {}
+
+  @HttpEndpoint("invalid-acl-project")
+  @Acl(allow = @Acl.Matcher(principal = Acl.Principal.INTERNET, project = "other-project"))
+  public static class TestEndpointInvalidAclProject {}
+
+  @HttpEndpoint("invalid-acl-project-scope")
+  @Acl(
+      allow =
+          @Acl.Matcher(
+              service = "frontend",
+              project = "other-project",
+              scope = Acl.Scope.PARENT_PROJECT))
+  public static class TestEndpointInvalidAclProjectScope {}
+
   @HttpEndpoint("invalid-acl-spiffe")
   public static class TestEndpointInvalidAclSpiffe {
     @Get("/invalid")

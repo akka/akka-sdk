@@ -1572,8 +1572,10 @@ public class TestKit {
     if (requestPrincipal == Principal.SELF) {
       // no need to use this method, but let's allow it
       return getGrpcEndpointClient(grpcClientClass);
-    } else if (requestPrincipal instanceof Principal.LocalService service) {
-      return (T) client.addRequestHeader("impersonate-service", service.getName());
+    } else if (requestPrincipal instanceof Principal.Service service) {
+      var caller =
+          service.isLocal() ? service.getName() : service.getProject() + "/" + service.getName();
+      return (T) client.addRequestHeader("impersonate-service", caller);
     } else if (requestPrincipal == Principal.INTERNET) {
       // no principal / as from internet
       return client;
