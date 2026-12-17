@@ -817,7 +817,9 @@ private[impl] final class AgentImpl(
             val systemMessage = req.systemMessage match {
               case ConstantSystemMessage(message) => message
               case template: TemplateSystemMessage =>
-                promptTemplateClient(telemetryContext).getPromptTemplate(template.templateId).formatted(template.args)
+                promptTemplateClient(telemetryContext)
+                  .getPromptTemplate(template.templateId)
+                  .formatted(template.args: _*)
             }
             val modelProvider = overrideModelProvider.getModelProviderForAgent(componentId).getOrElse(req.modelProvider)
             val spiModelProvider = toSpiModelProvider(modelProvider)

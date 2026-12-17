@@ -79,7 +79,7 @@ private[javasdk] final class AgentStreamEffectImpl
   }
 
   override def systemMessageFromTemplate(templateId: String): StreamEffect.Builder = {
-    updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId)))
+    updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId, Seq.empty)))
     this
   }
 
