@@ -8,6 +8,7 @@ import akka.annotation.InternalApi
 import akka.http.scaladsl.model.StatusCode
 import akka.http.scaladsl.model.StatusCodes.Forbidden
 import akka.javasdk.annotations.Acl
+import akka.javasdk.impl.HttpEndpointDescriptorFactory.extractEnvVars
 import akka.javasdk.tooling.validation.Validations
 import akka.runtime.sdk.spi.ACL
 import akka.runtime.sdk.spi.All
@@ -46,10 +47,10 @@ private[impl] object AclDescriptorFactory {
       throw new IllegalArgumentException(invalidAnnotationUsage)
     // Same rule the compile-time/runtime validation framework applies (Validations.isValidSpiffePattern) and that
     // the runtime glob compiler enforces: `**` is only valid as the final token. Checked here too so a pattern that
-    // somehow slipped past validation still fails when the service descriptor is built.
-    if (matcher.spiffe().nonEmpty && !Validations.isValidSpiffePattern(matcher.spiffe()))
-      throw new IllegalArgumentException(
-        s"Invalid SPIFFE ACL pattern [${matcher.spiffe()}]: `**` is only allowed as the final token (matches everything below)")
+    // slipped past validation still fails when the service descriptor is built. An env var can change the pattern, so
+    // it is checked again after replacement.
+    if (matcher.spiffe().nonEmpty)
+      checkSpiffePattern(matcher.spiffe())
     if (matcher.scope() != Acl.Scope.LOCAL && matcher.service().isEmpty)
       throw new IllegalArgumentException(invalidScopeUsage)
     if (matcher.project().nonEmpty && matcher.service().isEmpty)
@@ -57,6 +58,11 @@ private[impl] object AclDescriptorFactory {
     if (matcher.project().nonEmpty && matcher.scope() == Acl.Scope.PARENT_PROJECT)
       throw new IllegalArgumentException(invalidProjectScopeUsage)
   }
+
+  private def checkSpiffePattern(pattern: String): Unit =
+    if (!Validations.isValidSpiffePattern(pattern))
+      throw new IllegalArgumentException(
+        s"Invalid SPIFFE ACL pattern [$pattern]: `**` is only allowed as the final token (matches everything below)")
 
   /** True if the class, or one of its methods, has an @Acl matcher with scope PARENT_PROJECT. */
   def hasParentProjectRule(clazz: Class[_]): Boolean =
@@ -85,33 +91,60 @@ private[impl] object AclDescriptorFactory {
 
   // receives the method, checks if it is annotated with @Acl and if so,
   // converts that into ACL spi object
-  def deriveAclOptions(aclAnnotation: Option[Acl], isGrpc: Boolean = false): Option[ACL] =
+  def deriveAclOptions(aclAnnotation: Option[Acl], location: String, isGrpc: Boolean = false): Option[ACL] =
     aclAnnotation.map { ann =>
       ann.allow().foreach(matcher => validateMatcher(matcher))
       ann.deny().foreach(matcher => validateMatcher(matcher))
 
       new ACL(
-        allow = Option(ann.allow).map(toPrincipalMatcher).getOrElse(Nil),
-        deny = Option(ann.deny).map(toPrincipalMatcher).getOrElse(Nil),
+        allow = Option(ann.allow).map(toPrincipalMatcher(_, location)).getOrElse(Nil),
+        deny = Option(ann.deny).map(toPrincipalMatcher(_, location)).getOrElse(Nil),
         denyHttpCode = if (isGrpc) None else deriveHttpCode(ann.denyCode()),
         denyGrpcCode = if (isGrpc) deriveGrpcCode(ann.denyCode()) else None)
     }
 
-  private def toPrincipalMatcher(matchers: Array[Acl.Matcher]): List[PrincipalMatcher] =
+  private def toPrincipalMatcher(matchers: Array[Acl.Matcher], location: String): List[PrincipalMatcher] =
     matchers.map { m =>
       m.principal match {
         case Acl.Principal.ALL      => All
         case Acl.Principal.INTERNET => Internet
         case Acl.Principal.UNSPECIFIED =>
-          if (m.spiffe().nonEmpty) new SpiffePattern(m.spiffe())
+          if (m.spiffe().nonEmpty) spiffePattern(m.spiffe(), location)
           else
             m.scope match {
               case Acl.Scope.LOCAL =>
-                new ServiceNamePattern(m.service(), Option(m.project()).filter(_.nonEmpty))
-              case Acl.Scope.PARENT_PROJECT => new ProjectServiceNamePattern(m.service())
+                new ServiceNamePattern(
+                  resolve(m.service(), "ACL service", location),
+                  Option(m.project()).filter(_.nonEmpty).map(resolve(_, "ACL project", location)))
+              case Acl.Scope.PARENT_PROJECT =>
+                new ProjectServiceNamePattern(resolve(m.service(), "ACL service", location))
             }
       }
     }.toList
+
+  // An empty value, or one with leading or trailing whitespace, must not be used. The runtime would match nothing,
+  // so a deny rule would deny nothing.
+  private def resolve(value: String, kind: String, location: String): String = {
+    val resolved = extractEnvVars(value, location, kind)
+    if (resolved.isBlank)
+      throw new IllegalArgumentException(s"Empty $kind after replacing env vars in [$value] in [$location].")
+    if (resolved != resolved.strip())
+      throw new IllegalArgumentException(
+        s"The $kind has leading or trailing whitespace after replacing env vars in [$value] in [$location].")
+    // replacement runs once, so a value that contains a placeholder would stay unresolved and match nothing
+    if (resolved.contains("${"))
+      throw new IllegalArgumentException(
+        s"The $kind contains a placeholder after replacing env vars in [$value] in [$location]. " +
+        "The value of an env var must not contain ${.")
+    resolved
+  }
+
+  private def spiffePattern(value: String, location: String): SpiffePattern = {
+    val pattern = resolve(value, "ACL spiffe", location)
+    // the value of an env var can add a `**`
+    checkSpiffePattern(pattern)
+    new SpiffePattern(pattern)
+  }
 
   private val denyCodeUndefined = -1
   private def deriveHttpCode(code: Integer): Some[StatusCode] = try {
