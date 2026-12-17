@@ -16,7 +16,7 @@ A person takes every action, except that a crossed limit can hold or roll back t
 
 Use an experiment when a change of route needs several steps, limits on cost and failures, or a history of who changed the share and why. A canary rule, as xref:inference:routing.adoc#_shifting_traffic_gradually[Shifting traffic gradually] describes, or a use case canary, as xref:inference:routing.adoc#use-case-canary[Shifting a use case gradually] describes, is enough when you set the share by hand and need no limits. Use a rule target for traffic that a routing rule decides, and a use case target for traffic that the live manifest routes.
 
-A routing experiment changes live traffic. The `akka optimize eval experiments` commands run a different kind of experiment, which runs a dataset against a target offline and scores the answers with evaluators. See xref:reference:cli/training.adoc[].
+A routing experiment changes live traffic. The `akka optimize eval experiments` commands run a different kind of experiment, which runs a dataset against a target offline and scores the answers with evaluators. See xref:optimize:evaluate/offline-evaluations.adoc[] and xref:reference:cli/training.adoc[].
 
 == Before you begin
 

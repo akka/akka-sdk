@@ -191,7 +191,7 @@ A session is a raw conversation corpus. A curation judges raw sessions into a tr
 | Archive one item of a dataset, as a new version.
 
 | `akka optimize eval datasets item unarchive ID ITEM`
-| Make an archived item active again.
+| Make an archived item active again, as a new version.
 
 | `akka optimize eval datasets imports get ID`
 | How far an import has got.

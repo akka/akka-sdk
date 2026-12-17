@@ -6,11 +6,13 @@
 
 include::ROOT:partial$include.adoc[]
 
-Evaluation measures agent behavior against defined quality criteria. It checks what the agent said and did, including its tool calls, rather than relying on one exact reply.
+Evaluation measures behavior against defined quality criteria. For an agent, it checks what the agent said and did, including its tool calls, rather than relying on one exact reply. For a model, an offline evaluation scores the answers of the model to the items of a dataset.
 
 == Where to evaluate
 
-Use tests before release, offline evaluations to compare models and prompts over a dataset, and live evaluators to monitor production. The items of an offline evaluation dataset can come from recorded traffic. Adversarial cases exercise inputs intended to violate constraints.
+Use tests before release, offline evaluations to compare models and prompts over a dataset, and live evaluators to monitor production. Adversarial cases exercise inputs intended to violate constraints.
+
+Akka Optimize runs offline evaluations. An offline evaluation asks a model directly, or reads the answers that an earlier run recorded. It calls no agent of your service. The evaluators of the evaluation service of Akka Optimize score the answers, not `Evaluator` components. The items of an offline evaluation dataset can come from recorded traffic.
 
 An evaluator checks a property. A model judge assesses a criterion that cannot be checked exactly. A gate turns several results into a build or release decision. Because model judgments vary, assess representative cases and repeated attempts rather than treating one reply as a stable measurement.
 
