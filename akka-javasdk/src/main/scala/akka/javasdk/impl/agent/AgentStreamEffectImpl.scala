@@ -84,6 +84,8 @@ private[javasdk] final class AgentStreamEffectImpl
   }
 
   override def systemMessageFromTemplate(templateId: String, args: Object*): StreamEffect.Builder = {
+    // A null array from Java arrives here as a null Seq.
+    require(args ne null, "systemMessageFromTemplate args must not be null")
     updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId, args)))
     this
   }

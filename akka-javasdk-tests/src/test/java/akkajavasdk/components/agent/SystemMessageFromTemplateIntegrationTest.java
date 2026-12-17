@@ -6,6 +6,7 @@ package akkajavasdk.components.agent;
 
 import static akkajavasdk.components.agent.RequestRecordingModelProvider.messagesOf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import akka.javasdk.agent.PromptTemplate;
 import akka.javasdk.testkit.TestKit;
@@ -104,6 +105,22 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
     askRequestAgent(templateId, Optional.of(List.of()));
 
     assertSystemMessage(TEMPLATE_WITH_PERCENT);
+  }
+
+  @Test
+  public void shouldRejectANullArgumentArray() {
+    var requestAgent = new PromptTemplateTestAgent();
+    assertThatThrownBy(
+            () -> requestAgent.effects().systemMessageFromTemplate("prompt", (Object[]) null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("args must not be null");
+
+    var streamingAgent = new PromptTemplateStreamingTestAgent();
+    assertThatThrownBy(
+            () ->
+                streamingAgent.streamEffects().systemMessageFromTemplate("prompt", (Object[]) null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("args must not be null");
   }
 
   private String storeTemplate(String template) {
