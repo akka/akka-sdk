@@ -463,7 +463,8 @@ private[impl] final class AutonomousAgentImpl(
       failureReason = state.failureReason().toScala,
       dependencyTaskIds = state.dependencyTaskIds().asScala.toSeq,
       attachments = attachments,
-      reassignmentContext = Option(state.reassignmentContext()).map(_.asScala.toSeq).getOrElse(Seq.empty))
+      reassignmentContext = Option(state.reassignmentContext()).map(_.asScala.toSeq).getOrElse(Seq.empty),
+      assignee = state.assignee().toScala)
   }
 
   private def toSpiTaskNotification(notification: TaskNotification): SpiTask.SpiTaskNotification =
