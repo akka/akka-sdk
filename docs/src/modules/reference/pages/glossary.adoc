@@ -189,6 +189,10 @@ Each section of the documentation keeps its own words for the parts of evaluatio
 | Developing
 | The component that the runtime triggers after an interaction to record a verdict.
 
+| evaluator
+| Offline evaluation
+| A check that the evaluation service of Akka Optimize registers. It scores the answer to one dataset item. It is not an `Evaluator` component.
+
 | evaluation case
 | Testing
 | One command sent to the agent. The evaluators bound to the agent judge the interaction.
@@ -197,9 +201,21 @@ Each section of the documentation keeps its own words for the parts of evaluatio
 | Developing and Testing
 | An agent that scores a reply against a criterion, called by an evaluator.
 
+| judge
+| Offline evaluation
+| An evaluator of the evaluation service that calls a model to score an answer, such as `rubric-judge`.
+
 | experiment
-| Reference (CLI)
+| Testing
+| A set of cases bound to an agent and a gate. One report covers every run of every case.
+
+| experiment
+| Offline evaluation
 | One run of one dataset version against one target with one set of evaluators.
+
+| dataset
+| Offline evaluation
+| A versioned set of test cases that an offline evaluation runs. It is not a training dataset.
 
 | evaluation
 | Training
@@ -216,6 +232,18 @@ Each section of the documentation keeps its own words for the parts of evaluatio
 | gate
 | Testing
 | What a batch of evaluation cases must satisfy over all results.
+
+| gate
+| Offline evaluation
+| What decides the result of an experiment: a pass rate threshold, or an earlier experiment that the service compares item by item, over the items that both runs measured. Its result is held, regressed, or insufficient evidence. A shortfall within two standard errors is held.
+
+| pass rate
+| Testing
+| The share of all attempts that passed. An attempt is one execution of one case.
+
+| pass rate
+| Offline evaluation
+| The share of the items with a verdict that passed.
 
 | coverage gate
 | Reference (Specify)
