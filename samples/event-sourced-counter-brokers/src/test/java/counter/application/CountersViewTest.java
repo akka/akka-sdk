@@ -7,13 +7,13 @@ import akka.javasdk.Metadata;
 import akka.javasdk.testkit.EventingTestKit;
 import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
-import counter.application.CounterByValueView.CounterByValueList;
+import counter.application.CountersView.CounterEntries;
 import counter.domain.CounterEvent.ValueIncreased;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class CounterByValueViewTest extends TestKitSupport {
+class CountersViewTest extends TestKitSupport {
 
   private EventingTestKit.IncomingMessages counterEvents;
 
@@ -57,14 +57,12 @@ class CounterByValueViewTest extends TestKitSupport {
       .ignoreExceptions()
       .atMost(20, SECONDS)
       .untilAsserted(() -> {
-        CounterByValueList result = componentClient
+        CounterEntries result = componentClient
           .forView()
-          .method(CounterByValueView::findAll)
+          .method(CountersView::findAll)
           .invoke();
 
-        assertThat(result.counters()).containsOnly(
-          new CounterByValueView.CounterByValue("c123", 6)
-        );
+        assertThat(result.counters()).containsOnly(new CountersView.CounterEntry("c123", 6));
       });
 
     // sending the same events again
@@ -75,15 +73,13 @@ class CounterByValueViewTest extends TestKitSupport {
       .ignoreExceptions()
       .during(3, SECONDS)
       .untilAsserted(() -> {
-        CounterByValueList result = componentClient
+        CounterEntries result = componentClient
           .forView()
-          .method(CounterByValueView::findAll)
+          .method(CountersView::findAll)
           .invoke();
 
         //view state should be the same as before
-        assertThat(result.counters()).containsOnly(
-          new CounterByValueView.CounterByValue("c123", 6)
-        );
+        assertThat(result.counters()).containsOnly(new CountersView.CounterEntry("c123", 6));
       });
   }
 }

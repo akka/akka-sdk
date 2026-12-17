@@ -15,13 +15,13 @@ import customer.domain.CustomerEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Component(id = "customers-by-name") // <1>
-public class CustomersByNameView extends View {
+@Component(id = "customers") // <1>
+public class CustomersView extends View {
 
-  private static final Logger logger = LoggerFactory.getLogger(CustomersByNameView.class);
+  private static final Logger logger = LoggerFactory.getLogger(CustomersView.class);
 
   @Consume.FromEventSourcedEntity(CustomerEntity.class)
-  public static class CustomersByNameUpdater extends TableUpdater<CustomerEntry> { // <2>
+  public static class CustomersUpdater extends TableUpdater<CustomerEntry> { // <2>
 
     // end::class[]
     // tag::snapshot[]
@@ -48,9 +48,22 @@ public class CustomersByNameView extends View {
     }
   }
 
-  @Query("SELECT * as customers FROM customers_by_name WHERE name = :name")
-  public QueryEffect<CustomerEntries> getCustomers(String name) {
+  @Query("SELECT * AS customers FROM customers WHERE name = :name") // <4>
+  public QueryEffect<CustomerEntries> getCustomersByName(String name) {
     return queryResult();
   }
+
+  @Query("SELECT * AS customers FROM customers WHERE email = :email")
+  public QueryEffect<CustomerEntries> getCustomersByEmail(String email) {
+    return queryResult();
+  }
+
+  // end::class[]
+
+  @Query(value = "SELECT * FROM customers WHERE email = :email", streamUpdates = true)
+  public QueryStreamEffect<CustomerEntry> streamCustomersByEmail(String email) {
+    return queryStreamResult();
+  }
+  // tag::class[]
 }
 // end::class[]
