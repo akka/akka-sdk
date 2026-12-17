@@ -41,7 +41,7 @@ These guidelines apply only to the Akka SDK and do not cover usage of the lower-
 
 == Entities
 
-* Command handlers only ever accept a single parameter and return effects. If a command handler needs to accept more than one parameter, those parameters should be wrapped inside a single command message.
+* Command handlers accept at most one parameter and return effects. If a command handler needs to accept more than one parameter, those parameters should be wrapped inside a single command message.
 * The command handler parameter and reply should be defined as inner record of an entity, but sometimes it makes sense to place them in the `domain` package together with other data transfer and state records. Parameter and reply can also be a plain String, Java primitive or class.
 * When a command handler takes a single String or primitive parameter, you can use that directly as the method parameter. There is no need to create a wrapper command record.
 * Commands should be defined using an imperative naming convention, described as instructions of some task to be performed. For example, a command requesting a shopping cart be checked out would be `ShoppingCartEntity.Checkout`.
@@ -56,7 +56,7 @@ These guidelines apply only to the Akka SDK and do not cover usage of the lower-
 
 == Workflows
 
-* Command handlers only ever accept a single parameter and return effects. If a command handler needs to accept more than one parameter, those parameters should be wrapped inside a single command message.
+* Command handlers accept at most one parameter and return effects. If a command handler needs to accept more than one parameter, those parameters should be wrapped inside a single command message.
 * The command handler parameter and reply should be defined as inner record of the workflow, but sometimes it makes sense to place them in the `domain` package together with other data transfer and state records. Parameter and reply can also be a plain String, Java primitive or class.
 * State of a workflow can be defined as a record inside the workflow, but if it contains much business logic it should be in the `domain` package, also know as domain object.
 * Use methods returning `StepEffect` for each step of the workflow. Do not use the old deprecated `definition` method. Prefer defining a `StepName` annotation to the step methods to give them a stable identifier.
@@ -65,7 +65,7 @@ These guidelines apply only to the Akka SDK and do not cover usage of the lower-
 == Agents
 
 * An Agent can only have one single command handler method.
-* Command handlers only ever accept a single parameter and return effects. If a command handler needs to accept more than one parameter, those parameters should be wrapped inside a single command message.
+* Command handlers accept at most one parameter and return effects. If a command handler needs to accept more than one parameter, those parameters should be wrapped inside a single command message.
 * The command handler parameter and reply should be defined as inner record of the agent, but sometimes it makes sense to place them in the `domain` package together with other data transfer and state records. Parameter and reply can also be a plain String, Java primitive or class.
 * Agent classes should be stateless and not have mutable state in itself.
 * The agent session id is typically a UUID to guarantee uniqueness for new agent interactions, but it can be shared between different agents that participate in the same session.
@@ -73,7 +73,7 @@ These guidelines apply only to the Akka SDK and do not cover usage of the lower-
 
 == Views
 
-* View query methods only ever accept a single parameter. If it needs more than one parameter, those parameters should be wrapped inside a single message.
+* View query methods accept at most one parameter. If it needs more than one parameter, those parameters should be wrapped inside a single message.
 * The query method parameter and reply should be defined as inner record of the view. Parameter and reply can also be a plain String, Java primitive or class.
 * View row records should be public, and be named `Entry` or more specific like `ForecastEntry`.
 * A query that can potentially select many rows should return a record that has a single field containing the list of results, e.g. `record ForecastEntries(List<ForecastEntry> forecasts)` where `ForecastEntries` is the type of query result.
@@ -106,7 +106,7 @@ These guidelines apply only to the Akka SDK and do not cover usage of the lower-
 
 * Extend `TestKitSupport` for integration tests or component interaction testing.
 * Integration tests should have the IntegrationTest suffix.
-* Use `EventSourcedTestKit` for unit tests for the event sourced entity. For key value entities, use `KeyValueEntityTestKit` and for timed actions use `TimedActionTestKit`. Create a new instance of the test kit for each test method.
+* Use `EventSourcedTestKit` for unit tests for the event sourced entity. For key value entities, use `KeyValueEntityTestKit` and for timed actions use `TimedActionTestkit`. Create a new instance of the test kit for each test method.
 * Explicitly supply entity IDs for the new test kit instances to avoid confusion.
 * Use Junit 5+ annotations (`@Test` etc).
 * Use `assertThat` from `assertj`.
