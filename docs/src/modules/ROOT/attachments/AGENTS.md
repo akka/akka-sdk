@@ -301,7 +301,7 @@ src/main/proto/
 - Autonomous Agent: `{Purpose}Agent` or `{Role}Agent` (e.g., `ResearchCoordinator`, `TriageAgent`)
 - Task definitions: `{Domain}Tasks` (e.g., `ResearchTasks`, `SupportTasks`)
 - Entity: `{DomainName}Entity` (e.g., `CreditCardEntity`)
-- View: `{DomainName}{ByQueryField}View` (e.g., `CreditCardsByCardholderView`)
+- View: `{Rows}View`, what its rows hold (e.g., `CreditCardsView`, `PeopleView`). One view may serve several queries over the same rows, such as by cardholder, by status, or both
 - Workflow: `{ProcessName}Workflow` (e.g., `BankTransferWorkflow`)
 - Consumer: `{Purpose}Consumer` (e.g., `CounterEventsConsumer`)
 - Timed Action: `{DomainName}TimedAction` (e.g., `OrderTimedAction`)
