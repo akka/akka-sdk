@@ -183,6 +183,7 @@ These rules apply:
 * The runtime drops a header that you add with `addClientHeader` when it has the name of the header with the credentials.
 * A timeout that you set with `withTimeout` applies before the `request-timeout` of the server. Without both, the default of the runtime applies.
 * A request to a server that the configuration does not define fails.
+* The model sees the tool names of the server as they are, without the name of the server. Two servers that have a tool with the same name look the same to the model. A tool of a remote A2A agent has the name of the agent as a prefix.
 * An agent with a deprecated `TextGuardrail` for MCP tools cannot use a server of the configuration. Use a `ToolCallGuardrail` instead.
 
 With `type = workload-identity`, the runtime sends the workload identity token of your service as a bearer token. Mount the token for the name of the server in the service descriptor, as described in <<Authenticating to a remote A2A agent with workload identity>>. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server, an HTTP server of `HttpClientProvider.httpClientForServer` and a gRPC server of `GrpcClientProvider.grpcClientForServer` with the same name use the same token. A local run has no workload identity token, so set the type from an environment variable there. In a test with the TestKit, the service starts without the token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
@@ -397,7 +398,27 @@ service:
 ----
 <1> The audience that the token endpoint expects. Microsoft Entra ID expects `api://AzureADTokenExchange`.
 
+NOTE: `akka service deploy` has no options for a token mount. Add the mount to a service descriptor and apply it with `akka service apply`. See xref:operations:services/deploy-service.adoc#apply[Deploying with a service descriptor].
+
 On the remote side, the authorization server must trust the workload identity token of your service. For Microsoft Entra ID, create a federated credential for the application, with the issuer of the Akka region, the subject of your service and the audience `api://AzureADTokenExchange`. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer, the subject and the commands.
+
+When the remote side is an Akka service that validates the access token with `@JWT`, note these points about an access token of Microsoft Entra ID:
+
+* The issuer of a version 2 token is `https://login.microsoftonline.com/<tenant-id>/v2.0`.
+* The `aud` claim of a version 2 token is the client id of the application of the remote side, not its application ID URI. The `scope` in the `auth` block uses the application ID URI, but `@JWT(staticClaims = ...)` must check the client id.
+* The keys of Microsoft Entra ID have no `alg` field. The key set in the service descriptor of the remote side needs `allowedAlgorithms`, or the service cannot validate the token.
+* The token has no `jti` claim. The `uti` claim identifies it.
+
+[source,yaml]
+----
+name: claims-agent
+service:
+  jwt:
+    keySets:
+    - issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+      useOidcDiscovery: true
+      allowedAlgorithms: [RS256]
+----
 
 ==== Getting an access token with a token exchange
 
@@ -434,6 +455,18 @@ service:
 
 The workload identity pool provider must trust the issuer of the Akka region. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer and for the access of the service to Google Cloud resources.
 
+A gRPC server of `GrpcClientProvider.grpcClientForServer` takes the same `auth` block, with the `host` of the Google Cloud API, such as `storage.googleapis.com`. Some Google Cloud gRPC APIs also need a routing header, which your code sets on the call. Cloud Storage needs the bucket in `x-goog-request-params`. Without it the call fails with `INVALID_ARGUMENT`, after Google accepted the credentials.
+
+[source,java,indent=0]
+----
+var bucket = "projects/_/buckets/<bucket-name>";
+var object = grpcClientProvider
+    .grpcClientForServer(StorageClient.class, "storage")
+    .getObject()
+    .addHeader("x-goog-request-params", "bucket=" + bucket)
+    .invoke(GetObjectRequest.newBuilder().setBucket(bucket).setObject("<object-name>").build());
+----
+
 ==== Rules for an access token from a token endpoint
 
 * The service does not start when the token is not mounted. A local run has no workload identity token, so use another type there. See xref:sdk:agents/extending.adoc#a2a_workload_identity[Authenticating to a remote A2A agent with workload identity].
@@ -442,6 +475,20 @@ The workload identity pool provider must trust the issuer of the Akka region. Se
 * The runtime reuses an access token until shortly before it expires. Each remote agent or server by name has its own access token.
 * When the token endpoint rejects the request, the call to the remote side fails. The error names the remote agent or server, the HTTP status and the error code of the token endpoint.
 * When the remote side answers 401, the runtime drops the access token, gets a new one and sends the request once more. A second 401 fails the call. The same applies to the token of `type = workload-identity`, which the runtime then reads again. The runtime renews the token of a remote agent or server at most once in 30 seconds. The HTTP client of a server of the configuration does not send a request with a streamed body again, and the call fails with the 401.
+
+The error of a token endpoint has the HTTP status and the error code, but not the description, because a description can hold identifiers. These codes help to find the setting that is wrong:
+
+[cols="2,3,3"]
+|===
+|Token endpoint |Error |Usual cause
+
+|Microsoft Entra ID |`invalid_client` (401) |The `audience` of the token mount is not the one that the federated credential expects.
+|Microsoft Entra ID |`invalid_resource` (400) |The `scope` names an application that does not exist.
+|Microsoft Entra ID |`unauthorized_client` (400) |The `client-id` is not an application of the tenant.
+|Google Cloud |`invalid_grant` (400) |The `audience` of the token mount is not accepted by the workload identity pool provider.
+|Google Cloud |`invalid_target` (400) |The `audience` in the `auth` block names a provider that does not exist.
+|Google Cloud |`invalid_request` (400) |The `scope` is not set.
+|===
 
 [#configuring_tool_call_limits]
 == Configuring tool call limits

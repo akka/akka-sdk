@@ -277,6 +277,20 @@ service:
       useOidcDiscovery: true
 ----
 
+Some identity providers publish keys without an `alg` field, such as Microsoft Entra ID. For these, set `allowedAlgorithms`. Without it, the service logs an error at startup and cannot validate tokens of the key set.
+
+[source,yaml]
+----
+name: my-service
+service:
+  image: my-image:latest
+  jwt:
+    keySets:
+    - issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+      useOidcDiscovery: true
+      allowedAlgorithms: [RS256]
+----
+
 ==== JWKS URL
 
 [source,yaml]
