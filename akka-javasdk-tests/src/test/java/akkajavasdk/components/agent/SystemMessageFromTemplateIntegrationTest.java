@@ -15,6 +15,7 @@ import akka.stream.javadsl.Sink;
 import akkajavasdk.Junit5LogCapturing;
 import dev.langchain4j.data.message.SystemMessage;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -24,6 +25,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 /** Covers the system message that the model receives from {@code systemMessageFromTemplate}. */
 @ExtendWith(Junit5LogCapturing.class)
 public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
+
+  private static final String TEMPLATE_WITH_PERCENT =
+      "Answer with 100% honesty. Write %s and %% as they are.";
 
   private final TestModelProvider model = new TestModelProvider();
   private final RequestRecordingModelProvider modelRequests =
@@ -47,7 +51,7 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
     model.fixedResponse("ok");
     var templateId = storeTemplate("Answer in %s.");
 
-    askRequestAgent(templateId, List.of("French"));
+    askRequestAgent(templateId, Optional.of(List.of("French")));
 
     assertSystemMessage("Answer in French.");
   }
@@ -57,7 +61,7 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
     model.fixedResponse("ok");
     var templateId = storeTemplate("Answer in %s, in at most %s words.");
 
-    askRequestAgent(templateId, List.of("French", "ten"));
+    askRequestAgent(templateId, Optional.of(List.of("French", "ten")));
 
     assertSystemMessage("Answer in French, in at most ten words.");
   }
@@ -67,7 +71,7 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
     model.fixedResponse("ok");
     var templateId = storeTemplate("Answer in %s, in at most %s words.");
 
-    askStreamingAgent(templateId, List.of("French", "ten"));
+    askStreamingAgent(templateId, Optional.of(List.of("French", "ten")));
 
     assertSystemMessage("Answer in French, in at most ten words.");
   }
@@ -75,12 +79,31 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
   @Test
   public void shouldUseTheTemplateAsWrittenWithoutArguments() {
     model.fixedResponse("ok");
-    var template = "Answer with 100% honesty. Write %s and %% as they are.";
-    var templateId = storeTemplate(template);
+    var templateId = storeTemplate(TEMPLATE_WITH_PERCENT);
 
-    askRequestAgent(templateId, List.of());
+    askRequestAgent(templateId, Optional.empty());
 
-    assertSystemMessage(template);
+    assertSystemMessage(TEMPLATE_WITH_PERCENT);
+  }
+
+  @Test
+  public void shouldUseTheTemplateAsWrittenWithoutArgumentsForAStreamingAgent() throws Exception {
+    model.fixedResponse("ok");
+    var templateId = storeTemplate(TEMPLATE_WITH_PERCENT);
+
+    askStreamingAgent(templateId, Optional.empty());
+
+    assertSystemMessage(TEMPLATE_WITH_PERCENT);
+  }
+
+  @Test
+  public void shouldUseTheTemplateAsWrittenWithAnEmptyArgumentArray() {
+    model.fixedResponse("ok");
+    var templateId = storeTemplate(TEMPLATE_WITH_PERCENT);
+
+    askRequestAgent(templateId, Optional.of(List.of()));
+
+    assertSystemMessage(TEMPLATE_WITH_PERCENT);
   }
 
   private String storeTemplate(String template) {
@@ -89,7 +112,7 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
     return templateId;
   }
 
-  private void askRequestAgent(String templateId, List<String> args) {
+  private void askRequestAgent(String templateId, Optional<List<String>> args) {
     componentClient
         .forAgent()
         .inSession(UUID.randomUUID().toString())
@@ -97,7 +120,7 @@ public class SystemMessageFromTemplateIntegrationTest extends TestKitSupport {
         .invoke(new PromptTemplateTestAgent.Request(templateId, args));
   }
 
-  private void askStreamingAgent(String templateId, List<String> args) throws Exception {
+  private void askStreamingAgent(String templateId, Optional<List<String>> args) throws Exception {
     componentClient
         .forAgent()
         .inSession(UUID.randomUUID().toString())

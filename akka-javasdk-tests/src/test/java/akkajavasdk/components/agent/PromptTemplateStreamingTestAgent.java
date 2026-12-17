@@ -13,10 +13,10 @@ public class PromptTemplateStreamingTestAgent extends Agent {
 
   public StreamEffect ask(PromptTemplateTestAgent.Request request) {
     var builder =
-        request.args().isEmpty()
-            ? streamEffects().systemMessageFromTemplate(request.templateId())
-            : streamEffects()
-                .systemMessageFromTemplate(request.templateId(), request.args().toArray());
+        request.args().isPresent()
+            ? streamEffects()
+                .systemMessageFromTemplate(request.templateId(), request.args().get().toArray())
+            : streamEffects().systemMessageFromTemplate(request.templateId());
     return builder.userMessage("hello").thenReply();
   }
 }
