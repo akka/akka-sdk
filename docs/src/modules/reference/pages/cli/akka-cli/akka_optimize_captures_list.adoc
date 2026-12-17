@@ -47,7 +47,7 @@ akka optimize captures list DIRECTORY [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_captures.html[akka optimize captures]	 - Captured exchanges, raw or normalized, read from files
+* link:akka_optimize_captures.html[akka optimize captures]	 - Captured exchanges, raw or normalized, and uploaded conversation sessions
 
 [discrete]
 

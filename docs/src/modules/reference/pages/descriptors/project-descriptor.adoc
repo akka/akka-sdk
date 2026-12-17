@@ -87,7 +87,7 @@ resourceVersion: v1
 metadata:
   name: my-service
 spec:
-  image: acr.us-east-1.akka.io/my-org/my-project/my-service:1.0.0
+  image: docker.io/my-org/my-service:1.0.0
   resources:
     runtime:
       mode: embedded
@@ -605,7 +605,7 @@ resourceVersion: v1
 metadata:
   name: cart-service
 spec:
-  image: acr.us-east-1.akka.io/my-org/my-project/cart-service:1.0.0
+  image: docker.io/my-org/cart-service:1.0.0
   serviceConfig: cart-config
   resources:
     runtime:
@@ -619,7 +619,7 @@ resourceVersion: v1
 metadata:
   name: product-catalog
 spec:
-  image: acr.us-east-1.akka.io/my-org/my-project/product-catalog:2.1.0
+  image: docker.io/my-org/product-catalog:2.1.0
   resources:
     runtime:
       mode: embedded

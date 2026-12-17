@@ -4,7 +4,7 @@ Continue a run's training state from a snapshot as a child run
 
 == Synopsis
 
-Continue PARENT's training state from a committed snapshot, as a child run that trains --steps more optimizer updates.
+Continue PARENT's training state from a committed snapshot, as a child run that trains --steps more training steps.
 
 The parent run is unchanged.
 The child restores the adapter weights, optimizer, RNG, data position and engine step the snapshot saved, and replaces the saved schedule with one spanning --steps at the child's learning rate.
@@ -71,7 +71,7 @@ akka optimize training runs continue PARENT [--snapshot SNAPSHOT] --steps N [fla
   -h, --help                   help for continue
   -f, --overrides string       Override document path, or '-' for standard input
       --snapshot string        Source snapshot ID or unambiguous prefix; the newest that holds what the command restores by default
-      --steps int              Additional optimizer updates the child run trains
+      --steps int              Additional training steps the child run trains
       --submission-id string   Submission token to reuse after an uncertain response
       --wait                   Wait for preparation and child-run completion
 ----

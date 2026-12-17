@@ -9,7 +9,8 @@ import akka.javasdk.CommandException;
 import akka.javasdk.DependencyProvider;
 import akka.javasdk.Metadata;
 import akka.javasdk.SanitizerException;
-import akka.javasdk.agent.Guardrail.GuardrailException;
+import akka.javasdk.agent.Guardrail.GuardrailDeniedException;
+import akka.javasdk.agent.Guardrail.GuardrailFailedException;
 import akka.javasdk.annotations.Component;
 import akka.javasdk.annotations.FunctionTool;
 import akka.javasdk.client.ComponentClient;
@@ -249,6 +250,9 @@ public abstract class Agent implements AgentDelegationWorker {
        * Create a system message from a template. Call @{@link PromptTemplate} before to initiate or
        * update template value.
        *
+       * <p>The agent sends the template to the model as written, without formatting, so a {@code %}
+       * in it needs no escape.
+       *
        * <p>Provides system-level instructions to the AI model that defines its behavior and
        * context. The system message acts as a foundational prompt that establishes the AI's role,
        * constraints, and operational parameters. It is processed before user messages and helps
@@ -262,6 +266,9 @@ public abstract class Agent implements AgentDelegationWorker {
        * Create a system message from a template. Call @{@link PromptTemplate} before to initiate or
        * update template value. Provide arguments that will be applied to the template using Java
        * {@link String#formatted} method.
+       *
+       * <p>With an empty {@code args} array, the agent does not format the template and sends it to
+       * the model as written, the same as {@link #systemMessageFromTemplate(String)}.
        *
        * <p>Provides system-level instructions to the AI model that defines its behavior and
        * context. The system message acts as a foundational prompt that establishes the AI's role,
@@ -438,7 +445,8 @@ public abstract class Agent implements AgentDelegationWorker {
        *   <li>{@link ToolCallLimitReachedException} - Tool call limit exceeded
        *   <li>{@link ToolCallExecutionException} - Function tool execution errors
        *   <li>{@link McpToolCallExecutionException} - MCP tool execution errors
-       *   <li>{@link GuardrailException} - Guardrail violations
+       *   <li>{@link GuardrailDeniedException} - Guardrail denials
+       *   <li>{@link GuardrailFailedException} - Guardrails that could not decide
        *   <li>{@link SanitizerException} - A sanitizer class failed
        * </ul>
        */
@@ -479,7 +487,8 @@ public abstract class Agent implements AgentDelegationWorker {
        *   <li>{@link ToolCallLimitReachedException} - Tool call limit exceeded
        *   <li>{@link ToolCallExecutionException} - Function tool execution errors
        *   <li>{@link McpToolCallExecutionException} - MCP tool execution errors
-       *   <li>{@link GuardrailException} - Guardrail violations
+       *   <li>{@link GuardrailDeniedException} - Guardrail denials
+       *   <li>{@link GuardrailFailedException} - Guardrails that could not decide
        *   <li>{@link SanitizerException} - A sanitizer class failed
        * </ul>
        */
@@ -517,7 +526,8 @@ public abstract class Agent implements AgentDelegationWorker {
        *   <li>{@link ToolCallLimitReachedException} - Tool call limit exceeded
        *   <li>{@link ToolCallExecutionException} - Function tool execution errors
        *   <li>{@link McpToolCallExecutionException} - MCP tool execution errors
-       *   <li>{@link GuardrailException} - Guardrail violations
+       *   <li>{@link GuardrailDeniedException} - Guardrail denials
+       *   <li>{@link GuardrailFailedException} - Guardrails that could not decide
        *   <li>{@link SanitizerException} - A sanitizer class failed
        * </ul>
        */
@@ -570,6 +580,9 @@ public abstract class Agent implements AgentDelegationWorker {
        * Create a system message from a template. Call @{@link PromptTemplate} before to initiate or
        * update template value.
        *
+       * <p>The agent sends the template to the model as written, without formatting, so a {@code %}
+       * in it needs no escape.
+       *
        * <p>Provides system-level instructions to the AI model that defines its behavior and
        * context. The system message acts as a foundational prompt that establishes the AI's role,
        * constraints, and operational parameters. It is processed before user messages and helps
@@ -583,6 +596,9 @@ public abstract class Agent implements AgentDelegationWorker {
        * Create a system message from a template. Call @{@link PromptTemplate} before to initiate or
        * update template value. Provide arguments that will be applied to the template using Java
        * {@link String#formatted} method.
+       *
+       * <p>With an empty {@code args} array, the agent does not format the template and sends it to
+       * the model as written, the same as {@link #systemMessageFromTemplate(String)}.
        *
        * <p>Provides system-level instructions to the AI model that defines its behavior and
        * context. The system message acts as a foundational prompt that establishes the AI's role,

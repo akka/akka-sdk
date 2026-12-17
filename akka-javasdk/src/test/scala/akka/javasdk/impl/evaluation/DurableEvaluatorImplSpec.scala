@@ -110,11 +110,11 @@ class DurableEvaluatorImplSpec extends AnyWordSpec with Matchers with OptionValu
       configFor,
       tracerFactory)
 
-  private def trigger(interactionId: String = "interaction-1") =
+  private def trigger(interactionId: String = "interaction-1", sessionId: Option[String] = None) =
     new SpiEvaluator.Trigger(
       evaluationId,
       SpiEvaluator.TriggerSource.OnInteraction,
-      new SpiEvaluator.Interaction(interactionId, "my-agent", None))
+      new SpiEvaluator.Interaction(interactionId, "my-agent", None, sessionId))
 
   private def stepCommand(stepName: String, input: Option[BytesPayload] = None, telemetryContext: OtelContext = null) =
     new SpiWorkflow.StepCommand(stepName, input, SpiMetadata.empty, telemetryContext)
@@ -135,7 +135,7 @@ class DurableEvaluatorImplSpec extends AnyWordSpec with Matchers with OptionValu
       val transitional = effect.asInstanceOf[SpiWorkflow.CommandTransitionalEffect]
 
       val envelope = decodeEnvelope(transitional.persistence)
-      envelope.subject() shouldBe new SubjectData.Interaction("interaction-1", "my-agent", null)
+      envelope.subject() shouldBe new SubjectData.Interaction("interaction-1", "my-agent", null, null)
       envelope.attributes() shouldBe util.Map.of()
       envelope.userState() shouldBe null // no state update in onEvaluation, subject still persisted
 
@@ -244,7 +244,7 @@ class DurableEvaluatorImplSpec extends AnyWordSpec with Matchers with OptionValu
       val stepEffect = result.asInstanceOf[SpiWorkflow.StepTransitionalEffect]
 
       val envelope = decodeEnvelope(stepEffect.persistence)
-      envelope.subject() shouldBe new SubjectData.Interaction("interaction-1", "my-agent", null)
+      envelope.subject() shouldBe new SubjectData.Interaction("interaction-1", "my-agent", null, null)
       envelope.userState() should not be null
 
       val transition = stepEffect.transition.asInstanceOf[SpiWorkflow.StepTransition]
@@ -252,6 +252,27 @@ class DurableEvaluatorImplSpec extends AnyWordSpec with Matchers with OptionValu
       val instruction =
         serializer.fromBytes(classOf[TranscriptQualityEvaluator.JudgeInstruction], transition.input.get)
       instruction.minWords() shouldBe 5
+    }
+
+    "persist the session of the trigger and record it with the result" in {
+      val recorder = new RecorderProbe
+      val impl = newImpl(recorder)
+      val started = await(impl.handleEvaluationStart(None, trigger(sessionId = Some("session-1")), null))
+        .asInstanceOf[SpiWorkflow.CommandTransitionalEffect]
+      decodeEnvelope(started.persistence).subject() shouldBe
+      new SubjectData.Interaction("interaction-1", "my-agent", null, "session-1")
+      val startState = started.persistence.asInstanceOf[SpiWorkflow.UpdateState].newState
+
+      val fetched = await(impl.invokeStep(Some(startState), stepCommand("fetchTranscript")))
+        .asInstanceOf[SpiWorkflow.StepTransitionalEffect]
+      decodeEnvelope(fetched.persistence).subject() shouldBe
+      new SubjectData.Interaction("interaction-1", "my-agent", null, "session-1")
+      val fetchedState = fetched.persistence.asInstanceOf[SpiWorkflow.UpdateState].newState
+
+      val outcomePayload = serializer.toBytes(Outcome.inconclusive("no verdict"))
+      await(impl.invokeStep(Some(fetchedState), stepCommand(RecordStepName, Some(outcomePayload))))
+      val (recordedTrigger, _) = recorder.recorded.value
+      recordedTrigger.subject.asInstanceOf[SpiEvaluator.Interaction].sessionId shouldBe Some("session-1")
     }
 
     "complete the evaluation by transitioning to the built-in record step" in {
@@ -326,6 +347,7 @@ class DurableEvaluatorImplSpec extends AnyWordSpec with Matchers with OptionValu
         await(impl.invokeStep(Some(legacyState), stepCommand(RecordStepName, Some(outcomePayload))))
         val (recordedTrigger, _) = recorder.recorded.value
         recordedTrigger.subject.asInstanceOf[SpiEvaluator.Interaction].interactionId shouldBe "interaction-1"
+        recordedTrigger.subject.asInstanceOf[SpiEvaluator.Interaction].sessionId shouldBe None
         recordedTrigger.attributes shouldBe Map.empty
       }
     }

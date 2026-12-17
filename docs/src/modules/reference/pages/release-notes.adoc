@@ -10,6 +10,32 @@ Current versions
 * Akka CLI {akka-cli-version}
 * A glance of all Akka libraries and their current versions is presented at https://doc.akka.io/libraries/akka-dependencies/current[Akka library versions].
 
+== December 2026
+
+* [[cli-3-0-88]]Akka CLI 3.0.88
+- Local console improvements
+- Akka Specify / Optimize improvements
+- Bug fixes
+
+* [[sdk-3-7-4]]https://github.com/akka/akka-sdk/releases/tag/v3.7.4[Akka SDK 3.7.4,window="new"]
+- Runtime 1.7.9
+- **Breaking change**: `FlowRecord` has a new kind, `ClassificationRecord`, and `EvaluationRecord` has a new component, `flowId`, see xref:reference:migration-guide.adoc#flow-record-changes[Changes to FlowRecord]
+- A Consumer receives the records of the ledger with `@Consume.FromLedger`, see xref:sdk:consuming-producing.adoc#consume-from-ledger[Consume from the ledger]
+- `@Consume.StartFrom` works on a topic consumer, see xref:sdk:consuming-producing.adoc#_starting_a_topic_consumer[Starting a topic consumer]
+- Adaptive thinking and effort for the Anthropic model provider, see xref:sdk:model-provider-details.adoc#_anthropic[Anthropic]
+- The TestKit starts for a project without components.
+
+* [[cli-3-0-87]]Akka CLI 3.0.87
+- --metrics-temporality to OTLP observability exporters
+- Local console improvement
+- akka org config command
+- Bug fixes
+
+* xref:release-notes/runtime/1.7.9.adoc[Akka Runtime 1.7.9]
+- Backoff between restarts of a consumer or view that keeps failing.
+- Gemini thinking tokens count as output tokens.
+- Fixes for autonomous agents, entity deletion, views, and multi-region replication.
+
 == November 2026
 
 * [[cli-3-0-85]]Akka CLI 3.0.85

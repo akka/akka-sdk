@@ -6,6 +6,11 @@ These metrics are available for xref:operations:observability-and-monitoring/obs
 
 In addition to the Akka-specific metrics listed below, standard JVM runtime metrics (memory, garbage collection, threads, class loading, CPU, etc.) are also collected and exported. These follow the OpenTelemetry semantic conventions for JVM metrics — see https://opentelemetry.io/docs/specs/semconv/runtime/jvm-metrics/[OpenTelemetry JVM metrics] for the full list and attribute definitions.
 
+[NOTE]
+====
+This page lists the supported metrics. Any other metrics that Akka exports should be treated as volatile, because they can change or be removed without notice.
+====
+
 
 == HTTP Endpoints
 

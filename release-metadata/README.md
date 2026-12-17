@@ -61,6 +61,38 @@ current time and whose version is newer than the version in use. Keeping earlier
 releases lets a release become eligible even when releases are more frequent than
 the delay. No scheduled update is needed.
 
+## CLI end of life
+
+CLI releases can have these optional fields. SDK and Runtime releases cannot have them.
+No trigger or workflow sets end of life fields. You set them manually.
+
+```json
+{
+  "version": "3.0.70",
+  "releasedAt": "2026-08-01T12:00:00Z",
+  "releaseNotesUrl": "https://doc.akka.io/reference/release-notes.html#cli-3-0-70",
+  "endOfLifeAt": "2026-12-01T00:00:00Z",
+  "notifyEndOfLifeAt": "2026-11-01T00:00:00Z",
+  "endOfLifeNotesUrl": "https://doc.akka.io/reference/cli-end-of-life.html"
+}
+```
+
+- `endOfLifeAt` is a UTC timestamp. After this time, the CLI tells the user that
+  the version is end of life and may stop working, because the API it uses can
+  remove support for it.
+- `notifyEndOfLifeAt` is a UTC timestamp. The CLI starts to notify the user at this
+  time. It requires `endOfLifeAt`. Without it, the CLI decides when to notify.
+- `endOfLifeNotesUrl` is a URL that must use `https://doc.akka.io/`. The CLI shows it
+  so the user can read why to upgrade. It requires `endOfLifeAt`. Without it, the CLI
+  shows no link.
+
+A CLI treats its own version as end of life when a later version is also end of
+life. In that case it uses the end of life fields of that later version.
+
+The validation checks the types and the presence rules above. It does not check
+the order of the dates. Add these fields by editing `versions.json` in a pull
+request. The submit workflow keeps existing values when you resubmit a version.
+
 ## Submitting a release
 
 The SDK **Publish** workflow submits metadata after `publishM2` succeeds on a stable

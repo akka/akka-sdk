@@ -146,13 +146,25 @@ private[javasdk] final class LedgerClientImpl(spiLedgerClient: SpiLedgerClient, 
       .getFlowRecords(flowId, fromPosition, limit = LedgerClientImpl.ListLimit)
       .map(LedgerClientImpl.toFlowPage)
       .asJava
+
+  override def getExternalIdRecords(externalId: String): util.List[FlowRecord] =
+    try getExternalIdRecordsAsync(externalId).toCompletableFuture.join()
+    catch {
+      case e: CompletionException => throw ErrorHandling.unwrapCompletionException(e)
+    }
+
+  override def getExternalIdRecordsAsync(externalId: String): CompletionStage[util.List[FlowRecord]] =
+    spiLedgerClient
+      .getExternalIdRecords(externalId, from = None, limit = LedgerClientImpl.ListLimit)
+      .map(_.flatMap(LedgerClientImpl.toFlowRecord).asJava)
+      .asJava
 }
 
 /**
  * INTERNAL API
  */
 @InternalApi
-private[ledger] object LedgerClientImpl {
+private[impl] object LedgerClientImpl {
 
   /** Cap on the records returned by one listing or one flow page, matching the ledger page size. */
   private val ListLimit = 100
@@ -181,7 +193,8 @@ private[ledger] object LedgerClientImpl {
       toEvaluationSubject(record.subject),
       record.attributes.asJava,
       toEvaluationOutcome(record.outcome),
-      record.timestamp)
+      record.timestamp,
+      record.flowId.toJava)
 
   def toClassificationRecord(record: SpiLedger.ClassificationRecord): ClassificationRecord =
     new ClassificationRecord(
@@ -221,6 +234,24 @@ private[ledger] object LedgerClientImpl {
             case _: SpiLedger.InteractionSubject => Some(() => toEvaluationRecord(evaluation))
             case _: SpiLedger.WorkflowSubject    => None
           }
+        case classification: SpiLedger.ClassificationRecord => Some(() => toClassificationRecord(classification))
+      }
+    }.map(_.apply())
+
+  // Returns None for a record class this SDK does not know. Also returns None for an evaluation with an unknown
+  // subject class.
+  def toLedgerRecord(record: SpiLedger.FlowRecord): Option[FlowRecord] =
+    knownOr(Option.empty[() => FlowRecord]) {
+      record match {
+        case interaction: SpiLedger.InteractionRecord    => Some(() => toInteractionRecord(interaction))
+        case activity: SpiLedger.ActivityRecord          => Some(() => toActivityRecord(activity))
+        case decision: SpiLedger.GuardrailDecisionRecord => Some(() => toGuardrailDecisionRecord(decision))
+        case evaluation: SpiLedger.EvaluationRecord =>
+          evaluation.subject match {
+            case _: SpiLedger.InteractionSubject | _: SpiLedger.WorkflowSubject =>
+              Some(() => toEvaluationRecord(evaluation))
+          }
+        case classification: SpiLedger.ClassificationRecord => Some(() => toClassificationRecord(classification))
       }
     }.map(_.apply())
 
@@ -328,6 +359,7 @@ private[ledger] object LedgerClientImpl {
         case SpiLedger.ToolOrigin.Unspecified       => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
         case SpiLedger.ToolOrigin.FunctionTool      => new GuardrailDecisionRecord.ToolOrigin.FunctionTool()
         case remote: SpiLedger.ToolOrigin.RemoteMcp => new GuardrailDecisionRecord.ToolOrigin.RemoteMcp(remote.endpoint)
+        case _: SpiLedger.ToolOrigin.RemoteA2a      => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
       }
     }
 

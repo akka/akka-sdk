@@ -93,6 +93,7 @@ import akka.javasdk.impl.agent.GuardrailProvider
 import akka.javasdk.impl.agent.GuardrailProvider.AgentGuardrails
 import akka.javasdk.impl.agent.OverrideModelProvider
 import akka.javasdk.impl.agent.PromptTemplateClient
+import akka.javasdk.impl.agent.TaskExpiry
 import akka.javasdk.impl.agent.autonomous.AgentDefinitionImpl
 import akka.javasdk.impl.agent.autonomous.CapabilityConverter
 import akka.javasdk.impl.agent.autonomous.capability.TaskAcceptanceImpl
@@ -146,6 +147,7 @@ import akka.runtime.sdk.spi.AgentDescriptor
 import akka.runtime.sdk.spi.AutonomousAgentDescriptor
 import akka.runtime.sdk.spi.ComponentClients
 import akka.runtime.sdk.spi.ConsumerDescriptor
+import akka.runtime.sdk.spi.ConsumerSource
 import akka.runtime.sdk.spi.DeploymentInfo
 import akka.runtime.sdk.spi.EvaluatorDescriptor
 import akka.runtime.sdk.spi.EventLogClient
@@ -240,7 +242,7 @@ object SdkRunner {
 
     Telemetry.withCurrentContext(err.telemetryContext) {
       ErrorHandling.withMdcCorrelationId(err.correlationId) {
-        userServiceLog.atLevel(err.severity).log(logMessage)
+        userServiceLog.atLevel(err.severity).setCause(err.cause.orNull).log(logMessage)
       }
     }
   }
@@ -309,7 +311,11 @@ object SdkRunner {
       devModeSettings,
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
-      ledgerSettings)
+      ledgerSettings,
+      a2aAgentSettings = Map.empty,
+      mcpServerSettings = Map.empty,
+      httpServerSettings = Map.empty,
+      grpcServerSettings = Map.empty)
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
@@ -714,6 +720,8 @@ private final class Sdk(
     new GuardedEvaluationClient(spiEvaluationClient, applicationConfig)
   private val sdkConfig = applicationConfig.getConfig("akka.javasdk")
   private val sdkSettings = Settings(sdkConfig, spiSettings)
+  // The clients read it again for each task. Reading it here fails the start on a wrong value.
+  TaskExpiry.defaultExpireAfter(applicationConfig)
 
   spiSettings.devMode.foreach { devMode =>
     if (devMode.backoffice.refreshToken.nonEmpty) {
@@ -1231,6 +1239,12 @@ private final class Sdk(
         val consumerClass = clz.asInstanceOf[Class[Consumer]]
         val consumerDest = consumerDestination(consumerClass)
         val consumerSrc = consumerSource(consumerClass)
+        if (consumerSrc.isInstanceOf[ConsumerSource.LedgerSource] && !spiSettings.ledgerSettings.enabled)
+          logger.warn(
+            "Consumer [{}] consumes from the ledger, but the ledger is disabled with " +
+            "[akka.javasdk.agent.ledger.enabled = false]. The consumer receives no records.",
+            clz.getName)
+
         val componentDescriptor = ComponentDescriptor.descriptorFor(consumerClass, serializer)
         val consumerInstanceFactory: SpiConsumer.FactoryContext => SpiConsumer = { factoryContext =>
           val callerSpiffe = callerSpiffeHeaderValue(factoryContext.spiffeContext)
@@ -1751,7 +1765,7 @@ private final class Sdk(
 
       lazy val grpcRequestContext = new GrpcRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.service)
+          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {
@@ -1766,6 +1780,8 @@ private final class Sdk(
         override def tracing(): Tracing = new SpanTracingImpl(Option(context.telemetryContext), sdkTracerFactory)
 
         override def selfRegion(): String = regionInfo.selfRegion
+
+        override def downedRegions(): java.util.Set[String] = regionInfo.downedRegions().asJava
 
         override def getSpiffeContext(): java.util.Optional[SpiffeContext] =
           SpiffeContextImpl.fromSpiOpt(context.spiffeContext)
@@ -1791,7 +1807,7 @@ private final class Sdk(
 
       lazy val mcpRequestContext = new McpRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.service)
+          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {
@@ -1802,6 +1818,10 @@ private final class Sdk(
           }
 
         override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, sdkTracerFactory)
+
+        override def selfRegion(): String = regionInfo.selfRegion
+
+        override def downedRegions(): java.util.Set[String] = regionInfo.downedRegions().asJava
 
         override def requestHeader(headerName: String): Optional[HttpHeader] =
           // Note: force cast to Java header model

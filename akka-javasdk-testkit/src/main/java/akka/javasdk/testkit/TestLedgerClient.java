@@ -38,20 +38,16 @@ import java.util.stream.Collectors;
  * akka.javasdk.evaluation.Evaluator} constructed by an {@link EvaluatorTestKit}) to assert it
  * fetches and uses them, with no database.
  *
- * <p>The records of a flow, as {@link #getFlowRecords(String)} returns them, are the seeded
- * interactions, guardrail decisions and activity records with that flow id, and the seeded
- * evaluations of the seeded interactions with that flow id. They come in the order they were
- * seeded, as the runtime returns them in the order it recorded them. The timestamps of the records
- * do not change the order. To read a flow as the runtime records it, seed a guardrail decision
- * before the interaction it was made in, and an evaluation after the interaction it evaluates. A
- * record that is seeded again with the same id moves to the end. A page holds at most 100 records.
- * Each seed takes the next position, so a read from the next position of a page also returns the
- * records seeded after that read. The ledger uses other values, so pass a position only back to
- * {@link #getFlowRecords(String, long)}.
+ * <p>{@link #getFlowRecords(String)} returns the seeded interactions, guardrail decisions, activity
+ * records, evaluations and classifications with that flow id. An evaluation with no flow id is in
+ * the flow of its interaction, if that interaction is seeded. They come in the order they were
+ * seeded. Pass a position only back to {@link #getFlowRecords(String, long)}.
  */
 public final class TestLedgerClient implements LedgerClient {
 
   private static final int FLOW_PAGE_LIMIT = 100;
+  private static final int EXTERNAL_ID_READ_LIMIT = 100;
+  private static final int MAX_EXTERNAL_ID_LENGTH = 256;
 
   private final ConcurrentMap<String, InteractionRecord> records = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, EvaluationRecord> evaluations = new ConcurrentHashMap<>();
@@ -67,6 +63,10 @@ public final class TestLedgerClient implements LedgerClient {
   // Replaced records stay in the map.
   private final AtomicLong seedCount = new AtomicLong();
   private final Map<FlowRecord, Long> seedOrder =
+      Collections.synchronizedMap(new IdentityHashMap<>());
+
+  // The external id of each record that was seeded with one.
+  private final Map<FlowRecord, String> externalIds =
       Collections.synchronizedMap(new IdentityHashMap<>());
 
   /** Create an empty in-memory ledger client. */
@@ -146,6 +146,7 @@ public final class TestLedgerClient implements LedgerClient {
    * @return this client, for chaining
    */
   public TestLedgerClient seed(ClassificationRecord record) {
+    seedOrder.put(record, seedCount.getAndIncrement());
     classifications.put(record.classificationId(), record);
     return this;
   }
@@ -262,6 +263,73 @@ public final class TestLedgerClient implements LedgerClient {
     return this;
   }
 
+  /**
+   * Seed an interaction, a guardrail decision, an activity or a classification record, as {@link
+   * #seed(InteractionRecord)}, {@link #seed(GuardrailDecisionRecord)}, {@link
+   * #seed(ActivityRecord)} or {@link #seed(ClassificationRecord)} does, and give it an external id.
+   * {@link #getExternalIdRecords(String)} returns the record for that id.
+   *
+   * @param externalId the external id of the record, at most 256 characters and without the null
+   *     character U+0000
+   * @param record the record to seed
+   * @return this client, for chaining
+   * @throws IllegalArgumentException if the external id is empty, is longer than 256 characters or
+   *     holds the null character U+0000, or if the record is an evaluation record, which carries no
+   *     external id
+   * @throws NullPointerException if {@code externalId} is null
+   */
+  public TestLedgerClient seed(String externalId, FlowRecord record) {
+    if (externalId == null) {
+      throw new NullPointerException("External id is null");
+    }
+    if (externalId.isEmpty()) {
+      throw new IllegalArgumentException("Empty external id not allowed");
+    }
+    if (externalId.length() > MAX_EXTERNAL_ID_LENGTH) {
+      throw new IllegalArgumentException(
+          "External id is longer than " + MAX_EXTERNAL_ID_LENGTH + " characters");
+    }
+    if (externalId.indexOf('\u0000') >= 0) {
+      throw new IllegalArgumentException("External id with the null character U+0000 not allowed");
+    }
+    switch (record) {
+      case InteractionRecord interaction -> seed(interaction);
+      case GuardrailDecisionRecord decision -> seed(decision);
+      case ActivityRecord activity -> seed(activity);
+      case ClassificationRecord classification -> seed(classification);
+      case EvaluationRecord ignored ->
+          throw new IllegalArgumentException("An evaluation record carries no external id");
+    }
+    externalIds.put(record, externalId);
+    return this;
+  }
+
+  /**
+   * The seeded records with the given external id, newest first by their timestamp, at most the 100
+   * newest. Two records with the same timestamp come in descending order of their record id. See
+   * {@link #seed(String, FlowRecord)}.
+   */
+  @Override
+  public List<FlowRecord> getExternalIdRecords(String externalId) {
+    List<FlowRecord> seeded = new ArrayList<>(records.values());
+    seeded.addAll(guardrailDecisions.values());
+    seeded.addAll(activities.values());
+    seeded.addAll(classifications.values());
+    return seeded.stream()
+        .filter(record -> externalId.equals(externalIds.get(record)))
+        .sorted(
+            Comparator.comparing(FlowRecord::timestamp)
+                .thenComparing(FlowRecord::recordId)
+                .reversed())
+        .limit(EXTERNAL_ID_READ_LIMIT)
+        .toList();
+  }
+
+  @Override
+  public CompletionStage<List<FlowRecord>> getExternalIdRecordsAsync(String externalId) {
+    return CompletableFuture.completedFuture(getExternalIdRecords(externalId));
+  }
+
   @Override
   public FlowPage getFlowRecords(String flowId) {
     return getFlowRecords(flowId, 0);
@@ -292,8 +360,13 @@ public final class TestLedgerClient implements LedgerClient {
     evaluations.values().stream()
         .filter(
             record ->
-                record.subject() instanceof EvaluationRecord.Subject.Interaction interaction
-                    && interactionIds.contains(interaction.interactionId()))
+                record.flowId().isPresent()
+                    ? record.flowId().equals(inFlow)
+                    : record.subject() instanceof EvaluationRecord.Subject.Interaction interaction
+                        && interactionIds.contains(interaction.interactionId()))
+        .forEach(flowRecords::add);
+    classifications.values().stream()
+        .filter(record -> record.flowId().equals(inFlow))
         .forEach(flowRecords::add);
     // The position of a record is its number in the order of all seeds, starting at 1, so position
     // 0 reads from the start. The read looks up each order once, so a seed during the read cannot

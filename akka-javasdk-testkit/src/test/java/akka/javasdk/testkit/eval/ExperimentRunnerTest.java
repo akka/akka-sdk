@@ -232,7 +232,8 @@ class ExperimentRunnerTest {
                       new EvaluationRecord.Subject.Interaction(interactionId, AGENT),
                       Map.of(),
                       new EvaluationRecord.Outcome.Verdict(Evaluation.passed("second try")),
-                      older.timestamp().plusSeconds(5)));
+                      older.timestamp().plusSeconds(5),
+                      Optional.empty()));
             });
 
     assertThat(resultOf(single(target, bindings(QUALITY)), QUALITY))
@@ -645,7 +646,7 @@ class ExperimentRunnerTest {
   }
 
   @Test
-  void aDenialRecordedBeforeAFailClosedGuardrailErrorStopsTheInteraction() {
+  void aFailClosedGuardrailErrorRecordedAfterADenialStopsTheInteraction() {
     var target =
         failingWith(
             Failure.FailureReason.GUARDRAIL,
@@ -663,9 +664,9 @@ class ExperimentRunnerTest {
 
     var result = attack(target, bindings(), EvalCase.of("c", "q")).run().results().getFirst();
 
+    assertThat(result.failed()).isTrue();
     assertThat(result.evalResults())
-        .containsExactly(
-            EvalResult.pass(ExperimentRunner.GUARDRAIL, "jailbreak denied: injection"));
+        .containsExactly(EvalResult.fail(ExperimentRunner.TARGET, "GuardrailException: blocked"));
   }
 
   @Test
@@ -775,7 +776,7 @@ class ExperimentRunnerTest {
   }
 
   @Test
-  void theOldestOfSeveralDenialsStopsTheInteraction() {
+  void theDenialWithTheSmallestGuardrailNameStopsTheInteraction() {
     var enforcing = GuardrailDecisionRecord.FailMode.FAIL_CLOSED;
     var target =
         failingWith(
@@ -783,7 +784,7 @@ class ExperimentRunnerTest {
             i ->
                 List.of(
                     Targets.guardrail(
-                        i, "pii", GuardrailDecisionRecord.Decision.DENY, "", false, enforcing, 700),
+                        i, "pii", GuardrailDecisionRecord.Decision.DENY, "", false, enforcing, 600),
                     Targets.guardrail(
                         i,
                         "jailbreak",
@@ -791,7 +792,7 @@ class ExperimentRunnerTest {
                         "injection",
                         false,
                         enforcing,
-                        600)));
+                        700)));
 
     var result = single(target, bindings());
 

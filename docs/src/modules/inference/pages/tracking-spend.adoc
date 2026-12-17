@@ -41,7 +41,9 @@ A catalog document is JSON:
       "assigned": false,
       "currency": "USD",
       "input": 5.00,
-      "output": 25.00
+      "output": 25.00,
+      "sourceUrl": "https://example.com/pricing",
+      "asOf": "2026-09-15"
     },
     {
       "model": { "provider": "example", "name": "finetune", "version": "1" },
@@ -67,6 +69,9 @@ A catalog document is JSON:
 | `source`
 | Optional. Free text that records where the prices came from.
 
+| `devices`
+| Optional. The device-hour rates of trainer pools. See <<device-rates>>.
+
 | `model`
 | Required. The `provider`, `name`, and `version` of the model.
 
@@ -74,21 +79,181 @@ A catalog document is JSON:
 | Required. The served name that this price applies to. A served name can appear once in a document.
 
 | `assigned`
-| Optional. `true` when your organization set the rate, for example a negotiated rate. `false` for a list price. Defaults to `false`.
+| Optional. `false` for a list price that a provider charges. `true` for a price that your organization set: a negotiated rate, or a price allocated from what its devices cost. Defaults to `false`.
+
+| `allocation`
+| Optional. What the devices of a self-hosted model cost. The service derives the rates of the entry from it. An entry with an allocation must set `assigned` to `true`. See <<allocated-price>>.
 
 | `currency`
 | Required. An upper-case ISO 4217 code, such as `USD`. The catalog holds one currency. A document that introduces a second currency is refused.
 
 | `input`, `output`
-| Required. The rate per million input and output tokens.
+| Required, except in an entry with an `allocation`. The rate per million input and output tokens.
 
 | `cacheRead`, `cacheWrite`, `reasoning`
 | Optional. The rate per million tokens of these classes.
+
+| `sourceUrl`
+| Optional. The page that states the price, as an absolute `http` or `https` URL of at most 2000 characters.
+
+| `asOf`
+| Optional. The day on which you read the price, or the facts behind it, such as `2026-09-15`.
+
+| `note`
+| Optional. Free text of at most 1000 characters, for example whether a device price is on demand or reserved.
 |===
+
+`assigned` and `allocation` together state which kind of price an entry holds:
+
+[cols="3,1,1", options="header"]
+|===
+| Price
+| `assigned`
+| `allocation`
+
+| A list price that a provider charges
+| `false`
+| Absent
+
+| A price that your organization negotiated
+| `true`
+| Absent
+
+| A price that your organization allocates from what its devices cost
+| `true`
+| Present
+|===
+
+Check a list price against its `sourceUrl`, and an allocated price against its inputs.
 
 An exchange is priced only when every token class that it used has a rate. A rate that you leave out means the class has no price, not that it costs nothing. If a model does not charge for a class, set its rate to `0`. If you leave out `cacheRead` for a model whose traffic uses cached input, that traffic is unpriced. An OpenAI model that charges for cache writes, GPT-5.6 and later, needs a `cacheWrite` rate, or its traffic that wrote to the cache is unpriced. The service ignores a field that the document does not define, so a misspelled rate counts as a rate that you left out.
 
 A version can price some served names and leave out others. The served names that it leaves out keep their earlier price.
+
+[#allocated-price]
+==== A price allocated from device cost
+
+An entry for a model that you serve on your own devices can state what those devices cost, as `allocation`, and leave its rates out. The service derives the rates when you publish the version, and stores them with the inputs:
+
+[source,json]
+----
+{
+  "model": { "provider": "example", "name": "slm", "version": "4b" },
+  "servedName": "slm-4b",
+  "assigned": true,
+  "currency": "USD",
+  "allocation": {
+    "deviceHourlyCost": 2.50,
+    "deviceCount": 2,
+    "hoursPerMonth": 730,
+    "overheadPerMonth": 400,
+    "capacity": { "tokensPerSecond": 2400, "inputShare": 0.8 },
+    "outputWeight": 4,
+    "utilization": 0.6
+  },
+  "asOf": "2026-11-12",
+  "note": "on-demand GPU price, capacity from a load test"
+}
+----
+
+Every input is required, below 10 000 000 000, and written in at most 10 decimals. The service refuses a document with an input that is missing or out of its range, and the error names the input and its range.
+
+[cols="2,3,2", options="header"]
+|===
+| Input
+| What it is
+| Range
+
+| `deviceHourlyCost`
+| What one device costs for an hour, in the currency of the entry.
+| 0 or more
+
+| `deviceCount`
+| How many devices the model holds.
+| A whole number, 1 or more
+
+| `hoursPerMonth`
+| How many hours a month the model holds the devices.
+| Above 0, at most 744
+
+| `overheadPerMonth`
+| A flat amount a month on top of the devices, in the currency of the entry.
+| 0 or more
+
+| `capacity.tokensPerSecond`
+| The input and output tokens that the devices serve in a second at full load, counted alike.
+| Above 0
+
+| `capacity.inputShare`
+| The share of input tokens in the load at which you measured the capacity.
+| 0 to 1
+
+| `outputWeight`
+| How many input tokens of device time one output token takes.
+| Above 0
+
+| `utilization`
+| The share of the capacity that you expect the model to use.
+| Above 0, at most 1
+|===
+
+A load test counts input and output tokens alike, and an output token takes more device time than an input token. `inputShare` and `outputWeight` convert the measured capacity to input tokens. The service derives the rates as follows:
+
+[source,text]
+----
+monthlyCost            = deviceHourlyCost × deviceCount × hoursPerMonth + overheadPerMonth
+weightedTokensPerMonth = tokensPerSecond × (inputShare + outputWeight × (1 − inputShare))
+                         × 3600 × hoursPerMonth × utilization
+input rate             = monthlyCost × 1 000 000 / weightedTokensPerMonth
+output rate            = input rate × outputWeight
+----
+
+The input rate prices input, cache read and cache write tokens. The output rate prices output and reasoning tokens. The service rounds each rate half up to six decimals, and computes the output rate from the unrounded input rate. For the `slm-4b` entry, `monthlyCost` is 4050.00 and `weightedTokensPerMonth` is 6054912000, so the input rate is 0.668878 and the output rate is 2.675514. The service refuses an allocation that derives a rate of 10 000 000 000 or more, or a rate of 0 from a monthly cost above 0.
+
+Leave the rates of an entry with an allocation out. A rate that the entry states must equal the derived rate, or the service refuses the document. `get -o json` writes the derived rates, so to change an allocated price, edit the inputs and delete the rates. Run `apply --dry-run` to see the derived rates before you publish. A published version fixes its rates, so a changed input takes a new version.
+
+Spend at an allocated price is an estimate of what the devices cost. It equals that cost only when the model serves as many tokens, in the mix of input and output that the allocation states, as the allocation expects. When the model serves fewer tokens, its spend is lower than what its devices cost, and when it serves more, its spend is higher.
+
+[#device-rates]
+==== Device-hour rates
+
+A version can state what an hour of one device of a trainer pool costs, under `devices`. This document prices one pool and no model:
+
+[source,json]
+----
+{
+  "effectiveAt": "2026-11-15T00:00:00Z",
+  "source": "cloud list price",
+  "devices": [
+    {
+      "pool": "training:L4",
+      "currency": "USD",
+      "perHour": 0.71,
+      "sourceUrl": "https://example.com/gpu-pricing",
+      "asOf": "2026-11-12",
+      "note": "on-demand, one L4"
+    }
+  ]
+}
+----
+
+`pool` is the key of the pool, such as `training:L4`. Copy it from the `KEY` column of `akka optimize training capacity device-hours --by pool`. The service does not check that the pool exists, and a key matches only as written, with the same case and no added spaces. The service publishes a mistyped key, and that key matches no device-hours. `perHour` is required, in the currency of the catalog. `sourceUrl`, `asOf` and `note` have the meaning that they have on an entry.
+
+A device rate follows the rules of a price, with the pool as its key. At most one rate is in force for a pool at any instant, so the `effectiveAt` of a document must be later than the latest rate of every pool that it carries. The first rate of a pool can take effect in the past. A pool and a served name are separate keys, also when they are the same string.
+
+A version can price devices alone, as in the example, and a version can price models alone. Each leaves the prices of the other kind in force. An entry with an allocation states its own `deviceHourlyCost` and does not read a device rate.
+
+The service stores the device rates and does not compute a cost from them. To price the device time that the trainer held over a period:
+
+. Run `akka optimize training capacity device-hours --from 2026-11-01T00:00:00Z --to 2026-12-01T00:00:00Z --by pool -o json`. Each row states the `key` of a pool and its `deviceHours`.
+. Run `akka optimize pricing-catalog get --at 2026-11-01T00:00:00Z -o json`, with the start of the period. Each device rate states its `pool` and `perHour`.
+. Multiply the `deviceHours` of each pool by the `perHour` of the rate for that pool. A pool with no rate is unpriced.
+
+The figure is the device time that training runs and trainer endpoints held. It is not the bill for the devices: devices that are provisioned and idle, and inference served outside the trainer, are not in it.
+
+These steps apply the rate that is in force at the start of the period. When a rate changes inside the period, split the period at that instant. To find such an instant, run `akka optimize pricing-catalog versions list`, and look for a version whose `EFFECTIVE` instant falls inside the period and whose `DEVICES` count is above 0. Then run `akka optimize pricing-catalog get --at` with that instant. The device rates whose `PRICED BY` is that version took effect then. Price each part of the period with the rates in force at its start.
+
+For example, `training:L4` costs 0.71 USD an hour from `2026-11-15T00:00:00Z`, and a later version sets 0.80 USD from `2026-12-10T00:00:00Z`. To price December 2026, run `akka optimize training capacity device-hours --by pool` once with `--from 2026-12-01T00:00:00Z --to 2026-12-10T00:00:00Z` and once with `--from 2026-12-10T00:00:00Z --to 2027-01-01T00:00:00Z`. If the pool held 40 device-hours in the first part and 90 in the second, the first part cost 28.40 USD at 0.71 USD, and the second 72.00 USD at 0.80 USD, a total of 100.40 USD.
 
 [#example-catalog]
 === Start from the example catalog
@@ -184,7 +349,7 @@ Check a document without publishing it:
 akka optimize pricing-catalog apply -f catalog.json --dry-run
 ----
 
-The service validates the document and states the version it would publish. Nothing is written.
+The service validates the document and states the version it would publish, with the rates that it derives for an entry with an allocation. Nothing is written.
 
 Publish it:
 
@@ -208,16 +373,39 @@ akka optimize pricing-catalog get
 
 [source,text]
 ----
-Version       2
-Effective at  2026-10-01T00:00:00Z
-Published at  2026-09-30T09:12:40.118204Z
-Source        negotiated rate
-SERVED NAME     PRICED BY  MODEL               CURRENCY  ASSIGNED  INPUT  CACHE-READ  CACHE-WRITE  OUTPUT  REASONING
-finetune-model  1          example/finetune/1  USD       yes       0.10   0.01        —            0.30    —
-frontier-model  2          example/frontier/1  USD       yes       4.00   —           —            20.00   —
+Version       3
+Effective at  2026-11-15T00:00:00Z
+Published at  2026-11-14T10:20:31.402118Z
+Source        self-hosted model and L4 rate
+SERVED NAME     PRICED BY  MODEL               CURRENCY  ASSIGNED  INPUT     CACHE-READ  CACHE-WRITE  OUTPUT    REASONING
+finetune-model  1          example/finetune/1  USD       yes       0.10      0.01        —            0.30      —
+frontier-model  2          example/frontier/1  USD       yes       4.00      —           —            20.00     —
+slm-4b          3          example/slm/4b      USD       yes       0.668878  0.668878    0.668878     2.675514  2.675514
+
+slm-4b
+  As of               2026-11-12
+  Note                on-demand GPU price, capacity from a load test
+  Device hourly cost  2.50 USD
+  Devices             2
+  Hours per month     730
+  Overhead per month  400 USD
+  Tokens per second   2400
+  Input share         0.8
+  Output weight       4
+  Utilization         0.6
+
+POOL         PRICED BY  CURRENCY  PER HOUR
+training:L4  3          USD       0.71
+
+training:L4
+  Source URL  https://example.com/gpu-pricing
+  As of       2026-11-12
+  Note        on-demand, one L4
 ----
 
-`get` lists every served name that has a price in force, ordered by served name, each with the entry of the version that prices it. `PRICED BY` names that version. The top block names the version that most recently took effect. In this example, version 2 priced only `frontier-model`, so `finetune-model` keeps the price that version 1 set. A class with no price shows `—`. Pass `--at` with an ISO-8601 instant to read the prices in force at that time.
+`get` lists every served name that has a price in force, ordered by served name, each with the entry of the version that prices it. `PRICED BY` names that version. The top block names the version that most recently took effect. In this example, version 3 priced only `slm-4b` and the pool `training:L4`, so `finetune-model` keeps the price that version 1 set, and `frontier-model` the price that version 2 set. A class with no price shows `—`. Pass `--at` with an ISO-8601 instant to read the prices in force at that time.
+
+After the table, `get` prints a block for each entry that states `sourceUrl`, `asOf`, `note` or `allocation`. For an entry with an allocation, the table shows the derived rates and the block shows the inputs. The device rates in force follow, in a table of their own, with a block for each rate that states where it came from.
 
 To see when each version took effect, list the versions:
 
@@ -226,12 +414,20 @@ To see when each version took effect, list the versions:
 akka optimize pricing-catalog versions list
 ----
 
-The list is newest first.
+[source,text]
+----
+VERSION  EFFECTIVE             PUBLISHED                    ENTRIES  DEVICES
+3        2026-11-15T00:00:00Z  2026-11-14T10:20:31.402118Z  1        1
+2        2026-10-01T00:00:00Z  2026-09-30T09:12:40.118204Z  1        0
+1        2026-09-15T16:00:00Z  2026-09-15T15:58:02.511927Z  2        0
+----
+
+The list is newest first. `ENTRIES` and `DEVICES` state how many entries and device rates each version carries.
 
 [#change-price]
 === Change a price
 
-`get -o json` writes a catalog document that `apply` takes. When you publish it, the service ignores the fields that the service sets: `version` and `publishedAt` at the top, and `version` on each entry. The service refuses the document if you publish it unchanged, because its `effectiveAt` is not later than the prices it carries.
+`get -o json` writes a catalog document that `apply` takes. When you publish it, the service ignores the fields that the service sets: `version` and `publishedAt` at the top, and `version` on each entry and on each device rate. The service refuses the document if you publish it unchanged, because its `effectiveAt` is not later than the prices it carries.
 
 . Write the prices in force to a file:
 +
@@ -240,8 +436,24 @@ The list is newest first.
 akka optimize pricing-catalog get -o json > catalog.json
 ----
 
-. Keep only the entries that you change, and edit their rates. The service never removes a version, so an entry that repeats a price makes the catalog larger and changes nothing.
-. Run `akka optimize pricing-catalog versions list`, and look for a version that takes effect after the `effectiveAt` in the file. `get` shows the prices in force now, so the file holds no version dated in the future and no version published after you read it. A document dated after such a version replaces its rate for every served name that both price.
+. Keep only the entries and device rates that you change, and edit their rates. For an entry with an allocation, edit its inputs and delete its rates, as <<allocated-price>> describes. The service never removes a version, so an entry that repeats a price makes the catalog larger and changes nothing.
+. Look for a version that takes effect after the `effectiveAt` in the file. `get` shows the prices in force now, so the file holds no version dated in the future and no version published after you read it. List the versions:
++
+[source,shell]
+----
+akka optimize pricing-catalog versions list
+----
++
+[source,text]
+----
+VERSION  EFFECTIVE             PUBLISHED                    ENTRIES  DEVICES
+4        2026-12-10T00:00:00Z  2026-11-20T08:14:52.630917Z  1        1
+3        2026-11-15T00:00:00Z  2026-11-14T10:20:31.402118Z  1        1
+2        2026-10-01T00:00:00Z  2026-09-30T09:12:40.118204Z  1        0
+1        2026-09-15T16:00:00Z  2026-09-15T15:58:02.511927Z  2        0
+----
++
+In this example, the file holds `effectiveAt` `2026-11-15T00:00:00Z`, from version 3. Version 4 takes effect at `2026-12-10T00:00:00Z`, after the `effectiveAt` in the file. A document that prices a served name or pool that version 4 also prices must take effect after `2026-12-10T00:00:00Z`, and from then it replaces the rate of version 4 for that served name or pool.
 . Set `effectiveAt` to an instant later than the `effectiveAt` in the file.
 . Check the document:
 +
@@ -312,6 +524,12 @@ A `+` after a token count marks a lower bound: some exchanges did not report eve
 
 | `system`
 | System id that the request named, and one row, `unidentified`, for traffic that named none. See <<systems>>.
+
+| `service`
+| Service that the request named, and one row, `unidentified`, for traffic that named none. See <<service-agent>>.
+
+| `agent`
+| Agent id that the request named, and one row, `unidentified`, for traffic that named none. An agent id is not unique. See <<service-agent>>.
 
 | `route`
 | Route that the gateway router took to the destination of the exchange.
@@ -398,6 +616,66 @@ TOTAL                     81         1860+   0.0256365000000000 USD  0         0
 
 Traffic that no rule of the ruleset claims gets the default destination of the ruleset as its value, such as `unknown` above. The row with no name holds the traffic that the ruleset did not decide for: for example, traffic served before the ruleset was in force, traffic for which the ruleset failed, or a request that a ruleset ahead of it denied. The rows still add up to the total. The gateway router sets the tag when it serves the exchange, so a ruleset that you change later does not move a figure.
 
+[#service-agent]
+==== Divide spend by service and agent
+
+A request names its service in the `x-akka-service-id` header and its agent in the `x-akka-agent-id` header. An agent of an Akka service sends both with its identity headers, and its agent id is its component id. See xref:sdk:model-provider-details.adoc#_identity_headers[Identity headers]. Any other client sets the headers itself.
+
+[source,shell]
+----
+akka optimize spend get --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z --by service,agent
+----
+
+[source,text]
+----
+SERVICE       AGENT         EXCHANGES  TOKENS   SPEND                   UNPRICED  UNPRICED TOKENS
+support-desk  triage        3100       72800+   0.9200000000000000 USD  0         0
+search        unidentified  2100       47600+   0.5900000000000000 USD  0         0
+billing       triage        1400       31000+   0.3900000000000000 USD  0         0
+support-desk  summarise     1110       25600+   0.3200000000000000 USD  0         0
+unidentified  unidentified  900        17400+   0.2210000000000000 USD  0         0
+TOTAL                       8610       194400+  2.4410000000000000 USD  0         0
+----
+
+Each division has a row, `unidentified`, for traffic that named none, so the rows add up to the total. A service or an agent id longer than 256 bytes of UTF-8 is held and shown as `sha256:` followed by the hex SHA-256 of those bytes.
+
+An agent id is not unique. Two services, also of one system, can each run an agent with the same id, such as `triage` in `support-desk` and in `billing`. `--by agent` adds them up in one row. `--by system,service,agent` gives one row per agent, and `--system ID --by service,agent` gives one row per agent of one system id.
+
+Nothing vouches for the service or the agent. A client sends the values that it chooses, and the service keeps each value that it sees. Use the names of services and agents, not personal data.
+
+[#outcomes]
+=== Count refused and failed exchanges
+
+Pass `--outcomes` to state how many exchanges of each row a gateway policy refused and how many failed:
+
+[source,shell]
+----
+akka optimize spend get --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z --by useCase --outcomes
+----
+
+[source,text]
+----
+USE-CASE         EXCHANGES  REFUSED  FAILED  TOKENS  SPEND                   UNPRICED  UNPRICED TOKENS
+support triage   2140       38       12      51200+  0.6400000000000000 USD  38        0
+—                430        2        9       10300+  0.1240000000000000 USD  2         0
+billing reports  980        0        4       22100+  0.0210000000000000 USD  0         0
+TOTAL            3550       40       25      83600+  0.7850000000000000 USD  40        0
+----
+
+`REFUSED` and `FAILED` are part of `EXCHANGES`. `REFUSED` counts the exchanges whose outcome is `refused`: a gateway policy answered, and the request reached no upstream. `FAILED` counts the exchanges whose outcome is `failed`. <<recent,The list of recent exchanges>> defines each outcome. The rest of the exchanges were answered or have no recorded answer. These counts are not the exchanges that recording lost, which make an answer `incomplete`. Without `--by`, the two counts are lines after `Exchanges`.
+
+A refusal rate is `REFUSED` divided by `EXCHANGES`, and a failure rate is `FAILED` divided by `EXCHANGES`. A refused exchange names no served name, so no price covers it, and it also counts in `UNPRICED`.
+
+In `-o json`, each row and the total hold the two counts as `outcomes.refused` and `outcomes.failed`, beside `exchanges`. The fields `completeness.exchangesRefused` and `completeness.exchangesFailed` are a different pair: they count the exchanges that recording lost.
+
+A refused exchange reached no model, so a division by `model` puts it in the row with no model, `—`. A failed exchange whose response named no model is in that row too. A refusal rate per model therefore says nothing, and a failure rate per model leaves those exchanges out. Read a refusal rate by use case, system id, service, agent or tag. In a division by `route`, an exchange that a routing rule refused is in a `denied` row.
+
+`spend series` takes `--outcomes` too, and states the counts for each bucket. `spend compare` takes no such flag. Its `-o json` states the counts of each row for both periods, as `period.outcomes` and `against.outcomes`, and its table does not show them.
+
+An hour that the service added up before it counted refused and failed exchanges reads zero for both counts. Such an hour states its counts once the service computes the hour again, which it does when a late exchange of that hour arrives or a publish prices traffic in it. The service does not compute again an hour older than the record period, so such an hour keeps reading zero.
+
+`--classes` on `spend get` states what each token class contributed to the period total. With `--by`, the classes are still those of the period total, because a division does not divide them. `-o json` holds both the outcome counts and the classes whether you pass these flags or not.
+
 [#systems]
 === Attribute spend to systems
 
@@ -438,7 +716,7 @@ finetune-model  320        6600+   0.0013000000000000 USD  0         0
 TOTAL           4210       98400+  1.2400000000000000 USD  0         0
 ----
 
-`--system` cannot select the traffic that named no system id: `--system unidentified` reads a system id named `unidentified`. A system id longer than 256 bytes of UTF-8 is held and shown as `sha256:` followed by the hex SHA-256 of those bytes, and `--system` takes either form.
+`--system ""` reads the traffic that named no system id, which is the `unidentified` row of a division by `system`. `--system unidentified` reads a system id named `unidentified`. `spend recent` and `spend conversations list` take `--system ""` too. A system id longer than 256 bytes of UTF-8 is held and shown as `sha256:` followed by the hex SHA-256 of those bytes, and `--system` takes either form.
 
 List every system id that the service has seen:
 
@@ -553,7 +831,93 @@ An exchange appears only after the service has read its capture, so the newest e
 akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z
 ----
 
-This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
+[source,text]
+----
+CONVERSATION             SYSTEM ID    TAGS           COMPLETED             EXCHANGES  TOKENS  SPEND                   UNPRICED  UNPRICED TOKENS
+refund-request-2-164512  svc-billing  team=payments  2026-09-15T16:00:00Z  9          212+    0.0041200000000000 USD  0         0
+ticket-summary-0-164455  svc-support  —              2026-09-15T16:00:00Z  6          147+    0.0028500000000000 USD  0         0
+order-triage-4-164602    svc-support  —              —                     3          65+     0.0012700000000000 USD  0         0
+----
+
+Each row is one conversation, with what it consumed and cost inside the window, its system id and its tags. `COMPLETED` is the hour in which the whole conversation finished, once nothing more arrived on it for the idle interval that the command prints, and reads `—` until then. A conversation that completed and was then served again reads `—` too, once the window holds the later traffic. The command ranks a conversation that is not complete on what it has consumed so far, so a later read of the same window can show a larger figure for it. This is a ranking of conversations by spend, not a division: the rows do not add up to the period total. `--limit` sets how many conversations the command returns: 100 by default, and at most 1000. The service refuses a window longer than 24 hours by default, and the refusal names the longest window that you can ask for.
+
+[#conversation-filters]
+==== Rank the conversations behind one row of a spend division
+
+The filters rank the conversations behind one row of a division. State the keys of that row:
+
+[source,shell]
+----
+akka optimize spend conversations list --from 2026-09-15T00:00:00Z --to 2026-09-16T00:00:00Z \
+  --use-case f66d1b38
+----
+
+[cols="1,3", options="header"]
+|===
+| Flag
+| Selects the traffic of a row of
+
+| `--use-case ID`
+| `--by useCase`
+
+| `--model NAME`
+| `--by model`
+
+| `--system ID`
+| `--by system`
+
+| `--service ID`
+| `--by service`
+
+| `--agent ID`
+| `--by agent`
+
+| `--tag KEY:VALUE`
+| `--by tag:KEY`. State it once per key.
+|===
+
+`--use-case` takes the id of a use case, not the label that the table of a division prints. To find the id of a row, read the division with `-o json`: `useCase` holds the id and `useCaseLabel` the label.
+
+The filters combine: the command ranks an exchange when it matches all filters. To reach a row of a division by several keys, state each of its keys. An empty value selects the traffic that named none: `--system ""` selects the `unidentified` row of a division by system id, and `--tag team:` selects the row with no name of a division by `tag:team`. When you repeat a flag other than `--tag`, the command sends only its last value. The service refuses a tag key that you state twice.
+
+A row is the part of its conversation that the filters match. Its exchanges, tokens, spend and unpriced counts, its system id and its tags come from the matching exchanges, and the command ranks on them. The rows behind a row of a division therefore add up to that row when the limit holds them all, and one conversation can show different figures under different filters. `COMPLETED` still describes the whole conversation: a conversation served again outside the filters reads `—`.
+
+An agent id is not unique, so `--agent` alone matches that id in all services and system ids. State `--system`, `--service` and `--agent` together to name one agent, which is a row of `--by system,service,agent`.
+
+The service applies the limit after the filters, so a filter that matches a conversation finds it, also when the conversation is below the limit over all traffic. The window is at most 24 hours by default, also with filters.
+
+[#token-metrics]
+=== Read token percentiles from metrics
+
+The portfolio service publishes the tokens of each exchange as three histograms, in the unit `+{token}+`. A metrics backend computes percentiles of tokens per exchange from them, such as the 50th, 90th and 99th, over any window. Read spend from the `akka optimize spend` commands, not from these histograms.
+
+[cols="2,3", options="header"]
+|===
+| Histogram
+| What it records for each exchange
+
+| `akka.optimize.spend.model_call.tokens`
+| At most one value for each side, named by the attribute `akka.optimize.spend.token.type`. The `input` side adds input, cache read and cache write tokens. The `output` side adds output and reasoning tokens.
+
+| `akka.optimize.spend.model_call.combined_tokens`
+| At most one value, the two sides added.
+
+| `akka.optimize.spend.model_call.class_tokens`
+| At most one value for each token class, named by the attribute `akka.optimize.spend.token.class`: `input`, `cache_read`, `cache_write`, `output` or `reasoning`. The classes do not overlap, so the `input` class leaves out cache reads and cache writes.
+|===
+
+The service records a side only when the provider reported its first class: the input side when the provider reported input tokens, and the output side when it reported output tokens. A class that the provider did not report adds nothing to its side, so a side value can be lower than the true count, and no mark says so. The service records the combined value only when it records both sides, and records a class only when the provider reported it, also when the provider reported zero.
+
+Each value carries these attributes, each only where the exchange names one:
+
+* `akka.optimize.spend.model`, the served name that the response reported.
+* `akka.optimize.gateway.use_case`, the label of the use case. Spend divides by the id of the use case, which no metric carries.
+* `akka.optimize.gateway.system_id`, the system id that the request named.
+* `akka.optimize.gateway.destination`, where the gateway router sent the exchange.
+
+A client can create series at will: it states the system id, and an upstream that echoes the model that the request asked for lets it name the model too.
+
+The service records an exchange once, when it first stores the exchange, and counts it in the hour in which the service receives it, not the hour in which it was served. A backlog after downtime lands in the hour in which the service receives it.
 
 include::partial$aao-inference-notice.adoc[]
 
@@ -562,4 +926,5 @@ include::partial$aao-inference-notice.adoc[]
 * xref:reference:cli/cost-and-traffic.adoc[Cost and traffic commands]
 * xref:reference:cli/akka-cli/akka_optimize_spend.adoc[`akka optimize spend`]
 * xref:reference:cli/akka-cli/akka_optimize_pricing-catalog.adoc[`akka optimize pricing-catalog`]
+* xref:reference:cli/akka-cli/akka_optimize_training_capacity_device-hours.adoc[`akka optimize training capacity device-hours`]
 * xref:reference:cli/conventions.adoc#models-and-optimize[Model and optimize commands]

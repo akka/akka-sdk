@@ -2,6 +2,69 @@
 
 include::ROOT:partial$include.adoc[]
 
+== SDK 3.8.0
+
+[#entity-ttl-and-replication-filter-changes]
+=== Entity TTL and replication filter changes
+
+The SDK now rejects an `expireAfter` that has no effect, and sends a replication filter change without data to the runtime. This affects services that upgrade:
+
+* `expireAfter` on an effect that persists no event (Event Sourced Entity) or does not update the state (Key Value Entity) throws `IllegalStateException`, and the command fails. Before, the TTL had no effect. This includes `persistAll` with a list that is empty at runtime. Call `expireAfter` only when the list has events.
+* `expireAfter` and `deleteEntity` in the same effect throw `IllegalStateException`, and the command fails. Before, the TTL had no effect.
+* `updateReplicationFilter` without `persist` on an Event Sourced Entity, or without `updateState` on a Key Value Entity, changes the replication filter. Before, the filter did not change.
+* On an Event Sourced Entity whose state is `null`, such a filter change fails the command. Persist an event with the filter change, or return a state from `emptyState()`.
+* Such a filter change on a deleted entity fails the command.
+
+See xref:sdk:event-sourced-entities.adoc#_automatic_expiry[Event Sourced Entities] and xref:sdk:key-value-entities.adoc#_automatic_expiry[Key Value Entities].
+
+[#task-changes]
+=== Changes to tasks
+
+Tasks can now be deleted, cancelled from the task client, and expire. A task that does not exist fails a task client operation with `TaskException.NotFound`. This affects services that upgrade:
+
+* A `switch` over `TaskEvent` without a `default` branch fails compilation. Add a case for `TaskDeleted`.
+* A `switch` over `TaskException` without a `default` branch fails compilation. Add a case for `NotFound`.
+* `get`, `result`, `assign`, `complete` and `fail` of the task client on a task id that does not exist throw `TaskException.NotFound`. Before, they threw a `CommandException`. Catch `TaskException.NotFound` instead.
+* The constructors of `TaskEntity.CreateRequest`, `TaskEvent.TaskCreated` and `TaskState` without `expireAfter` are deprecated for removal. Use the constructors with `expireAfter`.
+* A record pattern over `TaskEntity.CreateRequest`, `TaskEvent.TaskCreated` or `TaskState` fails compilation, because each has a new last component, `expireAfter`. Add a pattern for it at the end.
+
+See xref:sdk:autonomous-agents/tasks.adoc#task-retention[Task retention].
+
+[#prompt-template-without-arguments]
+=== Prompt templates without arguments
+
+`systemMessageFromTemplate` without arguments, or with an empty argument array, now uses the template as written. Before, it formatted the template. This affects services that upgrade:
+
+* `%%` in the template goes to the model as `%%`. Write `%` instead.
+* `%n` in the template goes to the model as `%n`. Write a line break instead.
+* A template with another `%`, such as `100% sure`, no longer fails the agent call.
+
+See xref:sdk:agents/prompt.adoc#_using_dynamic_prompts_with_templates[Using dynamic prompts with templates].
+
+== SDK 3.7.4
+
+[#flow-record-changes]
+=== Changes to FlowRecord
+
+`FlowRecord` has a new kind, `ClassificationRecord`, and `EvaluationRecord` has a new component, `flowId`. This affects services that upgrade:
+
+* `LedgerClient.getFlowRecords` returns a `ClassificationRecord` for each classification of the flow.
+* A `switch` over `FlowRecord` without a `default` branch fails compilation. Add a case for `ClassificationRecord`.
+* A record pattern over `EvaluationRecord` fails compilation. Add a pattern for the `flowId` component after `timestamp`.
+
+See xref:sdk:evaluators.adoc#_the_ledger_client[The ledger client].
+
+[#guardrail-exception-changes]
+=== Changes to GuardrailException
+
+`Guardrail.GuardrailException` is now an abstract class with two subclasses. The runtime passes a `Guardrail.GuardrailDeniedException` to `onFailure` when a guardrail denies the call. It passes a `Guardrail.GuardrailFailedException` when a guardrail with `fail-mode = fail-closed` could not decide. This affects services that upgrade:
+
+* `new Guardrail.GuardrailException(...)` fails compilation, for example in a unit test of an `onFailure` handler. Build a `Guardrail.GuardrailDeniedException` with the message, or a `Guardrail.GuardrailFailedException` with the message and the cause.
+
+`catch (Guardrail.GuardrailException e)` and `case Guardrail.GuardrailException e ->` keep working. They match both subclasses.
+
+See xref:sdk:agents/guardrails.adoc#_handling_a_denied_or_failed_interaction[Handling a denied or failed interaction].
+
 == SDK 3.7.3
 
 [#acl-on-service-streams]

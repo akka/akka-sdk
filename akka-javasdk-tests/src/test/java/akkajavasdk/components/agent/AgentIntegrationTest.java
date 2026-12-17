@@ -87,6 +87,8 @@ public class AgentIntegrationTest extends TestKitSupport {
         .withModelProvider(McpToolCallAllowedTestAgent.class, testModelProvider)
         .withModelProvider(McpToolCallNoInterceptorTestAgent.class, testModelProvider)
         .withModelProvider(ThrowingGuardrailTestAgent.class, testModelProvider)
+        .withModelProvider(CauselessFailGuardrailTestAgent.class, testModelProvider)
+        .withModelProvider(BaseTypeThrowingGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(ReportOnlyThrowingGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(FailOpenThrowingGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(FailOpenDenyingGuardrailTestAgent.class, testModelProvider)
@@ -730,8 +732,9 @@ public class AgentIntegrationTest extends TestKitSupport {
             .invoke("hello");
 
     // then
-    // the GuardrailException still reaches onFailure even for an AgentResponseGuardrail
+    // the GuardrailDeniedException still reaches onFailure even for an AgentResponseGuardrail
     assertThat(result.response()).contains("blocked by test model guard");
+    assertThat(result.cause()).isEqualTo("null");
   }
 
   @Test
@@ -1032,6 +1035,41 @@ public class AgentIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void shouldFailInteractionWhenResponseGuardrailFailsWithoutCause() {
+    // given
+    testModelProvider.whenMessage(s -> s.equals("hello")).reply("anything");
+
+    // when
+    var result =
+        componentClient
+            .forAgent()
+            .inSession(newSessionId())
+            .method(CauselessFailGuardrailTestAgent::ask)
+            .invoke("hello");
+
+    // then
+    assertThat(result.response()).contains("failed without cause by test guard");
+    assertThat(result.cause()).isEqualTo("null");
+  }
+
+  @Test
+  public void shouldMatchBaseTypeWhenResponseGuardrailThrows() {
+    // given
+    testModelProvider.whenMessage(s -> s.equals("hello")).reply("anything");
+
+    // when
+    var result =
+        componentClient
+            .forAgent()
+            .inSession(newSessionId())
+            .method(BaseTypeThrowingGuardrailTestAgent::ask)
+            .invoke("hello");
+
+    // then
+    assertThat(result.response()).contains("thrown by base type test guard");
+  }
+
+  @Test
   public void shouldReturnReplyWhenReportOnlyResponseGuardrailThrows() {
     // given
     testModelProvider.whenMessage(s -> s.equals("say hi")).reply("hi");
@@ -1177,7 +1215,7 @@ public class AgentIntegrationTest extends TestKitSupport {
             .invoke("hello");
 
     // then
-    // the guardrail's Decision.Deny reason surfaces through the GuardrailException
+    // the guardrail's Decision.Deny reason surfaces through the GuardrailDeniedException
     assertThat(result.response()).contains("blocked by classifier: toxic");
   }
 

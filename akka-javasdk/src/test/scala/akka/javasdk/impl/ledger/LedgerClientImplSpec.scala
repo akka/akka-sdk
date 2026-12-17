@@ -38,6 +38,11 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       page
     }
 
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
+
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] = unexpected
     override def getEvaluation(evaluationId: String): Future[SpiLedger.EvaluationRecord] = unexpected
     override def getClassification(classificationId: String): Future[SpiLedger.ClassificationRecord] = unexpected
@@ -72,7 +77,9 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       events = events,
       timestamp = Instant.ofEpochSecond(7))
 
-  private def spiEvaluationRecord(controlId: Option[String]): SpiLedger.EvaluationRecord =
+  private def spiEvaluationRecord(
+      controlId: Option[String],
+      flowId: Option[String] = None): SpiLedger.EvaluationRecord =
     new SpiLedger.EvaluationRecord(
       evaluationId = "evaluation-1",
       evaluatorComponentId = "quality-evaluator",
@@ -80,6 +87,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.OnInteraction,
       subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = flowId,
       timestamp = Instant.EPOCH,
       attributes = Map.empty)
 
@@ -91,6 +99,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       trigger = SpiLedger.EvaluationTrigger.Manual,
       subject = new SpiLedger.WorkflowSubject("workflow-1", "order-workflow"),
       outcome = new SpiLedger.EvaluationInconclusive("no verdict"),
+      flowId = None,
       timestamp = Instant.EPOCH,
       attributes = Map("interactionIds" -> "i1,i2"))
 
@@ -176,6 +185,12 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
     override def getFlowRecords(flowId: String, fromPosition: Long, limit: Int): Future[SpiLedger.FlowPage] =
       Future.successful(new SpiLedger.FlowPage(Seq.empty, fromPosition, hasMore = false))
+
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] =
+      Future.successful(Seq.empty)
   }
 
   "Mapping an interaction record" should {
@@ -212,6 +227,18 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       record.controlId() shouldEqual Optional.empty()
     }
 
+    "carry the flow id of the evaluated interaction" in {
+      val record = LedgerClientImpl.toEvaluationRecord(spiEvaluationRecord(controlId = None, flowId = Some("flow-1")))
+
+      record.flowId() shouldEqual Optional.of("flow-1")
+    }
+
+    "carry an empty flow id when the evaluation has none" in {
+      val record = LedgerClientImpl.toEvaluationRecord(spiEvaluationRecord(controlId = None, flowId = None))
+
+      record.flowId() shouldEqual Optional.empty()
+    }
+
     "map a workflow subject and the attributes" in {
       val record = LedgerClientImpl.toEvaluationRecord(spiWorkflowEvaluationRecord)
 
@@ -235,6 +262,7 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         trigger = SpiLedger.EvaluationTrigger.OnInteraction,
         subject = new SpiLedger.InteractionSubject("interaction-1", "support-agent"),
         outcome = new SpiLedger.EvaluationNotApplicable("no tool call"),
+        flowId = None,
         timestamp = Instant.EPOCH,
         attributes = Map.empty)
 
@@ -440,6 +468,45 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
     }
   }
 
+  "Reading the records of an external id" should {
+
+    "map each kind to the public records, in order, and ask for a limit of 100 without a from time" in {
+      val interaction = spiInteractionRecord()
+      val activity = spiActivityRecord(new SpiLedger.ActivityEvent.TaskAssigned("task-1"))
+      val decision = spiGuardrailDecisionRecord(controlId = None, toolCall = None)
+      val classification = new SpiLedger.ClassificationRecord(
+        classificationId = "classification-1",
+        classifierComponentId = "sentiment-classifier",
+        label = Some("positive"),
+        score = Some(0.9),
+        confidence = Some(0.8),
+        attributes = Map.empty,
+        flowId = Some("flow-1"),
+        evaluationId = None,
+        timestamp = Instant.EPOCH)
+      val reads = mutable.ArrayBuffer.empty[(String, Option[Instant], Int)]
+      val spiClient = new EmptySpiLedgerClient {
+        override def getExternalIdRecords(
+            externalId: String,
+            from: Option[Instant],
+            limit: Int): Future[Seq[SpiLedger.FlowRecord]] = {
+          reads += ((externalId, from, limit))
+          Future.successful(Seq(classification, decision, activity, interaction))
+        }
+      }
+      val client = new LedgerClientImpl(spiClient, ExecutionContext.parasitic)
+
+      val expected = Seq(
+        LedgerClientImpl.toClassificationRecord(classification),
+        LedgerClientImpl.toGuardrailDecisionRecord(decision),
+        LedgerClientImpl.toActivityRecord(activity),
+        LedgerClientImpl.toInteractionRecord(interaction))
+      client.getExternalIdRecords("call-1").asScala.toSeq shouldEqual expected
+      client.getExternalIdRecordsAsync("call-2").toCompletableFuture.get().asScala.toSeq shouldEqual expected
+      reads.toSeq shouldEqual Seq(("call-1", None, 100), ("call-2", None, 100))
+    }
+  }
+
   "Reading the records of a flow" should {
 
     "map a page of each of the four kinds to the public records, in order, with its next position and has-more flag" in {
@@ -465,6 +532,30 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         LedgerClientImpl.toEvaluationRecord(evaluation))
       page.nextPosition() shouldEqual 5L
       page.hasMore() shouldBe true
+    }
+
+    "map a classification in a flow page" in {
+      val classification = new SpiLedger.ClassificationRecord(
+        classificationId = "classification-1",
+        classifierComponentId = "sentiment-classifier",
+        label = Some("positive"),
+        score = Some(0.9),
+        confidence = Some(0.8),
+        attributes = Map.empty,
+        flowId = Some("flow-1"),
+        evaluationId = None,
+        timestamp = Instant.EPOCH)
+      val spiClient = new FlowReadingSpiLedgerClient(
+        Future.successful(new SpiLedger.FlowPage(Seq(classification), 1L, hasMore = false)))
+
+      val page = new LedgerClientImpl(spiClient, ExecutionContext.parasitic).getFlowRecords("flow-1")
+
+      val records = page.records().asScala.toSeq
+      records should have size 1
+      val record = records.head.asInstanceOf[ClassificationRecord]
+      record.classificationId() shouldEqual "classification-1"
+      record.classifierName() shouldEqual "sentiment-classifier"
+      record.flowId() shouldEqual Optional.of("flow-1")
     }
 
     "map an empty last page" in {

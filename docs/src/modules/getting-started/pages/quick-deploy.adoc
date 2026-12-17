@@ -6,6 +6,8 @@ include::ROOT:partial$new-to-akka-start-here.adoc[]
 
 You have built and tried the service locally, it is time to run it on the Akka Agentic Platform without having to change any code.
 
+Before deploying, have access to a Docker-compatible container registry where you can push the service image. Docker Hub is one option; private registries are also supported. For a private image, configure Akka with credentials that allow image pulls. See xref:operations:projects/container-registries.adoc[] for registry setup.
+
 . If you have not already done so, xref:getting-started:install-cli.adoc[install the Akka CLI].
 
 . Log in to Akka. For login options and proxy settings, see xref:getting-started:log-in.adoc[]:
@@ -15,21 +17,26 @@ You have built and tried the service locally, it is time to run it on the Akka A
 akka auth login
 ----
 
-. Build a container image of your service:
+. Build a container image of your service and tag it for your registry. Replace `<dockerhub-user>` with your Docker Hub username, or use the hostname and namespace for another Docker-compatible registry:
++
+[source, command line]
+----
+IMAGE=docker.io/<dockerhub-user>/helloworld-agent
+mvn clean install -DskipTests \
+  -Ddocker.image="$IMAGE"
+----
 +
 NOTE: The `mvn install` command of the Maven Docker plugin connects to the locally running Docker daemon. Check your active Docker context with `docker context list`. You may overwrite it through the `DOCKER_HOST` environment value.
-+
-[source, command line]
-----
-mvn clean install -DskipTests
-----
 
-. Take note of the container name and tag from the last line in the output, for example:
+. Keep using the same terminal session so `IMAGE` remains set. Set `TAG` to the tag printed by Maven, then push the image. For Docker Hub, run `docker login` first. For a private registry, authenticate using that provider's tooling.
 +
 [source, command line]
 ----
-DOCKER> Tagging image helloworld-agent:1.0-SNAPSHOT-20250630102843 successful!
+TAG=replace-with-tag-from-maven-output
+docker push "$IMAGE:$TAG"
 ----
++
+NOTE: For other registries, replace `docker.io/<dockerhub-user>` with your registry host and namespace. See xref:operations:projects/container-registries.adoc[] for registry options and Akka pull credential setup. Docker Hub's unauthenticated and free usage is subject to https://docs.docker.com/docker-hub/download-rate-limit/[pull rate limits, window="new"].
 
 . Set up secret containing the API key:
 
@@ -39,14 +46,15 @@ DOCKER> Tagging image helloworld-agent:1.0-SNAPSHOT-20250630102843 successful!
 akka secret create generic openai-api --literal key=$OPENAI_API_KEY
 ----
 
-. Deploy your service, replacing:
-* `container-name` with the container name from the `mvn install` output in the previous step
-* `tag-name` with the tag name from the `mvn install` output in the previous step
+. If the registry is private, configure Akka to pull the image. See xref:operations:projects/external-container-registries.adoc[] for provider-specific instructions. Public Docker Hub images can be pulled without credentials.
+
+. Deploy your service using the full image name and tag from the previous steps:
 
 +
 [source, command line]
 ----
-akka service deploy helloworld-service helloworld-agent:tag-name --push \
+akka service deploy helloworld-service \
+  "$IMAGE:$TAG" \
   --secret-env OPENAI_API_KEY=openai-api/key
 ----
 Your service named `helloworld-service` will now begin deploying.

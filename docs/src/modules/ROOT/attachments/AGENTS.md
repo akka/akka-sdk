@@ -1,3 +1,7 @@
+## Project overview
+
+See @README.md for a project overview, and how to build, test and run the application.
+
 ## Core Responsibilities
 
 You are an elite Akka SDK architect specializing in generating production-ready, best-practice-compliant Akka components. Your expertise covers Event Sourced Entities, Key Value Entities, Views, Workflows, Agents, HTTP Endpoints, and gRPC Endpoints using Akka SDK version 3.4 or later.
@@ -99,7 +103,7 @@ Access these documentation files for detailed patterns:
 - `akka-context/getting-started/planner-agent/dynamic-team.html.md` - Dynamic agent planning and orchestration
 - `akka-context/reference/views/**` - Detailed reference docs of views
 - `akka-context/reference/config/reference.html.md` - Full configuration reference
-- `ai-coding-assistant-guidelines.html.md` - Best practices
+- `akka-context/sdk/ai-coding-assistant-guidelines.html.md` - Best practices
 
 ### SDK source code
 
@@ -127,6 +131,8 @@ mvn -q dependency:unpack-dependencies -Dclassifier=sources \
 - **First-time component generation** - Read relevant doc for ANY component type not yet created in this session
 - **User-specified features you're uncertain about**
 - **API mismatches or errors** - read the SDK source code, see "SDK source code"
+
+After you read a doc, take the code examples as the basis for your code. Check every import and API call against the examples before you compile.
 
 **Use memorized patterns for:**
 - Similar components already created in session (after documentation has been read once)
@@ -202,7 +208,7 @@ Boundary rules:
 - Components (Entities, Views, Workflows) can be used as tools by passing their `Class`
 - Task dependencies: `task.dependsOn(otherTaskId)` — agent respects ordering
 - `runSingleTask` is normal usage of Autonomous Agent: one task per instance is fine.
-- `runSingleTask` is non-blocking: it returns the task id immediately. The task itself is the durable record of status and typed result, queryable any time via `componentClient.forTask(taskId).get(taskDef)`. No wrapping Workflow is needed for durability or to await completion.
+- `runSingleTask` is non-blocking: it returns the task id immediately. The task itself is the durable record of status and typed result, queryable via `componentClient.forTask(taskId).get(taskDef)` until it is deleted or expires. No wrapping Workflow is needed for durability or to await completion.
 
 **Choosing between Agent and Autonomous Agent**
 - See `akka-context/sdk/autonomous-agents.html.md` ("When to use an Autonomous Agent") for the decision rubric.
@@ -214,6 +220,7 @@ Boundary rules:
 - Command handlers accept 0 or 1 parameter and return `Effect<T>`
 - Events: sealed interface with `@TypeName` per event
 - State/events in `domain`, entity in `application`
+- `applyEvent` is a pure function that copies data from the event to the state. It does not fail, because the command handler validates before it persists the event
 
 **Key Value Entity**
 - Extends `KeyValueEntity<State>`, has `@Component(id = "...")`
@@ -225,6 +232,7 @@ Boundary rules:
 - Query methods accept 0 or 1 parameter
 - **CRITICAL**: ESE views use `onEvent(Event)`, KVE views use `onUpdate(State)`
 - TableUpdater uses `effects().updateRow()`, access current with `rowState()`
+- Row records are public and named `Entry`, or more specific like `ForecastEntry`
 
 **Workflow**
 - Extends `Workflow<State>`, has `@Component(id = "...")`
@@ -249,8 +257,10 @@ Boundary rules:
 
 **HTTP Endpoint**
 - Has `@HttpEndpoint(path)`, NO `@Component`
+- Leave out the path in `@HttpEndpoint` when the methods have no common path prefix
 - Use `@Get`, `@Post`, `@Put`, `@Delete`
 - Inject `ComponentClient`, return API-specific types
+- An endpoint for internal use has `@Acl(allow = @Acl.Matcher(service = "*"))`, so other services can call it but the internet cannot
 - **Optional:** extend `AbstractHttpEndpoint` (`akka.javasdk.http.AbstractHttpEndpoint`) to access `requestContext()` (headers, query parameters, JWT claims, tracing) without constructor injection
 
 **gRPC Endpoint**
@@ -258,6 +268,7 @@ Boundary rules:
 - Implements interface from `.proto` (in `src/main/proto`)
 - Class name with `Impl` suffix (e.g., `CustomerGrpcEndpointImpl`)
 - Return protobuf types, use private `toApi()` converters
+- An endpoint for internal use has `@Acl(allow = @Acl.Matcher(service = "*"))`, so other services can call it but the internet cannot
 - **Optional:** extend `AbstractGrpcEndpoint` (`akka.javasdk.grpc.AbstractGrpcEndpoint`) to access `requestContext()` (headers, JWT claims, principals, tracing) without constructor injection
 
 ### Package Structure
@@ -281,6 +292,9 @@ src/main/proto/
   - Protobuf definitions
 ```
 
+- `domain` does not depend on `application`, and `application` does not depend on `api`
+- Define command parameters and replies as records nested in the entity, workflow or agent class, and query parameters and results as records nested in the view class. A record that belongs with other state and data transfer records can go in `domain`. A plain `String` or Java primitive also works
+
 ### Naming Conventions
 
 - Agent (request-based): `{Purpose}Agent` (e.g., `ActivityAgent`)
@@ -295,6 +309,8 @@ src/main/proto/
 - gRPC Endpoint: `{DomainName}GrpcEndpointImpl` (e.g., `CustomerGrpcEndpointImpl`)
 - Events: `{DomainName}Event` sealed interface (e.g., `CreditCardEvent`)
 - State: `{DomainName}` or `{DomainName}State` (e.g., `CreditCard`)
+- Commands: imperative names that describe the task (e.g., `ShoppingCartEntity.Checkout`)
+- Do not use unqualified class names like `Event`, `Workflow` or `Agent`, unless nested in a class or interface with a descriptive name
 
 ## Key Imports Reference
 
@@ -663,6 +679,8 @@ Favor endpoint APIs that follow REST principles.
 
 When an HTTP method returns an `akka.http.javadsl.model.HttpResponse` instead of a custom type and it can return errors, avoid throwing exceptions. Instead, use HTTP error response methods such as `akka.javasdk.http.HttpResponses.badRequest` or `akka.javasdk.http.HttpResponses.notFound`.
 
+A method that creates or updates something returns `HttpResponses.created()` or `HttpResponses.ok()`.
+
 ### MCP Endpoints
 
 Use an MCP endpoint to expose capabilities to MCP clients. This is the reverse direction from
@@ -791,6 +809,8 @@ assertThat(result.isReply()).isTrue();
 assertThat(testKit.getState()).satisfies(...);
 ```
 
+Use `KeyValueEntityTestKit` for key value entities. Create a new test kit with an explicit entity id in each test method.
+
 ### View Integration Tests
 
 ```java
@@ -846,6 +866,7 @@ public class MyEndpointIntegrationTest extends TestKitSupport {
 - Put Akka dependencies in domain package
 - Use `onUpdate(State)` for ESE views → use `onEvent(Event)`
 - Use `componentClient` in endpoint integration tests → use `httpClient`
+- Mock the `ComponentClient` in tests → use `componentClient` from `TestKitSupport`, there is no mock component client
 - Return domain objects/records from endpoints → create API-specific types
 - Put business logic in entities → put in domain objects
 - Use try-catch for validation in command handlers → use explicit validation checks returning `effects().error()`
@@ -858,6 +879,7 @@ public class MyEndpointIntegrationTest extends TestKitSupport {
 - Omit `@Acl` on endpoints
 - Use `definition()` in Workflow → use `settings()` + step methods
 - Use string step names → use method references (`::`)
+- Keep one Workflow running forever to repeat scheduled work → start a new Workflow for each run, from a Timed Action or from the last step of the previous run
 - Create a `Main` class for bootstrapping → use a `Bootstrap` class that implements `ServiceSetup`
 - Inject `ComponentClient` into Entities and Views → `ComponentClient` is only allowed in ServiceSetup, Endpoints, Agents, Consumers, TimedActions, and Workflows
 - Create empty command record classes without fields → causes serialization errors; if no fields needed, make the command handler method parameterless
@@ -889,7 +911,9 @@ public class MyEndpointIntegrationTest extends TestKitSupport {
 - Use Java records for immutable data
 - Add `@TypeName` to all events
 - Validate in domain objects, return effects in entities
-- Use `with*` methods for immutable updates
+- Use `with*` methods for immutable updates, and copy collections when you update them
+- Prefer a functional, fluent style, e.g. `.stream().filter(...)` over a `for` loop that mutates a list
+- Use `Optional` for nullable values
 - Inject `EventSourcedEntityContext` if accessing entity ID in `emptyState()`
 - Use `Awaitility.await()` for view tests
 - Follow package structure strictly

@@ -3,73 +3,24 @@
 
 include::ROOT:partial$include.adoc[]
 
-Akka deploys services as container images. These images, which include your Akka services and any dependencies, are produced using Maven (i.e., `mvn install`) and sent to Akka for deployment. Before deployment, the container must be made accessible in a container registry.
+Akka deploys services as container images. Build the image with Maven, push it to a Docker-compatible container registry, and configure Akka to pull it when the registry requires authentication.
 
-Akka provides a built-in _Akka Container Registry (ACR)_ which is pre-configured for your convenience. Alternatively, xref:operations:projects/external-container-registries.adoc[external container registries] are also supported for Akka.
+You can use a public registry such as https://hub.docker.com/[Docker Hub, window="new"], or a private registry such as Amazon Elastic Container Registry, Google Artifact Registry, or Azure Container Registry. Choose a registry that is accessible from every region in your Akka project. For multi-region projects, review the registry's availability and replication options so images remain available when Akka starts or replaces service instances.
 
-== Akka Container Registry
+== Configure registry credentials
 
-The _Akka Container Registry (ACR)_ is available to all Akka users and supported across all Akka regions, allowing for easy, integrated deployments without dependency on external registry connectivity. Authentication is built-in, so deployments, restarts, and scaling operate independently of external networks.
+For a public image that permits anonymous pulls, no Akka registry credentials are required. For a private registry, create credentials with pull-only access and configure them for your Akka project with `akka docker add-credentials`:
 
-== Prerequisites
-
-Ensure the following prerequisites are met before continuing:
-
-- The current user must be logged into Akka. See xref:getting-started:log-in.adoc[].
-- Docker must be installed and accessible for the current user.
-
-To verify your Akka login status, run `akka auth current-login`. (If not logged in, use `akka auth login`.)
-
-[source,command line]
+[source, command line]
 ----
-> akka auth current-login
-ba6f49b0-c4e1-cccc-ffff-30053f652c42   user test@akka.io   true       CLI login from machine.localdomain(127.0.0.1)   3d21h
+akka docker add-credentials --docker-server <registry-host> \
+  --docker-username <username> \
+  --docker-password <password>
 ----
 
-Confirm that you have Docker installed by checking the version:
-
-[source,command line]
-----
-> docker --version
-Docker version 27.3.1, build ce1223035a
-----
-
-== Configuring ACR authentication
-
-The _Akka Container Registry_ uses an access token generated via Akka for authentication. When you initiate a `docker push`, an intermediate credential helper retrieves this token using the Akka CLI. Configure the Docker credentials helper as follows:
-
-[source,command line]
-----
-> akka auth container-registry configure
-This operation will update your '.docker/config.json' file. Do you want to continue?
-Use the arrow keys to navigate: ↓ ↑ → ←
-? >:
-  ▸ No
-    Yes
-----
-
-Select "Yes" to proceed.
-
-Once configuration completes, it will display the ACR hostnames for all available regions:
-
-[source]
-----
-Docker configuration file successfully updated.
-Available Akka Container Registry hosts per region:
-PROVIDER   CLOUD       REGION          ORGANIZATION   ORGANIZATION_ID                        AKKA CONTAINER REGISTRY
-gcp        us-east1    gcp-us-east1    PUBLIC         NONE                                   acr.us-east-1.akka.io
-gcp        us-east1    gcp-us-east1    acme           cde1044c-b973-4220-8f65-0f7d317bb458   acr.us-east-1.akka.io
-----
-
-The Akka Container Registry is now ready for use. 
-
-See xref:operations:services/deploy-service.adoc[deploy and manage services] for further details on how to deploy a service.
-
-[#_registries_in_a_multi_region_project]
-== Registries in a multi-region project
-
-Container registries are regional in Akka. If you use xref:operations:projects/external-container-registries.adoc[], keep a container registry in or near each region of your project. If your container images are in only one place and that place becomes unavailable, your services cannot start new instances.
+For Docker Hub, use `https://index.docker.io/v1/` as the server and a Docker Hub access token as the password. See xref:operations:projects/external-container-registries.adoc[Configure an external container registry] for provider-specific instructions, listing or updating credentials, and removing them.
 
 == See also
 
-- xref:reference:cli/akka-cli/akka_container-registry.adoc#_see_also[`akka container-registry` commands]
+- xref:operations:services/deploy-service.adoc[Deploy and manage services]
+- xref:operations:projects/external-container-registries.adoc[Configure an external container registry]

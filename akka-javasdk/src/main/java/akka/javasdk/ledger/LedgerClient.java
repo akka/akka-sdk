@@ -182,9 +182,9 @@ public interface LedgerClient {
   /**
    * Read the first page of the records of the flow with the given {@code flowId}, in the order they
    * were recorded. The records are the {@link InteractionRecord}s of the agents in the flow, the
-   * {@link ActivityRecord}s of its autonomous agents, the {@link GuardrailDecisionRecord}s of its
-   * interactions and the {@link EvaluationRecord}s of its interactions. No other kind of record is
-   * returned. A page holds at most 100 records.
+   * {@link ActivityRecord}s of its autonomous agents, the {@link GuardrailDecisionRecord}s and
+   * {@link EvaluationRecord}s of its interactions, and the {@link ClassificationRecord}s of the
+   * flow. No other kind of record is returned. A page holds at most 100 records.
    *
    * <p>The client leaves two kinds of record out of a page: a record of a class that this version
    * of the SDK does not know, and an evaluation of a subject that is not an interaction, such as a
@@ -243,4 +243,31 @@ public interface LedgerClient {
    *     position is negative
    */
   CompletionStage<FlowPage> getFlowRecordsAsync(String flowId, long fromPosition);
+
+  /**
+   * Fetch the records that carry the given {@code externalId}, newest first. The records are the
+   * {@link InteractionRecord}s, the {@link ActivityRecord}s, the {@link GuardrailDecisionRecord}s
+   * and the {@link ClassificationRecord}s of the runs that a caller started with {@link
+   * akka.javasdk.client.AgentClientInSession#withExternalId(String)} or {@link
+   * akka.javasdk.client.AutonomousAgentClient#withExternalId(String)}. No {@link EvaluationRecord}
+   * is returned.
+   *
+   * <p>At most the 100 newest records are returned. A list of 100 records can leave out older
+   * records, and this read cannot fetch them.
+   *
+   * <p>Blocks the calling thread until the records have been fetched. Safe to call on a virtual
+   * thread. Use {@link #getExternalIdRecordsAsync(String)} for the non-blocking variant.
+   *
+   * @param externalId the external id that the caller of the runs set
+   * @return the newest records with that external id, or an empty list when none are recorded
+   */
+  List<FlowRecord> getExternalIdRecords(String externalId);
+
+  /**
+   * Async variant of {@link #getExternalIdRecords(String)}.
+   *
+   * @param externalId the external id that the caller of the runs set
+   * @return a stage that completes with the records with that external id
+   */
+  CompletionStage<List<FlowRecord>> getExternalIdRecordsAsync(String externalId);
 }

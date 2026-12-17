@@ -15,6 +15,7 @@ Before deploying a service, ensure you have the following:
 * An xref:operations:projects/create-project.adoc[Akka project created]
 * The xref:getting-started:install-cli.adoc[Akka CLI installed]
 * A running Docker daemon
+* Access to a Docker-compatible container registry where you can push service images, such as Docker Hub. For private images, configure Akka with credentials that allow image pulls. See xref:operations:projects/container-registries.adoc[].
 
 == Build container image
 
@@ -24,10 +25,11 @@ Build a container image of the service:
 
 [source, command line]
 ----
-mvn clean install -DskipTests
+IMAGE=docker.io/<dockerhub-user>/container-name
+mvn clean install -DskipTests -Ddocker.image="$IMAGE"
 ----
 
-By default, the maven build will produce images with the following format: `container-name:tag-name` where the container name is the `artifactId` and the tag name is the `version` plus the build timestamp.
+By default, the Maven build produces an image named `container-name:tag-name`, where the container name is the `artifactId` and the tag is the `version` plus the build timestamp. The example sets `IMAGE` to a registry hostname and namespace and passes it through the `docker.image` property. Keep using the same terminal session for the push and deploy commands, and set `TAG` to the tag printed by Maven.
 
 The docker build output in maven will print something similar to the following:
 
@@ -40,17 +42,18 @@ DOCKER> Tagging image shopping-cart:1.0-SNAPSHOT-20241028102843 successful!
 
 Services can be deployed via the Akka CLI.
 
-To deploy your service, use the following command. Replace `my-service` with your service name and update the container name and tag from the `mvn install`:
+Push the image to your Docker-compatible registry with `docker push`. If the registry is private, configure Akka to pull it using xref:operations:projects/external-container-registries.adoc[]. Then deploy using the fully qualified image name:
 
 [source, command line]
 ----
-akka service deploy my-service container-name:tag-name --push
+TAG=replace-with-tag-from-maven-output
+docker push "$IMAGE:$TAG"
+akka service deploy my-service "$IMAGE:$TAG"
 ----
 
 Your service will now begin deploying.
 
-NOTE: The `--push` flag will push the container image to the Akka Container Registry before deploying the service. If your project has more than one region, the image will be pushed to each region ACR and deployed in all regions. If you are not using ACR, you first need to push the image to the container registry you are using. +
-See <<_pushing_to_acr,pushing to ACR>> and <<_pushing_to_ext_cr,pushing to external container registry>> for more information.
+Ensure that the registry is accessible from every region in your project. For registry options and Akka pull credential configuration, see xref:operations:projects/container-registries.adoc[].
 
 TIP: To combine deploying a service with relevant settings, Akka supports deploying with service descriptors (xref:#apply[see below]).
 
@@ -112,77 +115,20 @@ If you need to update your service with a new container image:
 +
 [source, command line]
 ----
-akka service deploy my-service container-name:tag-name-2 --push
+TAG=replace-with-new-tag-from-maven-output
+docker push "$IMAGE:$TAG"
+akka service deploy my-service "$IMAGE:$TAG"
 ----
 
 Akka performs a rolling update, replacing old instances with new ones while the others keep serving traffic.
 
-NOTE: The `--push` flag pushes the new image to each region of the project before the update, as described in <<_deploying_a_service>>.
+Push the updated image to your registry before deploying it. Akka pulls the image from the configured registry.
 
-[#_pushing_to_acr]
-== Pushing to Akka Container Registry
+== Pushing to a container registry
 
-Pushing images to the Akka Container Registry (ACR) works similarly to other Docker registries, with the added feature that Akka supports multi-region deployments. When deploying to multiple regions, each configured region requires its own ACR. The Akka CLI manages this process automatically.
+Use a Docker-compatible registry such as Docker Hub or a private registry provided by your cloud vendor. Tag the image with the registry hostname and namespace, then push it with `docker push`. Docker Hub image names use the form `docker.io/<dockerhub-user>/<image>:<tag>`. Docker Hub usage is subject to https://docs.docker.com/docker-hub/download-rate-limit/[pull rate limits, window="new"].
 
-To push your images to the Akka Container Registry (ACR), use the following command:
-
-[source, command line]
-----
-akka container-registry push container-name:tag-name
-----
-
-This command will create new tags specifically formatted for ACR, prepending the ACR *URL*, the *organization*, and the *project* names to the image before pushing it.
-
-For example, if your project has two regions with ACRs `acr.us-east-1.akka.io` and `acr.us-east-2.akka.io`, the command will push to: 
-
-- `acr.us-east-1.akka.io/my-organization/my-project/container-name:tag-name`
-- `acr.us-east-2.akka.io/my-organization/my-project/container-name:tag-name`
-
-After pushing to all regions, the CLI will display the primary region's image path, which should be used for service deployment:
-
-[source, command line]
-----
-When deploying an Akka service, use the primary region image tag:
-	acr.us-east-1.akka.io/my-organization/my-project/container-name:tag-name
-----
-
-=== ACR image paths
-
-Images in ACR follow a hierarchical structure and can be scoped to either a single project or an entire organization:
-
-- For single-project availability, the image path must include both the organization and project names:
-+
-`my-organization/my-project/container-name:tag-name`
-
-- To make an image available across **all projects** within an organization, use only the organization name in the image path:
-+
-`my-organization/container-name:tag-name`
-
-In ACR, this structure reflects Akka's organizational layout, where an organization can manage multiple projects that host images. Images stored at the organizational root can be deployed in any project within that organization.
-
-As mentioned earlier, the Maven build will produce images with the format `container-name:tag-name` (without `organization` and `project` segments). When pushing images without the organization and project segments, the Akka CLI will populate these segments based on your current `organization` and `project`. 
-
-If desired, you can configure Maven to build images for a specific `organization` or `organization/project`. To do this, configure the `docker.image` property in your pom.xml:
-
-[source, xml]
-----
-<properties>
-  <docker.image>my-organization/my-project/container-name</docker.image>
-</properties>
-----
-[#_pushing_to_ext_cr]
-== Pushing to external container registry
-
-If you are not using ACR, use `docker push` command instead.
-
-[source, command line]
-----
-docker push container-uri/container-name:tag-name
-----
-
-Ensure that your chosen container registry is accessible to all regions in your project.
-
-For further details, see xref:operations:projects/external-container-registries.adoc[external container registries].
+For private registries, add credentials to the Akka project with `akka docker add-credentials`. Use credentials with permission to pull images. See xref:operations:projects/container-registries.adoc[] and xref:operations:projects/external-container-registries.adoc[] for setup details.
 
 [#apply]
 == Using service descriptors
@@ -192,14 +138,16 @@ Akka services can also be described and managed with *YAML service descriptors*.
 NOTE: Akka also supports a descriptor for a full project configuration spanning over multiple services and other project-level settings. Please refer to xref:reference:descriptors/project-descriptor.adoc[] for details.
 
 You can deploy your service using a service descriptor.
-For this you need at least the image, which you can get by <<_build_container_image, building the container image>> and then <<_pushing_to_acr, pushing it to the container registry>>:
+For this you need an image in a Docker-compatible registry. Build and push the image as described in <<_build_container_image, building a container image>> and <<_pushing_to_a_container_registry, pushing to a container registry>>:
 
 [source, command line]
 ----
-akka container-registry push container-name:tag-name
+IMAGE=docker.io/<dockerhub-user>/container-name
+TAG=replace-with-tag-from-maven-output
+docker push "$IMAGE:$TAG"
 ----
 
-Once pushed, you need to use the suggested image from the command's output in your service descriptor, for example:
+Use the fully qualified image name in your service descriptor, for example:
 
 [source, yaml]
 ----
@@ -208,13 +156,13 @@ service:
   resources:
     runtime:
       mode: embedded
-  image: acr.us-east-1.akka.io/my-organization/my-project/container-name:tag-name
+  image: docker.io/<dockerhub-user>/container-name:<tag>
   env:
   - name: SOME_VARIABLE
     value: some value
 ----
 
-NOTE: You must add the primary region image tag from `akka container-registry push` output.
+Ensure the registry can serve the image to all regions in your project.
 
 WARNING: Keep the embedded runtime mode in the service descriptor, as it is the only mode supported by Akka services.
 

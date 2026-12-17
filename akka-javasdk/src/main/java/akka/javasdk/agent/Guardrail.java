@@ -36,16 +36,32 @@ public sealed interface Guardrail
   }
 
   /**
-   * Thrown when {@code report-only} is false and a guardrail denies the call, or fails with {@code
-   * fail-mode = fail-closed}.
+   * Thrown when an enforcing guardrail stops the call. Match a subclass to tell a denial from a
+   * failure.
    */
-  final class GuardrailException extends RuntimeException {
-    public GuardrailException(String message) {
-      super(message);
-    }
+  abstract sealed class GuardrailException extends RuntimeException
+      permits GuardrailDeniedException, GuardrailFailedException {
 
-    /** The cause is the error of a guardrail that failed, or {@code null} for a denial. */
-    public GuardrailException(String message, Throwable cause) {
+    GuardrailException(String message, Throwable cause) {
+      super(message, cause);
+    }
+  }
+
+  /** Thrown when an enforcing guardrail denied the call. */
+  final class GuardrailDeniedException extends GuardrailException {
+
+    public GuardrailDeniedException(String message) {
+      super(message, null);
+    }
+  }
+
+  /**
+   * Thrown when an enforcing guardrail with {@code fail-mode = fail-closed} could not decide. The
+   * cause is the guardrail's exception, or {@code null} when it gave none.
+   */
+  final class GuardrailFailedException extends GuardrailException {
+
+    public GuardrailFailedException(String message, Throwable cause) {
       super(message, cause);
     }
   }

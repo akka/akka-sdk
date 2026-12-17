@@ -102,11 +102,11 @@ private[impl] object AgentImpl {
 
   private[impl] class AgentContextImpl(
       override val sessionId: String,
-      override val selfRegion: String,
+      regionInfo: RegionInfo,
       override val metadata: Metadata,
       val telemetryContext: Option[OtelContext],
       tracerFactory: () => Tracer)
-      extends AbstractContext
+      extends AbstractContext(regionInfo)
       with AgentContext {
     override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, tracerFactory)
   }
@@ -282,9 +282,8 @@ private[impl] object AgentImpl {
           thinkingBudgetTokens = p.thinkingBudgetTokens,
           cacheSystemMessages = p.cacheSystemMessages,
           cacheTools = p.cacheTools,
-          // FIXME pass adaptiveThinking and effort from ModelProvider.Anthropic, https://github.com/akka/akka-sdk/pull/2217
-          adaptiveThinking = false,
-          effort = "")
+          adaptiveThinking = p.adaptiveThinking,
+          effort = p.effort)
       case p: ModelProvider.GoogleAIGemini =>
         new SpiAgent.ModelProvider.GoogleAIGemini(
           p.apiKey(),
@@ -779,7 +778,7 @@ private[impl] final class AgentImpl(
       val cmdPayload = command.payload.getOrElse(BytesPayload.empty)
       val metadata: Metadata = MetadataImpl.of(command.metadata)
       val agentContext =
-        new AgentContextImpl(sessionId, regionInfo.selfRegion, metadata, telemetryContext, tracerFactory)
+        new AgentContextImpl(sessionId, regionInfo, metadata, telemetryContext, tracerFactory)
 
       val traceScope = Telemetry.makeCurrent(telemetryContext)
       try {
@@ -817,8 +816,11 @@ private[impl] final class AgentImpl(
           case req: RequestModel =>
             val systemMessage = req.systemMessage match {
               case ConstantSystemMessage(message) => message
-              case template: TemplateSystemMessage =>
-                promptTemplateClient(telemetryContext).getPromptTemplate(template.templateId).formatted(template.args)
+              case TemplateSystemMessage(templateId, args) =>
+                val template = promptTemplateClient(telemetryContext).getPromptTemplate(templateId)
+                // Without arguments, the agent sends the template as written, so a % in it needs no escape.
+                if (args.isEmpty) template
+                else template.formatted(args: _*)
             }
             val modelProvider = overrideModelProvider.getModelProviderForAgent(componentId).getOrElse(req.modelProvider)
             val spiModelProvider = toSpiModelProvider(modelProvider)
@@ -1068,8 +1070,10 @@ private[impl] final class AgentImpl(
             case reason: McpToolCallExecutionFailure =>
               new McpToolCallExecutionException(exc.getMessage, reason.toolName, reason.endpoint, exc.cause)
 
+            case reason: GuardrailFailure if reason.evaluationFailed =>
+              new Guardrail.GuardrailFailedException(reason.explanation, exc.cause)
             case reason: GuardrailFailure =>
-              new Guardrail.GuardrailException(reason.explanation, exc.cause)
+              new Guardrail.GuardrailDeniedException(reason.explanation)
 
             case reason: SanitizerFailure =>
               new SanitizerException(exc.getMessage, reason.sanitizerName, exc.cause)
