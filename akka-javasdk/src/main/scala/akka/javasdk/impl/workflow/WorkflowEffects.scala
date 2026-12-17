@@ -54,6 +54,8 @@ object WorkflowEffects {
 
   object NoTransition extends Transition
 
+  object StayPausedTransition extends Transition
+
   case class EndTransition(reason: Option[String]) extends Transition
   object EndTransition {
     def noReason: EndTransition = EndTransition(None)
@@ -149,6 +151,9 @@ object WorkflowEffects {
         validateReason(reason)
         TransitionalEffectImpl(persistence, DeleteTransition.withReason(reason))
       }
+
+      override def stayPaused(): Transitional =
+        TransitionalEffectImpl(persistence, StayPausedTransition)
 
     }
 

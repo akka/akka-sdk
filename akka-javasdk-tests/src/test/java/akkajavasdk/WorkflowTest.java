@@ -32,6 +32,7 @@ import akkajavasdk.components.workflowentities.WorkflowCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowWithDefaultRecoverStrategy;
+import akkajavasdk.components.workflowentities.WorkflowWithPausedStateUpdate;
 import akkajavasdk.components.workflowentities.WorkflowWithRecoverStrategy;
 import akkajavasdk.components.workflowentities.WorkflowWithStepTimeout;
 import akkajavasdk.components.workflowentities.WorkflowWithTimeout;
@@ -782,6 +783,70 @@ public class WorkflowTest extends TestKitSupport {
               assertThat(state.value()).isEqualTo(1234);
               assertThat(state.finished()).isTrue();
             });
+  }
+
+  @Test
+  public void shouldUpdateStateWhilePausedAndKeepPauseTimeout() {
+    // given
+    var workflowId = randomId();
+    var workflow = componentClient.forWorkflow(workflowId);
+
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::start).invoke()).isEqualTo("started");
+
+    // when
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
+        .isEqualTo("added a");
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
+        .isEqualTo("added b");
+
+    // then
+    Awaitility.await()
+        .ignoreExceptions()
+        .atMost(20, TimeUnit.of(SECONDS))
+        .untilAsserted(
+            () -> {
+              var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
+              assertThat(state.finished()).isTrue();
+              assertThat(state.values()).containsExactly("a", "b");
+            });
+  }
+
+  @Test
+  public void shouldRejectStateUpdateWithoutTransitionWhenNotStarted() {
+    // given
+    var workflow = componentClient.forWorkflow(randomId());
+
+    // when
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
+        .withMessageContaining("Stay paused is not allowed for a [NotStarted] workflow");
+
+    // then
+    var exception =
+        Assertions.assertThrows(
+            CommandException.class,
+            () -> workflow.method(WorkflowWithPausedStateUpdate::get).invoke());
+    assertThat(exception.getMessage()).isEqualTo("not started");
+  }
+
+  @Test
+  public void shouldRejectStateUpdateWithoutTransitionWhenFinished() {
+    // given
+    var workflow = componentClient.forWorkflow(randomId());
+    workflow.method(WorkflowWithPausedStateUpdate::start).invoke();
+    workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a");
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::finish).invoke())
+        .isEqualTo("finished");
+
+    // when
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
+        .withMessageContaining("Transition not allowed for a [Completed] workflow");
+
+    // then
+    var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
+    assertThat(state.finished()).isTrue();
+    assertThat(state.values()).containsExactly("a");
   }
 
   @Test
