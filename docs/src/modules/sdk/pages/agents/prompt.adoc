@@ -111,7 +111,7 @@ include::example$doc-snippets/src/main/java/com/example/application/ActivityAgen
 ----
 <1> Define the system message prompt template key.
 
-In addition to the prompt template key you can optionally add parameters to `systemMessageFromTemplate`. Those will be used to format the template with `java.util.Formatter`. Without parameters, the template is used as written, and a `%` in it needs no escape.
+In addition to the prompt template key you can optionally add parameters to `systemMessageFromTemplate`. Those will be used to format the template with `java.util.Formatter`. Without parameters, the agent sends the template to the model as written, and a `%` in it needs no escape.
 
 Prompts are stored in the `PromptTemplate` xref:event-sourced-entities.adoc[Event Sourced Entity]. This is a built-in entity, automatically registered at runtime if there are any Agent components in the service. To initialize the prompt or get the current value you can use component client the same way as for any other entity.
 

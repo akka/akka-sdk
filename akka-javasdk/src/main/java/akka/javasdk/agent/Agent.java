@@ -249,8 +249,8 @@ public abstract class Agent implements AgentDelegationWorker {
        * Create a system message from a template. Call @{@link PromptTemplate} before to initiate or
        * update template value.
        *
-       * <p>The template is used as written. It is not formatted, so a {@code %} in it needs no
-       * escape.
+       * <p>The agent sends the template to the model as written, without formatting, so a {@code %}
+       * in it needs no escape.
        *
        * <p>Provides system-level instructions to the AI model that defines its behavior and
        * context. The system message acts as a foundational prompt that establishes the AI's role,
@@ -576,8 +576,8 @@ public abstract class Agent implements AgentDelegationWorker {
        * Create a system message from a template. Call @{@link PromptTemplate} before to initiate or
        * update template value.
        *
-       * <p>The template is used as written. It is not formatted, so a {@code %} in it needs no
-       * escape.
+       * <p>The agent sends the template to the model as written, without formatting, so a {@code %}
+       * in it needs no escape.
        *
        * <p>Provides system-level instructions to the AI model that defines its behavior and
        * context. The system message acts as a foundational prompt that establishes the AI's role,

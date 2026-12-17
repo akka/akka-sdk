@@ -818,7 +818,7 @@ private[impl] final class AgentImpl(
               case ConstantSystemMessage(message) => message
               case TemplateSystemMessage(templateId, args) =>
                 val template = promptTemplateClient(telemetryContext).getPromptTemplate(templateId)
-                // A template without arguments is not formatted, so a % in it needs no escape.
+                // Without arguments, the agent sends the template as written, so a % in it needs no escape.
                 if (args.isEmpty) template
                 else template.formatted(args: _*)
             }
