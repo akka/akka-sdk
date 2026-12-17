@@ -246,7 +246,7 @@ An export of entities does not contain views or the progress of consumers. After
 To copy a service without this, export and import all data of the service with the `--all-service-data` flag. The copy contains:
 
 * the event sourced entities, the key value entities, the workflows and the timers
-* the view tables with their indexes
+* the rows of the view tables
 * the progress of the views and the consumers
 
 After the import, the target service answers view queries at once, and its consumers continue where the consumers of the source service stopped.
@@ -285,10 +285,10 @@ akka service data import assets-copy --s3-secret my-credentials \
 
 Before you run the import:
 
-. Deploy the target service with the same service version as the source service.
+. Deploy the target service with the same service version as the source service, and wait until it runs. The target service creates its tables and the indexes of its views when it starts. The import does not create them.
 . Check that the target service runs in the same region as the source service. An export can only be imported in the region that it was made in.
 
-Akka pauses the target service, deletes all its existing data, imports the export, and resumes the service. The import replaces the view tables of the target service with those of the export.
+Akka pauses the target service, deletes all its existing data, imports the export, and resumes the service. The import replaces the rows of the view tables of the target service with those of the export. An import into a target service whose view tables differ from those of the export is rejected.
 
 The following rules apply:
 
