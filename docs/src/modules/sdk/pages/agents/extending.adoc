@@ -126,6 +126,7 @@ the agent. By default, all tools provided by each added remote MCP server are in
 available tools from each server based on their name.
 
 It is also possible to intercept, modify, or deny MCP tool requests, or their responses by defining a `RemoteMcpTools.ToolInterceptor`.
+The model sees the tool names of a server as they are, without the name of the server. When a tool has the same name as a function tool of the agent or a tool of another server, the runtime adds a number to the name, such as `lookup_2`.
 `ToolInterceptorContext.toolName()` returns the name of the tool on the MCP server, also when the model uses another name for the tool.
 The ledger records the arguments that `interceptRequest` returns in the tool call intent, which is an xref:sdk:evaluators.adoc#_optional_ledger_records[optional ledger record]. The interaction record holds the arguments from the model.
 A `null` from `interceptRequest` or `interceptResponse` fails the tool call.
@@ -183,7 +184,6 @@ These rules apply:
 * The runtime drops a header that you add with `addClientHeader` when it has the name of the header with the credentials.
 * A timeout that you set with `withTimeout` applies before the `request-timeout` of the server. Without both, the default of the runtime applies.
 * A request to a server that the configuration does not define fails.
-* The model sees the tool names of the server as they are, without the name of the server. When a tool has the same name as a function tool of the agent or a tool of another server, the runtime adds a number to the name, such as `lookup_2`.
 * An agent with a deprecated `TextGuardrail` for MCP tools cannot use a server of the configuration. Use a `ToolCallGuardrail` instead.
 
 With `type = workload-identity`, the runtime sends the workload identity token of your service as a bearer token. Mount the token for the name of the server in the service descriptor, as described in <<Authenticating to a remote A2A agent with workload identity>>. The directory is `/var/run/secrets/akka-remote-clients/<name>`, where `<name>` is the name of the server. A remote A2A agent, a remote MCP server, an HTTP server of `HttpClientProvider.httpClientForServer` and a gRPC server of `GrpcClientProvider.grpcClientForServer` with the same name use the same token. A local run has no workload identity token, so set the type from an environment variable there. In a test with the TestKit, the service starts without the token and without a `bearer` token or `header` value that is not set. It logs a warning, and a call to the server then fails or has no credentials.
@@ -331,6 +331,8 @@ service:
 <2> The file name must be `token`.
 <3> The audience that the remote agent expects in the token.
 
+NOTE: `akka service deploy` has no options for a token mount, for any of the `workload-identity`, `oauth-client-assertion` and `oauth-token-exchange` types. Add the mount to a service descriptor and apply it with `akka service apply`. See xref:operations:services/deploy-service.adoc#apply[Deploying with a service descriptor].
+
 The service does not start when the token is not mounted. The error names the remote agent and the `mountPath` to add.
 
 A local run has no workload identity token, so the service does not start there with `type = workload-identity`. Set the type from an environment variable, and use `none` or `bearer` for a local run.
@@ -398,15 +400,14 @@ service:
 ----
 <1> The audience that the token endpoint expects. Microsoft Entra ID expects `api://AzureADTokenExchange`.
 
-NOTE: `akka service deploy` has no options for a token mount. Add the mount to a service descriptor and apply it with `akka service apply`. See xref:operations:services/deploy-service.adoc#apply[Deploying with a service descriptor].
-
 On the remote side, the authorization server must trust the workload identity token of your service. For Microsoft Entra ID, create a federated credential for the application, with the issuer of the Akka region, the subject of your service and the audience `api://AzureADTokenExchange`. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer, the subject and the commands.
 
 When the remote side is an Akka service that validates the access token with `@JWT`, note these points about an access token of Microsoft Entra ID:
 
+* Microsoft Entra ID issues a version 1 access token by default, whatever token endpoint your service calls. For a version 2 token, set `requestedAccessTokenVersion` to `2` in the `api` section of the manifest of the application of the remote side. In the older manifest format, the field is `accessTokenAcceptedVersion`. A version 1 token has the issuer `https://sts.windows.net/<tenant-id>/` and the application ID URI as `aud`. The values below and the key set in the example are for a version 2 token.
 * The issuer of a version 2 token is `https://login.microsoftonline.com/<tenant-id>/v2.0`.
 * The `aud` claim of a version 2 token is the client id of the application of the remote side, not its application ID URI. The `scope` in the `auth` block uses the application ID URI, but `@JWT(staticClaims = ...)` must check the client id.
-* The keys of Microsoft Entra ID have no `alg` field. The key set in the service descriptor of the remote side needs `allowedAlgorithms`, or the service cannot validate the token.
+* The keys of Microsoft Entra ID have no `alg` field. The key set of the remote side needs allowed algorithms, or the service cannot validate the token. Set `allowedAlgorithms` in the service descriptor, as in the example, or `--allowed-algorithms` with `akka service jwks add`.
 * The token has no `jti` claim. The `uti` claim identifies it.
 
 [source,yaml]
