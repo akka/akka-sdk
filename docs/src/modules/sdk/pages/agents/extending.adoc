@@ -126,7 +126,7 @@ the agent. By default, all tools provided by each added remote MCP server are in
 available tools from each server based on their name.
 
 It is also possible to intercept, modify, or deny MCP tool requests, or their responses by defining a `RemoteMcpTools.ToolInterceptor`.
-The model sees the tool names of a server as they are, without the name of the server. When a tool has the same name as a function tool of the agent or a tool of another server, the runtime adds a number to the name of the later tool, such as `lookup_2`. Function tools keep their names.
+The model sees the tool names of a server as they are, without the name of the server. When a tool has the same name as a function tool of the agent or a tool of another server, the runtime adds a number to the name of the tool from the server that the agent adds later, such as `lookup_2`. Function tools keep their names.
 `ToolInterceptorContext.toolName()` returns the name of the tool on the MCP server, also when the model uses another name for the tool.
 The ledger records the arguments that `interceptRequest` returns in the tool call intent, which is an xref:sdk:evaluators.adoc#_optional_ledger_records[optional ledger record]. The interaction record holds the arguments from the model.
 A `null` from `interceptRequest` or `interceptResponse` fails the tool call.
@@ -402,14 +402,15 @@ service:
 
 On the remote side, the authorization server must trust the workload identity token of your service. For Microsoft Entra ID, create a federated credential for the application, with the issuer of the Akka region, the subject of your service and the audience `api://AzureADTokenExchange`. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer, the subject and the commands.
 
-When the remote side is an Akka service that validates the access token with `@JWT`, check the version of the access token of Microsoft Entra ID. Microsoft Entra ID issues a version 1 access token by default, whatever token endpoint your service calls. For a version 2 token, set `requestedAccessTokenVersion` to `2` in the `api` section of the manifest of the application of the remote side. In the older manifest format, the field is `accessTokenAcceptedVersion`. A version 1 token has the issuer `https://sts.windows.net/<tenant-id>/` and the application ID URI as `aud`.
+When the remote side is an Akka service that validates the access token with `@JWT`, note these points about an access token of Microsoft Entra ID:
 
-These points and the key set in the following example are for a version 2 token:
-
-* The issuer of a version 2 token is `https://login.microsoftonline.com/<tenant-id>/v2.0`.
-* The `aud` claim of a version 2 token is the client id of the application of the remote side, not its application ID URI. The `scope` in the `auth` block uses the application ID URI, but `@JWT(staticClaims = ...)` must check the client id.
-* The keys of Microsoft Entra ID have no `alg` field. The key set of the remote side needs allowed algorithms, or the service cannot validate the token. Set `allowedAlgorithms` in the service descriptor, as in the example, or `--allowed-algorithms` with `akka service jwks add`.
+* The keys of Microsoft Entra ID have no `alg` field. The keyset of the remote side needs allowed algorithms, or the service cannot validate the token. Set `allowedAlgorithms` in the service descriptor, as in the example, or `--allowed-algorithms` with `akka service jwks add`.
 * The token has no `jti` claim. The `uti` claim identifies it.
+* Microsoft Entra ID issues a version 1 access token by default, whatever token endpoint your service calls. For a version 2 token, set `requestedAccessTokenVersion` to `2` in the `api` section of the app manifest of the remote side. In the older manifest format, the field is `accessTokenAcceptedVersion`.
+* A version 1 token has the issuer `https://sts.windows.net/<tenant-id>/`, and its `aud` claim is the application ID URI.
+* A version 2 token has the issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`. Its `aud` claim is the client id of the application of the remote side, not its application ID URI. The `scope` in the `auth` block uses the application ID URI, but `@JWT(staticClaims = ...)` must check the client id.
+
+The following keyset is for a version 2 token:
 
 [source,yaml]
 ----
