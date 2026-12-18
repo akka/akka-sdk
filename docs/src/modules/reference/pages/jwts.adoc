@@ -277,7 +277,7 @@ service:
       useOidcDiscovery: true
 ----
 
-Some identity providers publish keys without an `alg` field, such as Microsoft Entra ID. For these, set `allowedAlgorithms`, or `--allowed-algorithms` when you add the key set with `akka service jwks add`. Without it, the service logs an error at startup and cannot validate tokens of the key set.
+Some identity providers publish keys without an `alg` field, such as Microsoft Entra ID. For these, set `allowedAlgorithms`, or `--allowed-algorithms` when you add the key set with `akka service jwks add`. Without it, the service logs an error at startup and cannot validate tokens of the key set. The issuer in this example is for a version 2 access token of Microsoft Entra ID. See xref:sdk:agents/extending.adoc#oauth_token_endpoint[Authenticating with an access token from a token endpoint] for version 1 and version 2 tokens.
 
 [source,yaml]
 ----
