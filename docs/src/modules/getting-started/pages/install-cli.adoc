@@ -3,7 +3,14 @@
 
 include::ROOT:partial$include.adoc[]
 
-The Akka CLI, `akka`, lets you interact with Akka projects, AI systems, local and remote Akka platform environments, governance bundles, and AI training runs. To install it, follow these steps:
+The Akka CLI, `akka`, lets you interact with Akka projects, AI systems, local and remote Akka platform environments, governance bundles, and AI training runs.
+
+[NOTE]
+====
+Installing the CLI does not set up an AI coding assistant. To develop with an assistant, start from xref:getting-started:set-up-ai-install.adoc[Install using your AI harness]: the assistant installs the CLI and the Akka Specify Plugin for you. To install the plugin yourself, see xref:getting-started:set-up-harness.adoc[Manually set up your AI harness].
+====
+
+To install the CLI, follow these steps:
 
 [.tabset]
 Linux::
