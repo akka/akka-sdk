@@ -115,6 +115,8 @@ akka service jwks add my-service \
 
 The `--issuer` flag is required when using `--oidc-discovery`. Akka validates that the OIDC discovery document is reachable and its issuer matches before adding the keyset.
 
+Some identity providers, such as Microsoft Entra ID, publish keys without an `alg` field. For these, also set `--allowed-algorithms`, for example `--allowed-algorithms RS256`.
+
 ==== Via a JWKS URL
 
 If your identity provider exposes a JWKS endpoint directly, you can configure it with `--jwks-url`:
@@ -277,7 +279,7 @@ service:
       useOidcDiscovery: true
 ----
 
-Some identity providers, such as Microsoft Entra ID, publish keys without an `alg` field. For these, set `allowedAlgorithms`, or `--allowed-algorithms` with `akka service jwks add`. For a keyset that exists, use `akka service jwks update`. Without it, the service logs an error at startup and cannot validate tokens of the keyset. The issuer in this example is for a version 2 access token of Microsoft Entra ID. See xref:sdk:agents/extending.adoc#oauth_token_endpoint[Authenticating with an access token from a token endpoint] for version 1 and version 2 tokens.
+Some identity providers, such as Microsoft Entra ID, publish keys without an `alg` field. For these, set `allowedAlgorithms`, or `--allowed-algorithms` with `akka service jwks add`. For a keyset that exists, use `akka service jwks update`. Without allowed algorithms, the service logs an error at startup and cannot validate tokens of the keyset. The issuer in this example is for a version 2 access token of Microsoft Entra ID. See xref:sdk:agents/extending.adoc#oauth_token_endpoint[Authenticating with an access token from a token endpoint] for version 1 and version 2 tokens.
 
 [source,yaml]
 ----

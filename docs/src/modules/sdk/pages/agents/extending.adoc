@@ -126,7 +126,7 @@ the agent. By default, all tools provided by each added remote MCP server are in
 available tools from each server based on their name.
 
 It is also possible to intercept, modify, or deny MCP tool requests, or their responses by defining a `RemoteMcpTools.ToolInterceptor`.
-The model sees the tool names of a server as they are, without the name of the server. When a tool has the same name as a function tool of the agent or a tool of another server, the runtime adds a number to the name of the tool from the server that the agent adds later, such as `lookup_2`. Function tools keep their names.
+The model sees the tool names of a server as they are, without the name of the server. A tool of a server can have the same name as a function tool of the agent or a tool of another server. Then the runtime adds a number to the name of the tool from the server that the agent adds later, such as `lookup_2`. Function tools keep their names.
 `ToolInterceptorContext.toolName()` returns the name of the tool on the MCP server, also when the model uses another name for the tool.
 The ledger records the arguments that `interceptRequest` returns in the tool call intent, which is an xref:sdk:evaluators.adoc#_optional_ledger_records[optional ledger record]. The interaction record holds the arguments from the model.
 A `null` from `interceptRequest` or `interceptResponse` fails the tool call.
@@ -467,7 +467,7 @@ The workload identity pool provider must trust the issuer of the Akka region. Se
 * When the token endpoint rejects the request, the call to the remote side fails. The error names the remote agent or server, the HTTP status and the error code of the token endpoint.
 * When the remote side answers 401, the runtime drops the access token, gets a new one and sends the request once more. A second 401 fails the call. The same applies to the token of `type = workload-identity`, which the runtime then reads again. The runtime renews the token of a remote agent or server at most once in 30 seconds. The HTTP client of a server of the configuration does not send a request with a streamed body again, and the call fails with the 401.
 
-The error of a token endpoint has the HTTP status and the error code, but not the description, because a description can hold identifiers. These codes help to find the setting that is wrong:
+The error that the runtime reports does not include the error description of the token endpoint, because a description can hold identifiers. These error codes help to find the setting that is wrong:
 
 [cols="2,3,3"]
 |===
