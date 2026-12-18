@@ -126,6 +126,7 @@ the agent. By default, all tools provided by each added remote MCP server are in
 available tools from each server based on their name.
 
 It is also possible to intercept, modify, or deny MCP tool requests, or their responses by defining a `RemoteMcpTools.ToolInterceptor`.
+The model sees the tool names of a server as they are, without the name of the server. A tool of a server can have the same name as a function tool of the agent or a tool of another server. Then the runtime adds a number to the name of the tool from the server that the agent adds later, such as `lookup_2`. Function tools keep their names.
 `ToolInterceptorContext.toolName()` returns the name of the tool on the MCP server, also when the model uses another name for the tool.
 The ledger records the arguments that `interceptRequest` returns in the tool call intent, which is an xref:sdk:evaluators.adoc#_optional_ledger_records[optional ledger record]. The interaction record holds the arguments from the model.
 A `null` from `interceptRequest` or `interceptResponse` fails the tool call.
@@ -330,6 +331,8 @@ service:
 <2> The file name must be `token`.
 <3> The audience that the remote agent expects in the token.
 
+NOTE: `akka service deploy` has no options for a token mount, for any of the `workload-identity`, `oauth-client-assertion` and `oauth-token-exchange` types. Add the mount to a service descriptor and apply it with `akka service apply`. See xref:operations:services/deploy-service.adoc#apply[Deploying with a service descriptor].
+
 The service does not start when the token is not mounted. The error names the remote agent and the `mountPath` to add.
 
 A local run has no workload identity token, so the service does not start there with `type = workload-identity`. Set the type from an environment variable, and use `none` or `bearer` for a local run.
@@ -399,6 +402,27 @@ service:
 
 On the remote side, the authorization server must trust the workload identity token of your service. For Microsoft Entra ID, create a federated credential for the application, with the issuer of the Akka region, the subject of your service and the audience `api://AzureADTokenExchange`. See xref:operations:services/workload-identity.adoc[Workload identity] for the issuer, the subject and the commands.
 
+When the remote side is an Akka service that validates the access token with `@JWT`, note these points about an access token of Microsoft Entra ID:
+
+* The keys of Microsoft Entra ID have no `alg` field. The keyset of the remote side needs allowed algorithms, or the service cannot validate the token. Set `allowedAlgorithms` in the keyset of the service descriptor, as in the following version 2 keyset. Or set `--allowed-algorithms` with `akka service jwks add`, or with `akka service jwks update` for a keyset that exists.
+* The token has no `jti` claim, so `JwtClaims.jwtId()` is empty. The `uti` claim identifies the token. Read it with `getString("uti")`.
+* Microsoft Entra ID issues a version 1 access token by default, whatever token endpoint your service calls. For a version 2 token, set `requestedAccessTokenVersion` to `2` in the `api` section of the app manifest of the remote side. In the older manifest format, the field is `accessTokenAcceptedVersion`.
+* A version 1 token has the issuer `https://sts.windows.net/<tenant-id>/`, and its `aud` claim is the application ID URI. A keyset for a version 1 token is the same as the following keyset, with this issuer.
+* A version 2 token has the issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`. Its `aud` claim is the client id of the application of the remote side, not its application ID URI. The `scope` in the `auth` block uses the application ID URI, but `@JWT(staticClaims = ...)` must check the client id.
+
+The following keyset is for a version 2 token:
+
+[source,yaml]
+----
+name: claims-agent
+service:
+  jwt:
+    keySets:
+    - issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+      useOidcDiscovery: true
+      allowedAlgorithms: [RS256]
+----
+
 ==== Getting an access token with a token exchange
 
 This example is an HTTP server of `HttpClientProvider.httpClientForServer`, a Google Cloud API. The access token of the Security Token Service of Google Cloud is for Google Cloud APIs. Do not send it to another remote side.
@@ -442,6 +466,20 @@ The workload identity pool provider must trust the issuer of the Akka region. Se
 * The runtime reuses an access token until shortly before it expires. Each remote agent or server by name has its own access token.
 * When the token endpoint rejects the request, the call to the remote side fails. The error names the remote agent or server, the HTTP status and the error code of the token endpoint.
 * When the remote side answers 401, the runtime drops the access token, gets a new one and sends the request once more. A second 401 fails the call. The same applies to the token of `type = workload-identity`, which the runtime then reads again. The runtime renews the token of a remote agent or server at most once in 30 seconds. The HTTP client of a server of the configuration does not send a request with a streamed body again, and the call fails with the 401.
+
+The error that the runtime reports does not include the error description of the token endpoint, because a description can hold identifiers. These error codes help to find the setting that is wrong:
+
+[cols="2,3,3"]
+|===
+|Authorization server |Error |Usual cause
+
+|Microsoft Entra ID |`invalid_client` (401) |The `audience` of the token mount is not the one that the federated credential expects.
+|Microsoft Entra ID |`invalid_resource` (400) |The `scope` names an application that does not exist.
+|Microsoft Entra ID |`unauthorized_client` (400) |The `client-id` is not an application of the tenant.
+|Google Cloud |`invalid_grant` (400) |The workload identity pool provider does not accept the `audience` of the token mount.
+|Google Cloud |`invalid_target` (400) |The `audience` in the `auth` block names a provider that does not exist.
+|Google Cloud |`invalid_request` (400) |The `scope` is not set.
+|===
 
 [#configuring_tool_call_limits]
 == Configuring tool call limits
