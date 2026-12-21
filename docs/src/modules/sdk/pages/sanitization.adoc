@@ -29,7 +29,7 @@ A sanitizer masks at one or more application points:
 
 Each sanitizer can name the points it masks at, and the agents it masks for. See <<Configuring sanitizers>>.
 
-A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal its length. The label depends on the kind of entry:
+A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal the length of the matched text. The label depends on the kind of entry:
 
 * a `pattern` entry uses its name, for example `[customer-ids]`
 * a `predefined` entry uses its group, for example `[CREDIT_CARD]`, whichever pattern of the group matched
@@ -38,7 +38,7 @@ A `class` entry masks as its implementation decides, see <<Sanitizer implementat
 
 The label appears wherever masked text goes, such as logs, the model and the ledger. Do not put sensitive information in the name of an entry.
 
-A pattern that matches a label, its own or the label of another entry such as `[customer-ids]`, masks that label again. This happens when another entry runs later, as the runtime applies the entries in no fixed order, and when the runtime masks a text again, for example when application code logs a text that `SanitizerClient` masked. Write patterns that do not match labels.
+A pattern that matches a label, its own or the label of another entry such as `[customer-ids]`, masks that label again. This happens when another entry runs later. The runtime applies the entries in an order that the configuration does not set. It also happens when the runtime masks a text again, for example when application code logs a text that `SanitizerClient` masked. Write patterns that do not match labels.
 
 For example, with a credit card sanitizer enabled, the following text:
 
