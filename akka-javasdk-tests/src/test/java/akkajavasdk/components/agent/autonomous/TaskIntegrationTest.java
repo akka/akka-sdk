@@ -194,8 +194,8 @@ public class TaskIntegrationTest extends TestKitSupport {
         componentClient
             .forTask(UUID.randomUUID().toString())
             .create(TestTasks.TEST_TASK.instructions("Do something."));
-    // Record the claim of the agent in the task store, as a restart between the claim and the
-    // acceptance leaves it.
+    // Simulate a restart between the claim and the acceptance: the task store holds the claim of
+    // the agent, and the agent has not accepted the task.
     componentClient.forTask(taskId).assign(agentId);
 
     componentClient.forAutonomousAgent(TestAutonomousAgent.class, agentId).assignTasks(taskId);
