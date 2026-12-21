@@ -18,10 +18,10 @@ public class TokenLogSanitizer implements LogSanitizer {
 
   @Override
   public String sanitize(String message) {
-    // keeps the key and masks the value, for example token=****
+    // keeps the key and masks the value, for example token=[masked]
     return keyValue
       .matcher(message)
-      .replaceAll(m -> Matcher.quoteReplacement(key + "=" + "*".repeat(m.group(1).length())));
+      .replaceAll(m -> Matcher.quoteReplacement(key + "=[masked]"));
   }
 }
 // end::all[]

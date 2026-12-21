@@ -17,7 +17,7 @@ public class AccountSanitizer implements TextSanitizer {
     StringBuilder masked = new StringBuilder();
     for (String word : text.split(" ", -1)) {
       if (!masked.isEmpty()) masked.append(" ");
-      masked.append(word.startsWith(prefix) ? "*".repeat(word.length()) : word);
+      masked.append(word.startsWith(prefix) ? "[account]" : word);
     }
     return masked.toString();
   }

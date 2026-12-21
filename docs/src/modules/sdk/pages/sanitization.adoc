@@ -29,7 +29,10 @@ A sanitizer masks at one or more application points:
 
 Each sanitizer can name the points it masks at, and the agents it masks for. See <<Configuring sanitizers>>.
 
-Text matched by a sanitizer is replaced by a mask of `*` containing the same number of characters as the original matched string.
+A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal the length of the text:
+
+* a `pattern` entry uses its name, for example `[customer-ids]`
+* a `predefined` entry uses its group, for example `[CREDIT_CARD]`, whichever pattern of the group matched
 
 For example, with a credit card sanitizer enabled, the following text:
 
@@ -39,9 +42,12 @@ I'm having problems using my credit card 5204 46025 0000 006
 Will be masked to:
 
 [literal]
-I'm having problems using my credit card *******************
+I'm having problems using my credit card [CREDIT_CARD]
 
 Before being written in logs or passed to agent models.
+
+A pattern that matches letters, such as `\w+`, can also match the label of another entry.
+A `class` entry masks as its implementation decides, see <<Sanitizer implementations>>.
 
 === Masked text in session memory
 
@@ -106,7 +112,7 @@ Customer S0847362951 reported an issue with their order
 Is written to logs as:
 
 [literal]
-Customer *********** reported an issue with their order
+Customer [customer-ids] reported an issue with their order
 
 Any other key of an entry is specific configuration for that sanitizer. An implementation reads it from the `SanitizerContext` constructor parameter, see <<Sanitizer implementations>>.
 
