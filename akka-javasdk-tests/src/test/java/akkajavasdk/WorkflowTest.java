@@ -39,6 +39,7 @@ import akkajavasdk.components.workflowentities.WorkflowWithTimeout;
 import akkajavasdk.components.workflowentities.WorkflowWithTimer;
 import akkajavasdk.components.workflowentities.WorkflowWithoutInitialState;
 import akkajavasdk.components.workflowentities.hierarchy.TextWorkflow;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -786,16 +787,22 @@ public class WorkflowTest extends TestKitSupport {
   }
 
   @Test
-  public void shouldUpdateStateWhilePausedAndKeepPauseTimeout() {
+  public void shouldUpdateStateWhilePausedAndKeepPauseTimeout() throws InterruptedException {
     // given
     var workflowId = randomId();
     var workflow = componentClient.forWorkflow(workflowId);
+    var pauseTimeout = WorkflowWithPausedStateUpdate.PAUSE_TIMEOUT;
 
+    var startedAt = Instant.now();
     assertThat(workflow.method(WorkflowWithPausedStateUpdate::start).invoke()).isEqualTo("started");
 
     // when
+    Thread.sleep(2000);
     assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
         .isEqualTo("added a");
+
+    Thread.sleep(2000);
+    var lastAddAt = Instant.now();
     assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
         .isEqualTo("added b");
 
@@ -808,6 +815,10 @@ public class WorkflowTest extends TestKitSupport {
               var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
               assertThat(state.finished()).isTrue();
               assertThat(state.values()).containsExactly("a", "b");
+
+              var timedOutAt = state.timedOutAt().orElseThrow();
+              assertThat(timedOutAt).isAfterOrEqualTo(startedAt.plus(pauseTimeout));
+              assertThat(timedOutAt).isBefore(lastAddAt.plus(pauseTimeout));
             });
   }
 

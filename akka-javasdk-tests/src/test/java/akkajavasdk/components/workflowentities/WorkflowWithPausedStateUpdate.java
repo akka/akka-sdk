@@ -10,33 +10,42 @@ import static java.time.Duration.ofSeconds;
 import akka.Done;
 import akka.javasdk.annotations.Component;
 import akka.javasdk.workflow.Workflow;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Component(id = "workflow-with-paused-state-update")
 public class WorkflowWithPausedStateUpdate extends Workflow<WorkflowWithPausedStateUpdate.Inputs> {
 
-  public record Inputs(List<String> values, boolean finished) {
+  public static final Duration PAUSE_TIMEOUT = ofSeconds(5);
+
+  public record Inputs(List<String> values, boolean finished, Optional<Instant> timedOutAt) {
 
     public static Inputs empty() {
-      return new Inputs(List.of(), false);
+      return new Inputs(List.of(), false, Optional.empty());
     }
 
     public Inputs with(String value) {
       var updated = new ArrayList<>(values);
       updated.add(value);
-      return new Inputs(updated, finished);
+      return new Inputs(updated, finished, timedOutAt);
     }
 
     public Inputs asFinished() {
-      return new Inputs(values, true);
+      return new Inputs(values, true, timedOutAt);
+    }
+
+    public Inputs asTimedOut(Instant at) {
+      return new Inputs(values, true, Optional.of(at));
     }
   }
 
   public Effect<String> start() {
     return effects()
         .updateState(Inputs.empty())
-        .pause(pauseSetting(ofSeconds(5)).timeoutHandler(WorkflowWithPausedStateUpdate::timeout))
+        .pause(pauseSetting(PAUSE_TIMEOUT).timeoutHandler(WorkflowWithPausedStateUpdate::timeout))
         .thenReply("started");
   }
 
@@ -50,7 +59,7 @@ public class WorkflowWithPausedStateUpdate extends Workflow<WorkflowWithPausedSt
   }
 
   public Effect<Done> timeout() {
-    return effects().updateState(currentState().asFinished()).end().thenReply(done());
+    return effects().updateState(currentState().asTimedOut(Instant.now())).end().thenReply(done());
   }
 
   public Effect<Inputs> get() {
