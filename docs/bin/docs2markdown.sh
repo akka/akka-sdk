@@ -7,7 +7,7 @@ set -euo pipefail
 find target/site \
   -type d -name support -prune -o \
   -type d -name java -prune -o \
-  -type d -path "*/reference/cli" -prune -o \
+  -path "*/reference/cli/akka-cli/*" ! -name "index.html" -prune -o \
   -type d -path "*/reference/security-announcements" -prune -o \
   -type d -path "*/reference/release-notes" -prune -o \
   -type d -path "*/sdk/ask-akka" -prune -o \
