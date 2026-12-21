@@ -170,6 +170,49 @@ public class CustomerIntegrationTest extends TestKitSupport {
       });
   }
 
+  @Test
+  public void deletedCustomerIsLeftOutOfSummaries() {
+    String id = newUniqueId();
+    String name = "Deleted " + id;
+    String email = "deleted@example.com";
+    createCustomer(id, new Customer(email, name, new Address("Some Street", "Somewhere")));
+
+    // wait until the view has the row, so that the check after the delete is meaningful
+    Awaitility.await()
+      .ignoreExceptions()
+      .atMost(20, TimeUnit.SECONDS)
+      .untilAsserted(() -> {
+        var summaries = componentClient
+          .forView()
+          .method(CustomerSummariesView::getCustomerSummaries)
+          .invoke(name);
+        assertThat(summaries.customers()).containsExactly(
+          new CustomerSummariesView.CustomerSummary(id, name, email, false)
+        );
+      });
+
+    componentClient.forKeyValueEntity(id).method(CustomerEntity::delete).invoke();
+
+    Awaitility.await()
+      .ignoreExceptions()
+      .atMost(20, TimeUnit.SECONDS)
+      .untilAsserted(() -> {
+        var summaries = componentClient
+          .forView()
+          .method(CustomerSummariesView::getCustomerSummaries)
+          .invoke(name);
+        assertThat(summaries.customers()).isEmpty();
+
+        var deletedSummaries = componentClient
+          .forView()
+          .method(CustomerSummariesView::getDeletedCustomerSummaries)
+          .invoke();
+        assertThat(deletedSummaries.customers()).contains(
+          new CustomerSummariesView.CustomerSummary(id, name, email, true)
+        );
+      });
+  }
+
   private void createCustomer(String id, Customer customer) {
     var res = componentClient
       .forKeyValueEntity(id)
