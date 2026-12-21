@@ -21,9 +21,14 @@ public class CustomerSummariesView extends View {
     String email,
     boolean deleted
   ) {
+    CustomerSummary(String customerId, String name, String email) {
+      this(customerId, name, email, false);
+    }
+    // end::row[]
     CustomerSummary asDeleted() {
       return new CustomerSummary(customerId, name, email, true);
     }
+    // tag::row[]
   }
 
   // end::row[]
@@ -39,8 +44,7 @@ public class CustomerSummariesView extends View {
           new CustomerSummary(
             updateContext().eventSubject().get(),
             customer.name(),
-            customer.email(),
-            false
+            customer.email()
           )
         ); // <3>
     }

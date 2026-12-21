@@ -84,6 +84,8 @@ Often, you will want to transform the entity model to which the view is subscrib
 include::example$key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[tag=row]
 ----
 
+The `deleted` field marks a deleted customer, see <<ve_delete>>.
+
 In this scenario, the view state should be of type `CustomerSummary` and you will need to handle and transform the incoming state changes into it, as shown below:
 
 [source,java,indent=0]
