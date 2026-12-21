@@ -58,7 +58,7 @@ public class CustomerSummariesView extends View {
 
   // end::delete[]
 
-  @Query("SELECT * FROM customer_summaries WHERE name = :name") // <4>
+  @Query("SELECT * FROM customer_summaries WHERE name = :name AND deleted = false") // <4>
   public QueryEffect<CustomerSummary> getFirstCustomerSummary(String name) { // <5>
     return queryResult();
   }
@@ -67,13 +67,23 @@ public class CustomerSummariesView extends View {
 
   public record CustomerSummaries(List<CustomerSummary> customers) {}
 
-  @Query("SELECT * AS customers FROM customer_summaries WHERE name = :name")
+  @Query(
+    "SELECT * AS customers FROM customer_summaries WHERE name = :name AND deleted = false"
+  )
   public QueryEffect<CustomerSummaries> getCustomerSummaries(String name) {
     return queryResult();
   }
 
+  // tag::delete[]
+  @Query("SELECT * AS customers FROM customer_summaries WHERE deleted = true") // <4>
+  public QueryEffect<CustomerSummaries> getDeletedCustomerSummaries() {
+    return queryResult();
+  }
+
+  // end::delete[]
+
   // tag::stream[]
-  @Query("SELECT * FROM customer_summaries WHERE name = :name")
+  @Query("SELECT * FROM customer_summaries WHERE name = :name AND deleted = false")
   public QueryStreamEffect<CustomerSummary> getCustomerSummaryStream(String name) {
     return queryStreamResult();
   }
@@ -81,7 +91,9 @@ public class CustomerSummariesView extends View {
   // end::stream[]
 
   // tag::projection[]
-  @Query("SELECT customerId, name FROM customer_summaries WHERE name = :name") // <1>
+  @Query(
+    "SELECT customerId, name FROM customer_summaries WHERE name = :name AND deleted = false"
+  ) // <1>
   public QueryEffect<CustomerSummary> getCustomerIdAndName(String name) {
     return queryResult(); // <2>
   }

@@ -94,7 +94,7 @@ include::example$key-value-customer-registry/src/main/java/customer/application/
 <1> Declares a `TableUpdater` of type `CustomerSummary`. This type represents each stored row.
 <2> Implements a handler method `onUpdate` that receives the latest state of the entity `Customer` and returns an `Effect` with the updated row.
 <3> The id of the entity that was updated is available through the update context as `eventSubject`.
-<4> Defines the query.
+<4> Defines the query. It leaves out deleted customers, see <<ve_delete>>.
 <5> Uses the new type `CustomerSummary` to return the result of the query.
 
 NOTE: Some `TableUpdater` implementation might update the view model in a non-idempotent way. For example, the view model adds an element to the list. When the source of the changes is an Event Sourced Entity, Key Value Entity or another Akka service, the View component has a build-in deduplication mechanism to ensure that the same event is not processed twice. In other cases, you should add the deduplication mechanism in the `TableUpdater` implementation. See xref:dev-best-practices.adoc#message-deduplication[message deduplication] for some suggested solutions.
@@ -105,7 +105,7 @@ NOTE: Some `TableUpdater` implementation might update the view model in a non-id
 
 When an entity is deleted, its corresponding view row will be deleted automatically.
 
-If you want to customize this behavior, you can add a handler method marked with `@DeleteHandler` to your table updater. For example, instead of deleting the row, you can perform a logical deleted.
+If you want to customize this behavior, you can add a handler method marked with `@DeleteHandler` to your table updater. For example, instead of deleting the row, you can perform a logical delete.
 
 [source,java,indent=0]
 .{sample-base-url}/key-value-customer-registry/src/main/java/customer/application/CustomerSummariesView.java[CustomerSummariesView.java]
@@ -115,6 +115,7 @@ include::example$key-value-customer-registry/src/main/java/customer/application/
 <1> Note the added handler on the existing table updater.
 <2> Marks the method as a delete handler.
 <3> Logical delete: use `effects().updateRow()` to keep the row but mark it as deleted by setting the `deleted` field to `true`.
+<4> Lists the deleted customers. The other queries of the View leave out the rows where `deleted` is `true`.
 
 To physically remove the row from a delete handler, return `effects().deleteRow()`.
 
@@ -164,7 +165,7 @@ You can ignore events by returning `effects().ignore()` for those you are not in
 
 When an entity is deleted, its corresponding view row will be deleted automatically.
 
-If you want to customize this behavior, you can add a handler method marked with `@DeleteHandler` to your table updater. For example, instead of deleting the row, you can perform a logical deleted.
+If you want to customize this behavior, you can add a handler method marked with `@DeleteHandler` to your table updater. For example, instead of deleting the row, you can perform a logical delete.
 
 === Starting from Snapshot
 
