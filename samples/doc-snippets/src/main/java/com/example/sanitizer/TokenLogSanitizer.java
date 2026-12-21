@@ -8,20 +8,19 @@ import java.util.regex.Pattern;
 
 public class TokenLogSanitizer implements LogSanitizer {
 
-  private final String key;
   private final Pattern keyValue;
+  private final String replacement;
 
   public TokenLogSanitizer(SanitizerContext context) {
-    this.key = context.config().getString("key");
-    this.keyValue = Pattern.compile(Pattern.quote(key) + "=(\\S+)");
+    var key = context.config().getString("key");
+    this.keyValue = Pattern.compile(Pattern.quote(key) + "=\\S+");
+    this.replacement = Matcher.quoteReplacement(key + "=[" + context.name() + "]");
   }
 
   @Override
   public String sanitize(String message) {
-    // keeps the key and masks the value, for example token=[masked]
-    return keyValue
-      .matcher(message)
-      .replaceAll(m -> Matcher.quoteReplacement(key + "=[masked]"));
+    // keeps the key and masks the value, for example token=[session-tokens]
+    return keyValue.matcher(message).replaceAll(replacement);
   }
 }
 // end::all[]

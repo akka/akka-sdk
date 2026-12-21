@@ -34,6 +34,8 @@ A `pattern` or `predefined` entry replaces each matched text with a label in bra
 * a `pattern` entry uses its name, for example `[customer-ids]`
 * a `predefined` entry uses its group, for example `[CREDIT_CARD]`, whichever pattern of the group matched
 
+The label goes to logs and to the model, so do not put sensitive information in the name of an entry.
+
 For example, with a credit card sanitizer enabled, the following text:
 
 [literal]
@@ -46,7 +48,7 @@ I'm having problems using my credit card [CREDIT_CARD]
 
 Before being written in logs or passed to agent models.
 
-A pattern that matches letters, such as `\w+`, can also match the label of another entry.
+The runtime applies the entries in no fixed order. Write patterns that do not match the labels of other entries, such as `[customer-ids]`.
 A `class` entry masks as its implementation decides, see <<Sanitizer implementations>>.
 
 === Masked text in session memory

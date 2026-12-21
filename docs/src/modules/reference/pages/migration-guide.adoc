@@ -4,6 +4,16 @@ include::ROOT:partial$include.adoc[]
 
 == SDK 3.8.0
 
+[#sanitizer-masks]
+=== Sanitizer masks
+
+A `pattern` or `predefined` sanitizer now replaces a matched text with a label, such as `[customer-ids]` or `[EMAIL]`. Before, it replaced the text with one `*` for each character. This affects services that upgrade:
+
+* A test that asserts a mask of `*` fails. Assert the label instead.
+* A log query or an alert that looks for `*` does not find masked text. Look for the label instead.
+
+See xref:sdk:sanitization.adoc#_overview[Data sanitization].
+
 [#entity-ttl-and-replication-filter-changes]
 === Entity TTL and replication filter changes
 
