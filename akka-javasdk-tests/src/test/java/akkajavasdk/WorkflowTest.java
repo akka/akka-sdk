@@ -39,6 +39,7 @@ import akkajavasdk.components.workflowentities.WorkflowWithTimeout;
 import akkajavasdk.components.workflowentities.WorkflowWithTimer;
 import akkajavasdk.components.workflowentities.WorkflowWithoutInitialState;
 import akkajavasdk.components.workflowentities.hierarchy.TextWorkflow;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -797,11 +798,11 @@ public class WorkflowTest extends TestKitSupport {
     assertThat(workflow.method(WorkflowWithPausedStateUpdate::start).invoke()).isEqualTo("started");
 
     // when
-    Thread.sleep(2000);
+    Thread.sleep(Duration.between(Instant.now(), startedAt.plusSeconds(2)));
     assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
         .isEqualTo("added a");
 
-    Thread.sleep(2000);
+    Thread.sleep(Duration.between(Instant.now(), startedAt.plusSeconds(4)));
     var lastAddAt = Instant.now();
     assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
         .isEqualTo("added b");

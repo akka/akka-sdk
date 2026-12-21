@@ -19,7 +19,7 @@ import java.util.Optional;
 @Component(id = "workflow-with-paused-state-update")
 public class WorkflowWithPausedStateUpdate extends Workflow<WorkflowWithPausedStateUpdate.Inputs> {
 
-  public static final Duration PAUSE_TIMEOUT = ofSeconds(5);
+  public static final Duration PAUSE_TIMEOUT = ofSeconds(10);
 
   public record Inputs(List<String> values, boolean finished, Optional<Instant> timedOutAt) {
 
