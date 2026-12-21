@@ -57,7 +57,7 @@ public class LogSanitizerTest extends TestKitSupport {
   public void shouldMaskWithAnEntryThatNamesNoApplicationPoint() {
     var written = write("a sanitizesanitizesanitize in a log message");
 
-    assertThat(written).contains("[sanitized]");
+    assertThat(written).contains("a [sanitized] in a log message");
     assertThat(written).doesNotContain("sanitizesanitizesanitize");
   }
 

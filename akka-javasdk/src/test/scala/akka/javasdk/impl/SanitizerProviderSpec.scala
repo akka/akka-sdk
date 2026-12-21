@@ -246,7 +246,7 @@ object SanitizerProviderSpec {
     private def maskerOf(entry: SpiDataSanitizer): String => Future[String] =
       entry match {
         case custom: SpiDataSanitizer.Custom => supplied(custom.instance)
-        case regex: SpiDataSanitizer.Regex   => masked(regex.pattern)
+        case regex: SpiDataSanitizer.Regex   => masked(regex.name, regex.pattern)
         // A predefined group expands to patterns the runtime holds, so this stand-in only records the name.
         case _: SpiDataSanitizer.Predefined => Future.successful
       }
@@ -254,15 +254,15 @@ object SanitizerProviderSpec {
     private def logMaskerOf(entry: SpiLogSanitizer): String => Future[String] =
       entry match {
         case custom: SpiLogSanitizer.Custom => supplied(custom.instance)
-        case regex: SpiLogSanitizer.Regex   => masked(regex.pattern)
+        case regex: SpiLogSanitizer.Regex   => masked(regex.name, regex.pattern)
         case _: SpiLogSanitizer.Predefined  => Future.successful
       }
 
     private def supplied(instance: SpiSanitizer): String => Future[String] =
       text => Future(instance.sanitize(text))(ExecutionContext.parasitic).flatten
 
-    private def masked(pattern: scala.util.matching.Regex): String => Future[String] =
-      text => Future.successful(pattern.replaceAllIn(text, m => "*" * (m.end - m.start)))
+    private def masked(name: String, pattern: scala.util.matching.Regex): String => Future[String] =
+      text => Future.successful(pattern.replaceAllIn(text, s"[$name]"))
   }
 
   private val classifierClient: ClassifierClient = new ClassifierClient {
@@ -402,7 +402,7 @@ class SanitizerProviderSpec extends ScalaTestWithActorTestKit with AnyWordSpecLi
     "mask with a pattern entry through the runtime" in {
       val (provider, _) = newProvider(system, config)
 
-      provider.client.sanitize("warm-colors", "the red car") shouldEqual "the *** car"
+      provider.client.sanitize("warm-colors", "the red car") shouldEqual "the [warm-colors] car"
     }
 
     "reach a predefined entry under its own name" in {
@@ -416,8 +416,8 @@ class SanitizerProviderSpec extends ScalaTestWithActorTestKit with AnyWordSpecLi
     "reach an entry that masks log messages only, and one that masks nothing on its own" in {
       val (provider, _) = newProvider(system, logsConfig)
 
-      provider.client.sanitize("logs-only", "a secret here") shouldEqual "a ****** here"
-      provider.client.sanitize("by-name-only", "an account here") shouldEqual "an ******* here"
+      provider.client.sanitize("logs-only", "a secret here") shouldEqual "a [logs-only] here"
+      provider.client.sanitize("by-name-only", "an account here") shouldEqual "an [by-name-only] here"
     }
 
     "return a failed Future from the runtime entry rather than throw" in {

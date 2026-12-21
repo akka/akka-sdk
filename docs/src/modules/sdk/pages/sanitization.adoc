@@ -29,12 +29,12 @@ A sanitizer masks at one or more application points:
 
 Each sanitizer can name the points it masks at, and the agents it masks for. See <<Configuring sanitizers>>.
 
-A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal the length of the text:
+A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal its length. The label is:
 
 * a `pattern` entry uses its name, for example `[customer-ids]`
 * a `predefined` entry uses its group, for example `[CREDIT_CARD]`, whichever pattern of the group matched
 
-A `class` entry masks as its implementation decides, see <<Sanitizer implementations>>.
+A `class` entry masks as its implementation decides, see <<Sanitizer implementations>>. Replace a match with a fixed label, not with one character for each character of the match.
 
 The label appears wherever masked text goes, such as logs, the model and the ledger. Do not put sensitive information in the name of an entry.
 
