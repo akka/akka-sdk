@@ -11,6 +11,7 @@ A `pattern` or `predefined` entry of `akka.javasdk.sanitization.sanitizers` now 
 
 * A test that asserts a mask of `*` fails. Assert the label instead.
 * A log query or an alert that looks for `*` does not find masked text. Look for the label instead.
+* Text that the runtime or application code stored masked before the upgrade, such as session memory and ledger records, keeps the `*` mask.
 
 See xref:sdk:sanitization.adoc#_overview[Data sanitization].
 

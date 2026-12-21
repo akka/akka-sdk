@@ -29,16 +29,16 @@ A sanitizer masks at one or more application points:
 
 Each sanitizer can name the points it masks at, and the agents it masks for. See <<Configuring sanitizers>>.
 
-A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal its length. The label is:
+A `pattern` or `predefined` entry replaces each matched text with a label in brackets. The label does not depend on the matched text, so it does not reveal its length. The label depends on the kind of entry:
 
 * a `pattern` entry uses its name, for example `[customer-ids]`
 * a `predefined` entry uses its group, for example `[CREDIT_CARD]`, whichever pattern of the group matched
 
-A `class` entry masks as its implementation decides, see <<Sanitizer implementations>>. Replace a match with a fixed label, not with one character for each character of the match.
+A `class` entry masks as its implementation decides, see <<Sanitizer implementations>>.
 
 The label appears wherever masked text goes, such as logs, the model and the ledger. Do not put sensitive information in the name of an entry.
 
-A pattern that matches the label of another entry, such as `[customer-ids]`, masks that label again. The runtime applies the entries in no fixed order, so write patterns that do not match labels.
+A pattern that matches a label, its own or the label of another entry such as `[customer-ids]`, masks that label again. This happens when another entry runs later, as the runtime applies the entries in no fixed order, and when the runtime masks a text again, for example when application code logs a text that `SanitizerClient` masked. Write patterns that do not match labels.
 
 For example, with a credit card sanitizer enabled, the following text:
 
@@ -141,7 +141,7 @@ When a regular expression cannot express what to mask, implement a class and con
 * `akka.javasdk.TextSanitizer` masks the text of agents, at `model-call` and `tool-result`.
 * `akka.javasdk.LogSanitizer` masks log messages, at `logs`.
 
-A class can implement both. Return the text unchanged when there is nothing to mask.
+A class can implement both. Return the text unchanged when there is nothing to mask. Replace a match with a fixed label, not with one character for each character of the match.
 
 [source,java,indent=0]
 .{sample-base-url}/doc-snippets/src/main/java/com/example/sanitizer/AccountSanitizer.java[AccountSanitizer.java]

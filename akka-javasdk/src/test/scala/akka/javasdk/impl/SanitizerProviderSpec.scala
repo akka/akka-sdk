@@ -262,7 +262,7 @@ object SanitizerProviderSpec {
       text => Future(instance.sanitize(text))(ExecutionContext.parasitic).flatten
 
     private def masked(name: String, pattern: scala.util.matching.Regex): String => Future[String] =
-      text => Future.successful(pattern.replaceAllIn(text, s"[$name]"))
+      text => Future.successful(pattern.replaceAllIn(text, scala.util.matching.Regex.quoteReplacement(s"[$name]")))
   }
 
   private val classifierClient: ClassifierClient = new ClassifierClient {
