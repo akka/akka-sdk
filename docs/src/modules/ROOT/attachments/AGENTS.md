@@ -233,6 +233,7 @@ Boundary rules:
 - **CRITICAL**: ESE views use `onEvent(Event)`, KVE views use `onUpdate(State)`
 - TableUpdater uses `effects().updateRow()`, access current with `rowState()`
 - Row records are public and named `Entry`, or more specific like `ForecastEntry`
+- One View serves several queries over the same rows. Add a query to the existing View instead of creating another View of the same rows. Akka updates each View separately for every change of its source, so one View has fewer updates than several
 
 **Workflow**
 - Extends `Workflow<State>`, has `@Component(id = "...")`
@@ -301,7 +302,7 @@ src/main/proto/
 - Autonomous Agent: `{Purpose}Agent` or `{Role}Agent` (e.g., `ResearchCoordinator`, `TriageAgent`)
 - Task definitions: `{Domain}Tasks` (e.g., `ResearchTasks`, `SupportTasks`)
 - Entity: `{DomainName}Entity` (e.g., `CreditCardEntity`)
-- View: `{DomainName}{ByQueryField}View` (e.g., `CreditCardsByCardholderView`)
+- View: `{Rows}View`, what its rows hold (e.g., `CreditCardsView`, `PeopleView`). One view may serve several queries over the same rows, such as by cardholder, by status, or both
 - Workflow: `{ProcessName}Workflow` (e.g., `BankTransferWorkflow`)
 - Consumer: `{Purpose}Consumer` (e.g., `CounterEventsConsumer`)
 - Timed Action: `{DomainName}TimedAction` (e.g., `OrderTimedAction`)
@@ -973,6 +974,7 @@ Before presenting code, verify:
 
 **View**
 - [ ] `@Consume` on TableUpdater, not View class
+- [ ] No two Views with the same rows from the same source; one View has a query for each lookup
 - [ ] Multi-row queries use wrapper record with `AS` clause
 - [ ] ESE views use `onEvent()` not `onUpdate()`
 

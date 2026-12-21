@@ -12,41 +12,41 @@ import java.util.List;
 import java.util.Optional;
 
 // tag::not-idempotent-update[]
-@Component(id = "counter-by-value")
-public class CounterByValueView extends View {
+@Component(id = "counters")
+public class CountersView extends View {
 
-  public record CounterByValue(String name, int value) {}
+  public record CounterEntry(String name, int value) {}
 
   // end::not-idempotent-update[]
 
-  public record CounterByValueList(List<CounterByValue> counters) {}
+  public record CounterEntries(List<CounterEntry> counters) {}
 
   // tag::not-idempotent-update[]
   @Consume.FromEventSourcedEntity(CounterEntity.class)
-  public static class CounterByValueUpdater extends TableUpdater<CounterByValue> {
+  public static class CountersUpdater extends TableUpdater<CounterEntry> {
 
-    public Effect<CounterByValue> onEvent(CounterEvent counterEvent) {
+    public Effect<CounterEntry> onEvent(CounterEvent counterEvent) {
       var name = updateContext().eventSubject().get();
       var currentRow = rowState();
-      var currentValue = Optional.ofNullable(currentRow).map(CounterByValue::value).orElse(0);
+      var currentValue = Optional.ofNullable(currentRow).map(CounterEntry::value).orElse(0);
       return switch (counterEvent) {
         case ValueIncreased increased -> effects()
-          .updateRow(new CounterByValue(name, currentValue + increased.value())); // <1>
+          .updateRow(new CounterEntry(name, currentValue + increased.value())); // <1>
         case ValueMultiplied multiplied -> effects()
-          .updateRow(new CounterByValue(name, currentValue * multiplied.multiplier())); // <2>
+          .updateRow(new CounterEntry(name, currentValue * multiplied.multiplier())); // <2>
       };
     }
   }
 
   // end::not-idempotent-update[]
 
-  @Query("SELECT * AS counters FROM counter_by_value WHERE value > :value")
-  public QueryEffect<CounterByValueList> findByCountersByValueGreaterThan(int value) {
+  @Query("SELECT * AS counters FROM counters WHERE value > :value")
+  public QueryEffect<CounterEntries> findByValueGreaterThan(int value) {
     return queryResult();
   }
 
-  @Query("SELECT * AS counters FROM counter_by_value")
-  public QueryEffect<CounterByValueList> findAll() {
+  @Query("SELECT * AS counters FROM counters")
+  public QueryEffect<CounterEntries> findAll() {
     return queryResult();
   }
   // tag::not-idempotent-update[]

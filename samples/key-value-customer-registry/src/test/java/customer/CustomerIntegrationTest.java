@@ -7,10 +7,8 @@ import akka.Done;
 import akka.http.javadsl.model.StatusCodes;
 import akka.javasdk.testkit.TestKitSupport;
 import customer.application.CustomerEntity;
-import customer.application.CustomerList;
-import customer.application.CustomersByCity;
-import customer.application.CustomersByEmail;
-import customer.application.CustomersByName;
+import customer.application.CustomerSummariesView;
+import customer.application.CustomersView;
 import customer.domain.Address;
 import customer.domain.Customer;
 import java.util.List;
@@ -114,9 +112,9 @@ public class CustomerIntegrationTest extends TestKitSupport {
       .ignoreExceptions()
       .atMost(10, TimeUnit.of(SECONDS))
       .untilAsserted(() -> {
-        CustomerList response = componentClient
+        CustomersView.Customers response = componentClient
           .forView()
-          .method(CustomersByCity::getCustomers)
+          .method(CustomersView::getCustomersInCities)
           .invoke(List.of("Nazare", "Lisbon"));
         assertThat(response.customers()).containsOnly(johanna, joe);
       });
@@ -138,7 +136,7 @@ public class CustomerIntegrationTest extends TestKitSupport {
         () ->
           componentClient
             .forView()
-            .method(CustomersByName::getCustomers)
+            .method(CustomerSummariesView::getCustomerSummaries)
             .invoke("Foo")
             .customers()
             .stream()
@@ -164,11 +162,54 @@ public class CustomerIntegrationTest extends TestKitSupport {
       .untilAsserted(() -> {
         var foundCustomers = componentClient
           .forView()
-          .method(CustomersByEmail::getCustomer)
+          .method(CustomersView::getCustomersByEmail)
           .invoke("bar@example.com");
 
         Assertions.assertEquals(1, foundCustomers.customers().size());
         Assertions.assertEquals("Bar", foundCustomers.customers().getFirst().name());
+      });
+  }
+
+  @Test
+  public void deletedCustomerIsLeftOutOfSummaries() {
+    String id = newUniqueId();
+    String name = "Deleted " + id;
+    String email = "deleted@example.com";
+    createCustomer(id, new Customer(email, name, new Address("Some Street", "Somewhere")));
+
+    // wait until the view has the row, so that the check after the delete is meaningful
+    Awaitility.await()
+      .ignoreExceptions()
+      .atMost(20, TimeUnit.SECONDS)
+      .untilAsserted(() -> {
+        var summaries = componentClient
+          .forView()
+          .method(CustomerSummariesView::getCustomerSummaries)
+          .invoke(name);
+        assertThat(summaries.customers()).containsExactly(
+          new CustomerSummariesView.CustomerSummary(id, name, email, false)
+        );
+      });
+
+    componentClient.forKeyValueEntity(id).method(CustomerEntity::delete).invoke();
+
+    Awaitility.await()
+      .ignoreExceptions()
+      .atMost(20, TimeUnit.SECONDS)
+      .untilAsserted(() -> {
+        var summaries = componentClient
+          .forView()
+          .method(CustomerSummariesView::getCustomerSummaries)
+          .invoke(name);
+        assertThat(summaries.customers()).isEmpty();
+
+        var deletedSummaries = componentClient
+          .forView()
+          .method(CustomerSummariesView::getDeletedCustomerSummaries)
+          .invoke();
+        assertThat(deletedSummaries.customers()).contains(
+          new CustomerSummariesView.CustomerSummary(id, name, email, true)
+        );
       });
   }
 

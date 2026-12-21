@@ -9,7 +9,7 @@ import akka.javasdk.client.ComponentClient;
 import akka.stream.javadsl.Flow;
 import akka.stream.javadsl.Sink;
 import akka.stream.javadsl.Source;
-import customer.application.CustomersByCity;
+import customer.application.CustomersView;
 
 // Opened up for access from the public internet to make the sample service easy to try out.
 // For actual services meant for production this must be carefully considered, and often set more limited
@@ -34,7 +34,7 @@ public class WebSocketsEndpoint {
     // view will keep stream going, toggled with streamUpdates = true on the query
     Source<String, NotUsed> customerSummarySourceJson = componentClient
       .forView()
-      .stream(CustomersByCity::continuousCustomersInCity)
+      .stream(CustomersView::continuousCustomersInCity)
       .source(cityName) // <3>
       .map(JsonSupport::encodeToString); // <4>
 

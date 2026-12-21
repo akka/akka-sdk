@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 // tag::view-test[]
 
-class CustomersByCityIntegrationTest extends TestKitSupport {
+class CustomersViewIntegrationTest extends TestKitSupport {
 
   @Override
   protected TestKit.Settings testKitSettings() { // <1>
@@ -50,9 +50,9 @@ class CustomersByCityIntegrationTest extends TestKitSupport {
       .ignoreExceptions()
       .atMost(10, TimeUnit.SECONDS)
       .untilAsserted(() -> {
-        CustomerList customersResponse = componentClient
+        CustomersView.Customers customersResponse = componentClient
           .forView()
-          .method(CustomersByCity::getCustomers) // <4>
+          .method(CustomersView::getCustomersInCities) // <4>
           .invoke(List.of("Porto", "London"));
 
         assertThat(customersResponse.customers()).containsOnly(johanna, bob);
@@ -93,8 +93,8 @@ class CustomersByCityIntegrationTest extends TestKitSupport {
       .untilAsserted(() -> {
         Customer customer = componentClient
           .forView()
-          .method(CustomersByCity::getCustomersByCityAndName)
-          .invoke(new CustomersByCity.QueryParams("Johanna", "London"));
+          .method(CustomersView::getCustomersByCityAndName)
+          .invoke(new CustomersView.QueryParams("Johanna", "London"));
 
         assertThat(customer).isEqualTo(johanna);
       });

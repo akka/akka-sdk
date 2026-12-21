@@ -11,11 +11,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 // tag::view[]
-@Component(id = "customers-by-name")
-public class CustomersByNameView extends View {
+@Component(id = "customers")
+public class CustomersView extends View {
 
   // end::view[]
-  private static final Logger logger = LoggerFactory.getLogger(CustomersByNameView.class);
+  private static final Logger logger = LoggerFactory.getLogger(CustomersView.class);
 
   // tag::view[]
 
@@ -23,7 +23,7 @@ public class CustomersByNameView extends View {
     service = "customer-registry", // <2>
     id = "customer_events" // <3>
   )
-  public static class CustomersByNameUpdater extends TableUpdater<CustomerEntry> {
+  public static class CustomersUpdater extends TableUpdater<CustomerEntry> {
 
     public Effect<CustomerEntry> onEvent( // <4>
       CustomerPublicEvent.Created created
@@ -44,8 +44,13 @@ public class CustomersByNameView extends View {
     }
   }
 
-  @Query("SELECT * as customers FROM customers_by_name WHERE name = :name")
+  @Query("SELECT * AS customers FROM customers WHERE name = :name")
   public QueryEffect<CustomerEntries> findByName(String name) {
+    return queryResult();
+  }
+
+  @Query("SELECT * AS customers FROM customers WHERE email = :email")
+  public QueryEffect<CustomerEntries> findByEmail(String email) {
     return queryResult();
   }
 }

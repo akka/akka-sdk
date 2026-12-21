@@ -73,6 +73,8 @@ These guidelines apply only to the Akka SDK and do not cover usage of the lower-
 
 == Views
 
+* Name a View after what its rows hold, such as `CustomersView`, not after a query field.
+* Prefer one View with several queries to several Views of the same rows. Akka updates each View separately for every change of its source, so one View has fewer updates than several.
 * View query methods accept at most one parameter. If it needs more than one parameter, those parameters should be wrapped inside a single message.
 * The query method parameter and reply should be defined as inner record of the view. Parameter and reply can also be a plain String, Java primitive or class.
 * View row records should be public, and be named `Entry` or more specific like `ForecastEntry`.
