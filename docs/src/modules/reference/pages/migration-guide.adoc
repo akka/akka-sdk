@@ -7,7 +7,7 @@ include::ROOT:partial$include.adoc[]
 [#sanitizer-masks]
 === Sanitizer masks
 
-A `pattern` or `predefined` sanitizer now replaces a matched text with a label, such as `[customer-ids]` or `[EMAIL]`. Before, it replaced the text with one `*` for each character. This affects services that upgrade:
+A `pattern` or `predefined` entry of `akka.javasdk.sanitization.sanitizers` now replaces a matched text with a label. A `pattern` entry uses its name, such as `[customer-ids]`, and a `predefined` entry uses its group, such as `[EMAIL]`. Before, it replaced the text with one `*` for each character. This affects services that upgrade:
 
 * A test that asserts a mask of `*` fails. Assert the label instead.
 * A log query or an alert that looks for `*` does not find masked text. Look for the label instead.
