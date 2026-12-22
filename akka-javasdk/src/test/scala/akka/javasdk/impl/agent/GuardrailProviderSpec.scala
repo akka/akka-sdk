@@ -2498,11 +2498,11 @@ class GuardrailProviderSpec
       fail.cause() shouldBe null
     }
 
-    "map the A2A origin of a prior decision to Unknown" in {
+    "map the A2A origin of a prior decision to RemoteA2a" in {
       val a2aOrigin = new SpiGuardrail.ToolOrigin.RemoteA2a("remote-agent", "skill-1")
 
       val prior = toolCallPriorDecisions(Seq(spiPriorDecision(new SpiGuardrail.Allow(""), a2aOrigin))).get(0)
-      prior.toolCall().get().origin() shouldBe new ToolCallGuardrail.ToolOrigin.Unknown()
+      prior.toolCall().get().origin() shouldBe new ToolCallGuardrail.ToolOrigin.RemoteA2a("remote-agent", "skill-1")
     }
 
     "map each known boundary of a prior decision" in {
