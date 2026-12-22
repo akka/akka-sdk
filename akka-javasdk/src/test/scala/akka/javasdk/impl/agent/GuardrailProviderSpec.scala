@@ -438,6 +438,34 @@ class GuardrailProviderSpec
       provider.agentGuardrails("other-agent", role = Some("worker")).hasLegacyModelGuardrails shouldBe true
     }
 
+    "name the legacy model guardrails of an agent, and no other guardrail" in {
+      val cfg = ConfigFactory
+        .parseString(s"""
+          akka.javasdk.agent.guardrails {
+            "tool response guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyGuard"
+              agents = ["planner-agent"]
+              category = TOXIC
+              use-for = ["mcp-tool-response"]
+            }
+            "both guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyGuard"
+              agents = ["planner-agent"]
+              category = TOXIC
+              use-for = ["model-request", "model-response"]
+            }
+          }
+        """)
+        .withFallback(config)
+      val provider = new GuardrailProvider(system, cfg, testTracerFactory)
+
+      provider.agentGuardrails("planner-agent", role = None).legacyModelGuardrailLabels shouldBe
+      Seq("Guardrail [both guard]", "Guardrail [request prompt injection]")
+      provider.agentGuardrails("other-agent", role = Some("worker")).legacyModelGuardrailLabels shouldBe
+      Seq("Guardrail [my guard]")
+      provider.agentGuardrails("new-agent", role = None).legacyModelGuardrailLabels shouldBe empty
+    }
+
     "select guardrails with wildcards" in {
       val wildcardConfig = ConfigFactory
         .parseString(s"""
@@ -658,6 +686,23 @@ class GuardrailProviderSpec
           toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp"))),
         3.seconds)
       capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteMcp("http://example.com/mcp")
+
+      // a server of the configuration, with its name
+      capturedToolCallContext = null
+      Await.result(
+        spiGuardrail.decide(
+          toolCallContext(
+            "some-tool",
+            new SpiGuardrail.ToolOrigin.RemoteMcp("https://tools.example.com", Some("tools")))),
+        3.seconds)
+      capturedToolCallContext.origin shouldBe
+      new ToolCallGuardrail.ToolOrigin.RemoteMcp("https://tools.example.com", java.util.Optional.of("tools"))
+
+      capturedToolCallContext = null
+      Await.result(
+        spiGuardrail.decide(toolCallContext("some-tool", new SpiGuardrail.ToolOrigin.RemoteA2a("claims", "lookup"))),
+        3.seconds)
+      capturedToolCallContext.origin shouldBe new ToolCallGuardrail.ToolOrigin.RemoteA2a("claims", "lookup")
     }
 
     "give the ToolCallGuardrail an Unknown origin for an origin that the SDK does not know" in {
@@ -693,6 +738,10 @@ class GuardrailProviderSpec
       "RemoteMcp[endpoint=https://example.com:8443/mcp/sse]"
       render("http://exa mple.com/mcp") shouldBe "RemoteMcp[endpoint=<invalid URI>]"
       render("user:secret@localhost:8080/mcp?api_key=abc") shouldBe "RemoteMcp[endpoint=localhost:8080/mcp]"
+      new ToolCallGuardrail.ToolOrigin.RemoteMcp(
+        "https://tools.example.com",
+        java.util.Optional.of("tools")).toString shouldBe
+      "RemoteMcp[endpoint=https://tools.example.com, serverName=tools]"
     }
 
     "give an MCP endpoint the ToolCallGuardrails of each tool by name" in {
@@ -730,6 +779,39 @@ class GuardrailProviderSpec
 
       endpoint.requestGuardrails.map(_.name) shouldBe Seq("legacy mcp guard")
       endpoint.responseGuardrails.map(_.name) shouldBe Seq("legacy mcp guard")
+
+      endpoint.toolCallGuardrails("allowed-tool").map(_.settings.name) should contain theSameElementsAs Seq(
+        "named tool guard",
+        "all tools guard")
+      endpoint.toolCallGuardrails("other-tool").map(_.settings.name) shouldBe Seq("all tools guard")
+
+      // The SPI has the deprecated text guardrails only for a URL.
+      val rejected =
+        the[IllegalArgumentException] thrownBy AgentImpl.toSpiMcpEndpoints(Seq(RemoteMcpToolsImpl.named("tools")), g)
+      rejected.getMessage should (include("[tools]") and include("TextGuardrail") and include("ToolCallGuardrail"))
+    }
+
+    "give a remote MCP server of the configuration the ToolCallGuardrails of each tool by name" in {
+      val cfg = ConfigFactory
+        .parseString(s"""
+          akka.javasdk.agent.guardrails {
+            "named tool guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$MyToolGuard"
+              agents = ["tool-agent"]
+              category = TOOL_POLICY
+              tools = ["allowed-tool"]
+            }
+            "all tools guard" {
+              class = "akka.javasdk.impl.agent.GuardrailProviderSpec$$AllowingToolGuard"
+              agents = ["tool-agent"]
+              category = TOOL_POLICY
+            }
+          }
+        """)
+        .withFallback(config)
+      val g = new GuardrailProvider(system, cfg, testTracerFactory).agentGuardrails("tool-agent", role = None)
+
+      val endpoint = AgentImpl.toSpiMcpEndpoints(Seq(RemoteMcpToolsImpl.named("tools")), g).head
 
       endpoint.toolCallGuardrails("allowed-tool").map(_.settings.name) should contain theSameElementsAs Seq(
         "named tool guard",

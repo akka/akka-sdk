@@ -133,9 +133,9 @@ honestly.
 
 === Inspecting the caller's identity
 
-Beyond matching in an `@Acl`, an HTTP, gRPC, or MCP endpoint can read the SPIFFE identity of its caller
+Beyond matching in an `@Acl`, an HTTP, gRPC, MCP, or A2A endpoint can read the SPIFFE identity of its caller
 programmatically. The request context (`akka.javasdk.http.RequestContext`, `akka.javasdk.grpc.GrpcRequestContext`,
-or `akka.javasdk.mcp.McpRequestContext`) exposes `getSpiffeContext()`, which returns an
+`akka.javasdk.mcp.McpRequestContext`, or `akka.javasdk.a2a.A2aRequestContext`) exposes `getSpiffeContext()`, which returns an
 `akka.javasdk.SpiffeContext` when SPIFFE is enabled:
 
 [source,java,indent=0]

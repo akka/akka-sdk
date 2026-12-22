@@ -126,6 +126,18 @@ import org.slf4j.LoggerFactory
     val hasLegacyModelGuardrails: Boolean =
       legacyModelRequestGuardrails.nonEmpty || legacyModelResponseGuardrails.nonEmpty
 
+    // The label of each TextGuardrail entry for the model request or the model response.
+    @nowarn("cat=deprecation")
+    private[impl] lazy val legacyModelGuardrailLabels: Seq[String] =
+      entries
+        .collect {
+          case GuardrailEntry(configured, _: TextGuardrail)
+              if configured.useFor.contains(UseFor.ModelRequest) || configured.useFor.contains(UseFor.ModelResponse) =>
+            s"Guardrail [${configured.name}]"
+        }
+        .distinct
+        .sorted
+
     val legacyMcpToolRequestGuardrails: Seq[SpiAgent.Guardrail] =
       collectLegacyGuardrails(UseFor.McpToolRequest)
     val legacyMcpToolResponseGuardrails: Seq[SpiAgent.Guardrail] =
@@ -226,9 +238,11 @@ import org.slf4j.LoggerFactory
   private def toToolOrigin(origin: SpiGuardrail.ToolOrigin): ToolCallGuardrail.ToolOrigin =
     knownOr[ToolCallGuardrail.ToolOrigin](new ToolCallGuardrail.ToolOrigin.Unknown()) {
       origin match {
-        case SpiGuardrail.ToolOrigin.FunctionTool   => new ToolCallGuardrail.ToolOrigin.FunctionTool()
-        case mcp: SpiGuardrail.ToolOrigin.RemoteMcp => new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint)
-        case _: SpiGuardrail.ToolOrigin.RemoteA2a   => new ToolCallGuardrail.ToolOrigin.Unknown()
+        case SpiGuardrail.ToolOrigin.FunctionTool => new ToolCallGuardrail.ToolOrigin.FunctionTool()
+        case mcp: SpiGuardrail.ToolOrigin.RemoteMcp =>
+          new ToolCallGuardrail.ToolOrigin.RemoteMcp(mcp.endpoint, mcp.serverName.toJava)
+        case a2a: SpiGuardrail.ToolOrigin.RemoteA2a =>
+          new ToolCallGuardrail.ToolOrigin.RemoteA2a(a2a.agentName, a2a.skillId)
       }
     }
 

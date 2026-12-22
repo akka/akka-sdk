@@ -103,6 +103,17 @@ Components, including Workflows, Event Sourced Entities, Key Value Entities, and
 
 Remote MCP (Model Context Protocol) tool endpoints are added with `mcpTools(...)`, passing one or more `RemoteMcpTools.create("https://mcp.example.com/tools")` entries. See xref:sdk:agents/extending.adoc#mcp_tools[Using tools from remote MCP servers] for details on configuring MCP tool endpoints, including filtering and interceptors.
 
+== Remote A2A agents
+
+Add the skills of a remote link:https://a2a-protocol.org[A2A^] agent as tools with `a2aAgents(...)` on the definition, passing one or more `RemoteA2aAgent.named("...")` entries. The settings of the remote agent are in the configuration of the service, and the service does not start when a remote agent of an autonomous agent has no `card-url`, or when the same remote agent is added twice.
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/application/RemoteA2aClaimsAutonomousAgent.java[RemoteA2aClaimsAutonomousAgent.java]
+----
+include::example$doc-snippets/src/main/java/com/example/application/RemoteA2aClaimsAutonomousAgent.java[tag=a2a-agents]
+----
+<1> The logical name of the remote agent, and the skills that become tools. See xref:sdk:agents/extending.adoc#a2a_agents[Using skills of remote A2A agents] for the configuration and the rules.
+
 == Guardrails
 
 Request and response guardrails constrain the model interaction at each iteration. Request guardrails evaluate prompts before they are sent to the model. Response guardrails evaluate responses received from the model. Register the guardrail classes on the definition with `requestGuardrails(...)` and `responseGuardrails(...)`. See xref:sdk:agents/guardrails.adoc[Guardrails] for details on implementing guardrail classes.
