@@ -833,7 +833,7 @@ public class WorkflowTest extends TestKitSupport {
         .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
         .withMessageContaining(
             "Updating state without a transition is not allowed"
-                + " for a workflow that has notstarted");
+                + " for a workflow that has not started");
 
     // then
     var exception =
@@ -855,7 +855,7 @@ public class WorkflowTest extends TestKitSupport {
     // when
     assertThatIllegalArgumentException()
         .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
-        .withMessageContaining("Transition not allowed for a [Completed] workflow");
+        .withMessageContaining("Updating state is not allowed for a finished workflow");
 
     // then
     var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
