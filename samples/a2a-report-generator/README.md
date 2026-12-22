@@ -1,6 +1,6 @@
 # A2A report generator
 
-This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a message that contains the report. Two Python clients in `adk-client` call the agent.
+This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task, and the caller polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
 
 To understand the Akka concepts behind this example, see [Development Process](https://doc.akka.io/concepts/development-process.html) in the documentation.
 
@@ -40,17 +40,19 @@ curl http://localhost:9000/a2a/report/.well-known/agent-card.json
 
 Run both clients from the `adk-client` folder. Each client takes the topic of the report and the URL of the Agent Card.
 
-`protocol_client.py` uses only `a2a-sdk`. It sends the topic and prints the name of the agent and the text of the reply. For a blank topic, the agent replies with a request for a topic. The client exits with code 1 when the call fails or when the answer is not a message.
+`protocol_client.py` uses only `a2a-sdk`. It sends the topic and prints the answer. When the answer is a task, it polls the task until it ends and prints the artifacts. When the answer is a message, for example for a blank topic, it also asks for a task that does not exist and prints the error.
 
 ```shell
 uv run protocol_client.py "solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json
 ```
 
-`remote_agent.py` runs a `RemoteA2aAgent` in the `Runner` of the Google Agent Development Kit (ADK). It prints the author, the text, the error message and the partial flag of each event. The client exits with code 1 when an event has an error message.
+`remote_agent.py` runs a `RemoteA2aAgent` in the `Runner` of the Google Agent Development Kit (ADK). It prints the events of the agent. `RemoteA2aAgent` does not poll tasks. It emits an event with an error message when the answer is a working task, and the client exits with code 1.
 
 ```shell
 uv run remote_agent.py "solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json
 ```
+
+Both clients exit with code 1 when the call fails.
 
 ## Run integration tests
 

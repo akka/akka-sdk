@@ -9,9 +9,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A part of an A2A message. A part has content of one kind: text, data, or a file. Switches over
- * the content need a default branch, because later versions of the protocol can add kinds of
- * content.
+ * A part of an A2A message or a task artifact. A part has content of one kind: text, data, or a
+ * file. Switches over the content need a default branch, because later versions of the protocol can
+ * add kinds of content.
  *
  * @param mediaType the media type of the content, if known
  * @param filename the name of the file, for a file part

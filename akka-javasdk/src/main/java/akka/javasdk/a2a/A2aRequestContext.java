@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Context information available while an A2A endpoint handles a message.
+ * Context information available while an A2A endpoint handles a message or reads a task.
  *
  * <p>Not for user extension, implementation provided by the SDK.
  */
@@ -69,7 +69,11 @@ public interface A2aRequestContext {
 
   /**
    * The context id of the conversation. This is the context id of the message. The runtime
-   * generates one for the first message of a conversation, and sends it to the caller in the reply.
+   * generates one for the first message of a conversation, and sends it to the caller with an
+   * {@link A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link
+   * A2aTask#contextId()}.
+   *
+   * @throws IllegalStateException in {@link AbstractA2aEndpoint#getTask}
    */
   String contextId();
 
@@ -78,6 +82,8 @@ public interface A2aRequestContext {
    * the caller and the context id, so a caller cannot reach the session of another caller by
    * sending the same context id. An anonymous caller has no identity to scope by, so each request
    * of an anonymous caller gets a new session id.
+   *
+   * @throws IllegalStateException in {@link AbstractA2aEndpoint#getTask}
    */
   String sessionId();
 }

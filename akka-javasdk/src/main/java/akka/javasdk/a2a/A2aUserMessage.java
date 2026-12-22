@@ -9,15 +9,16 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * A message from an A2A caller.
+ * A message from the A2A caller.
  *
  * @param messageId set by the caller
  * @param contextId the context id of the conversation. The caller sets it to group the messages of
  *     a conversation. The runtime generates one for the first message, and sends it to the caller
- *     in the reply.
+ *     with an {@link A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link
+ *     A2aTask#contextId()}.
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  */
-public record A2aMessage(
+public record A2aUserMessage(
     String messageId, String contextId, List<A2aPart> parts, Map<String, Object> metadata) {
 
   /**
