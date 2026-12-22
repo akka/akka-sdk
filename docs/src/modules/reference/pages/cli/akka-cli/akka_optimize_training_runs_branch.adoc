@@ -15,9 +15,9 @@ To continue the parent's training state instead, use "training runs continue".
 Without it, the command takes PARENT's newest committed snapshot that holds its weights.
 Use "training runs snapshots" to list them.
 
---epochs and --max-steps set the child's length as a run plan's epochs and maxSteps do, and the job counts the steps: maxSteps replaces the epochs under TRL and verl SFT, and caps them under verl reinforcement learning.
-A reinforcement child that should train N steps under verl states enough --epochs for N, such as --epochs N --max-steps N.
-The flags write hyperparams.training, or rlHyperparams for a grpo or gspo child.
+--epochs and --max-steps set the child's length as a run plan's epochs and maxSteps do: a positive maxSteps sets the number of training steps the child trains, in place of its epochs, under every engine.
+Otherwise the job counts the steps in its epochs.
+The flags write hyperparams.training, or rlHyperparams for a grpo, gspo, cispo or ppo child.
 A child that states one of the two takes the other at the plan default.
 A child that states neither inherits both from its parent.
 
@@ -89,7 +89,7 @@ akka optimize training runs branch PARENT [--snapshot SNAPSHOT] [--epochs N] [--
       --epochs int             Passes over the dataset the child run trains
       --exit-status            Exit non-zero if preparation or the child run fails; requires --wait
   -h, --help                   help for branch
-      --max-steps int          Step count that replaces the epochs under TRL and verl SFT, and caps them under verl
+      --max-steps int          Training steps the child run trains, in place of its epochs
   -f, --overrides string       Override document path, or '-' for standard input
       --snapshot string        Source snapshot ID or unambiguous prefix; the newest that holds what the command restores by default
       --submission-id string   Submission token to reuse after an uncertain response

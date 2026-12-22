@@ -294,6 +294,7 @@ maxUnavailable
 [Mm]cp
 memoized
 memoryPercent
+metricsTemporality
 migratable
 minInstances
 Ministral
@@ -502,6 +503,7 @@ Tabnine
 teardown
 Telecom
 [Tt]elemedicine
+[Tt]emporality
 Temurin
 tenantId
 Terragrunt

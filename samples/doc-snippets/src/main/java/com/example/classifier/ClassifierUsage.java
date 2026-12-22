@@ -1,6 +1,7 @@
 package com.example.classifier;
 
 import akka.javasdk.agent.Classification;
+import akka.javasdk.agent.ClassificationResult;
 import akka.javasdk.agent.ClassifierClient;
 
 public class ClassifierUsage {
@@ -13,13 +14,14 @@ public class ClassifierUsage {
 
   void inspect(String text) {
     // tag::invoke[]
-    Classification result = classifierClient.classify("toxicity", text); // <1>
-    result
+    ClassificationResult result = classifierClient.classifyWithResult("toxicity", text); // <1>
+    Classification classification = result.classification(); // <2>
+    classification
       .label()
       .ifPresent(label -> {
         /* ... */
       });
-    result
+    classification
       .score()
       .ifPresent(score -> {
         /* ... */

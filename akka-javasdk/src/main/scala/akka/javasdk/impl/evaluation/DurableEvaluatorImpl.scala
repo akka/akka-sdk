@@ -30,6 +30,7 @@ import akka.javasdk.impl.evaluation.DurableEvaluatorEffects.UpdateState
 import akka.javasdk.impl.evaluation.DurableEvaluatorProtocol.EvaluationData
 import akka.javasdk.impl.evaluation.DurableEvaluatorProtocol.Outcome
 import akka.javasdk.impl.evaluation.DurableEvaluatorProtocol.StateEnvelope
+import akka.javasdk.impl.evaluation.DurableEvaluatorProtocol.SubjectData
 import akka.javasdk.impl.evaluation.DurableEvaluatorProtocol.TriggerSource
 import akka.javasdk.impl.serialization.Serializer
 import akka.javasdk.impl.telemetry.SpanTracingImpl
@@ -194,7 +195,11 @@ private[javasdk] final class DurableEvaluatorImpl[S, E <: DurableEvaluator[S]](
                 case NoPersistence         => None
               }
               new SpiWorkflow.CommandTransitionalEffect(
-                envelopePersistence(triggerSource, subject, attributes, newUserState),
+                envelopePersistence(
+                  triggerSource,
+                  SubjectData.of(subject, sessionId(trigger.subject).orNull),
+                  attributes,
+                  newUserState),
                 toSpiTransition(transition),
                 ack,
                 SpiMetadata.empty)
@@ -258,7 +263,7 @@ private[javasdk] final class DurableEvaluatorImpl[S, E <: DurableEvaluator[S]](
           effect match {
             case EffectImpl(persistence, transition) =>
               new SpiWorkflow.StepTransitionalEffect(
-                toSpiPersistence(persistence, envelope, subject),
+                toSpiPersistence(persistence, envelope),
                 toSpiTransition(transition))
           }
         }
@@ -278,7 +283,7 @@ private[javasdk] final class DurableEvaluatorImpl[S, E <: DurableEvaluator[S]](
     val trigger = new SpiEvaluator.Trigger(
       workflowId,
       toSpiTriggerSource(envelope.triggerSource()),
-      EvaluationConversions.toSpiSubject(envelope.subject().toSubject()),
+      toSpiSubject(envelope.subject()),
       envelope.attributes().asScala.toMap)
     // recording is idempotent on the evaluation id: this step is retried until it succeeds
     recorder.recordResult(trigger, toSpiResult(outcome), stepCommand.telemetryContext).map { _ =>
@@ -321,17 +326,34 @@ private[javasdk] final class DurableEvaluatorImpl[S, E <: DurableEvaluator[S]](
 
   private def toSpiPersistence(
       persistence: DurableEvaluatorEffects.Persistence[Any],
-      envelope: StateEnvelope,
-      subject: Subject): SpiWorkflow.Persistence =
+      envelope: StateEnvelope): SpiWorkflow.Persistence =
     persistence match {
       case UpdateState(newState) =>
-        envelopePersistence(envelope.triggerSource(), subject, envelope.attributes(), Some(newState))
+        envelopePersistence(envelope.triggerSource(), envelope.subject(), envelope.attributes(), Some(newState))
       case NoPersistence => SpiWorkflow.NoPersistence
+    }
+
+  private def sessionId(subject: SpiEvaluator.Subject): Option[String] =
+    subject match {
+      case interaction: SpiEvaluator.Interaction => interaction.sessionId
+      case _: SpiEvaluator.Workflow              => None
+    }
+
+  private def toSpiSubject(subject: SubjectData): SpiEvaluator.Subject =
+    subject match {
+      case interaction: SubjectData.Interaction =>
+        new SpiEvaluator.Interaction(
+          interaction.interactionId(),
+          interaction.agentComponentId(),
+          Option(interaction.flowId()),
+          Option(interaction.sessionId()))
+      case workflow: SubjectData.Workflow =>
+        new SpiEvaluator.Workflow(workflow.workflowId(), workflow.workflowComponentId())
     }
 
   private def envelopePersistence(
       triggerSource: TriggerSource,
-      subject: Subject,
+      subject: SubjectData,
       attributes: util.Map[String, String],
       userState: Option[Any]): SpiWorkflow.UpdateState = {
     val envelope = userState match {

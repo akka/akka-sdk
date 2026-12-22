@@ -92,9 +92,7 @@ If your AI coding assistant is not included in the Akka CLI you can use the http
 
 === Notes about Claude code
 
-For https://www.anthropic.com/claude-code[Claude code, window="new"] the `CLAUDE.md` from the Akka CLI includes the detailed instructions from `AGENTS.md`. The reason for the separation into two files is that you should be able to download updated versions of `AGENTS.md` and have your custom instructions in `CLAUDE.md` remain unchanged.
-
-This `CLAUDE.md` also defines an iterative generation workflow. You can modify or remove that if you prefer another way of working with Claude.
+For https://www.anthropic.com/claude-code[Claude code, window="new"] the `CLAUDE.md` from the Akka CLI imports `AGENTS.md`. You can download updated versions of `AGENTS.md` and keep your own instructions in `CLAUDE.md`, below the import.
 
 === Notes about Copilot
 

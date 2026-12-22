@@ -69,10 +69,7 @@ jobs:
             coursier-v2-
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
-        with:
-          jvm: temurin:1.21
+        uses: ./.github/actions/setup-jdk
 
       - name: Start sbt server with build options
         run: sbt --client -Dbuild.scalafix exit
@@ -165,10 +162,7 @@ jobs:
             coursier-v2-
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
-        with:
-          jvm: temurin:1.21
+        uses: ./.github/actions/setup-jdk
 
       - name: Build and publish artifacts and plugins
         id: build_sdk
@@ -237,10 +231,7 @@ jobs:
             coursier-v2-
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
-        with:
-          jvm: temurin:1.21
+        uses: ./.github/actions/setup-jdk
 
       - name: Download io.akka dependencies
         # https://github.com/actions/download-artifact/releases
@@ -286,10 +277,8 @@ jobs:
           git checkout scratch
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
+        uses: ./.github/actions/setup-jdk
         with:
-          jvm: temurin:1.21
           # This job only runs Maven. Do not install the default sbtn app.
           apps: ''
 
@@ -401,10 +390,8 @@ jobs:
           git checkout scratch
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
+        uses: ./.github/actions/setup-jdk
         with:
-          jvm: temurin:1.21
           # This job only runs Maven. Do not install the default sbtn app.
           apps: ''
 

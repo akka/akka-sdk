@@ -10,6 +10,7 @@ Each table lists the baseline model score alongside columns for each training co
 Cells show scores for runs evaluated under the configured dataset and grader of the training project.
 
 Use --dataset and --grader to inspect scores recorded under previous evaluation configurations.
+--model shows one model's scores, as NS/NAME for every version of it or NS/NAME:vN for one, beside each row's baseline.
 
 [source,shell]
 ----
@@ -26,6 +27,9 @@ akka optimize training projects scores PROJECT [flags]
   # Compare scores using specific evaluation settings
   akka optimize training projects scores commit-router \
     --dataset 4b1c2f9b2ae4 --grader json-label-match
+
+  # Compare the scores of every version of one model
+  akka optimize training projects scores commit-router --model commit-router/qwen3-0.6b
 ----
 
 == Options
@@ -35,6 +39,7 @@ akka optimize training projects scores PROJECT [flags]
       --dataset string   Evaluation dataset to display scores for, by registry reference
       --grader string    Grader specification to display scores for
   -h, --help             help for scores
+      --model string     Only this model's scores, as NS/NAME for every version or NS/NAME:vN
 ----
 
 == Options inherited from parent commands

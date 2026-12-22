@@ -58,7 +58,7 @@ public final class DurableEvaluatorProtocol {
       var resolvedSubject =
           subject != null
               ? subject
-              : new SubjectData.Interaction(interactionId, agentComponentId, flowId);
+              : new SubjectData.Interaction(interactionId, agentComponentId, flowId, null);
       return new StateEnvelope(
           triggerSource,
           resolvedSubject,
@@ -69,18 +69,18 @@ public final class DurableEvaluatorProtocol {
 
     public static StateEnvelope of(
         TriggerSource triggerSource,
-        Subject subject,
+        SubjectData subject,
         Map<String, String> attributes,
         byte[] userState,
         String userStateContentType) {
-      return new StateEnvelope(
-          triggerSource, SubjectData.of(subject), attributes, userState, userStateContentType);
+      return new StateEnvelope(triggerSource, subject, attributes, userState, userStateContentType);
     }
   }
 
   /**
    * Serializable shape of {@link Subject}, one record per subject kind. A subject without a type
-   * tag, as SDK 3.7 persisted it, is an interaction.
+   * tag, as SDK 3.7 persisted it, is an interaction. An interaction also holds the session id of
+   * the trigger, which is null when the trigger carried none.
    */
   @JsonTypeInfo(
       use = JsonTypeInfo.Id.NAME,
@@ -94,20 +94,22 @@ public final class DurableEvaluatorProtocol {
 
     Subject toSubject();
 
-    static SubjectData of(Subject subject) {
+    static SubjectData of(Subject subject, String sessionId) {
       // Exhaustive over Subject: a new subject kind does not compile until it is mapped here.
       return switch (subject) {
         case Subject.Interaction interaction ->
             new Interaction(
                 interaction.interactionId(),
                 interaction.agentComponentId(),
-                interaction.flowId().orElse(null));
+                interaction.flowId().orElse(null),
+                sessionId);
         case Subject.Workflow workflow ->
             new Workflow(workflow.workflowId(), workflow.workflowComponentId());
       };
     }
 
-    record Interaction(String interactionId, String agentComponentId, String flowId)
+    record Interaction(
+        String interactionId, String agentComponentId, String flowId, String sessionId)
         implements SubjectData {
       @Override
       public Subject toSubject() {

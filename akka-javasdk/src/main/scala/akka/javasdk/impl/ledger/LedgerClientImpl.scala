@@ -146,6 +146,18 @@ private[javasdk] final class LedgerClientImpl(spiLedgerClient: SpiLedgerClient, 
       .getFlowRecords(flowId, fromPosition, limit = LedgerClientImpl.ListLimit)
       .map(LedgerClientImpl.toFlowPage)
       .asJava
+
+  override def getExternalIdRecords(externalId: String): util.List[FlowRecord] =
+    try getExternalIdRecordsAsync(externalId).toCompletableFuture.join()
+    catch {
+      case e: CompletionException => throw ErrorHandling.unwrapCompletionException(e)
+    }
+
+  override def getExternalIdRecordsAsync(externalId: String): CompletionStage[util.List[FlowRecord]] =
+    spiLedgerClient
+      .getExternalIdRecords(externalId, from = None, limit = LedgerClientImpl.ListLimit)
+      .map(_.flatMap(LedgerClientImpl.toFlowRecord).asJava)
+      .asJava
 }
 
 /**
@@ -344,9 +356,12 @@ private[impl] object LedgerClientImpl {
   private def toToolOrigin(origin: SpiLedger.ToolOrigin): GuardrailDecisionRecord.ToolOrigin =
     knownOr[GuardrailDecisionRecord.ToolOrigin](new GuardrailDecisionRecord.ToolOrigin.Unspecified()) {
       origin match {
-        case SpiLedger.ToolOrigin.Unspecified       => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
-        case SpiLedger.ToolOrigin.FunctionTool      => new GuardrailDecisionRecord.ToolOrigin.FunctionTool()
-        case remote: SpiLedger.ToolOrigin.RemoteMcp => new GuardrailDecisionRecord.ToolOrigin.RemoteMcp(remote.endpoint)
+        case SpiLedger.ToolOrigin.Unspecified  => new GuardrailDecisionRecord.ToolOrigin.Unspecified()
+        case SpiLedger.ToolOrigin.FunctionTool => new GuardrailDecisionRecord.ToolOrigin.FunctionTool()
+        case remote: SpiLedger.ToolOrigin.RemoteMcp =>
+          new GuardrailDecisionRecord.ToolOrigin.RemoteMcp(remote.endpoint, remote.serverName.toJava)
+        case a2a: SpiLedger.ToolOrigin.RemoteA2a =>
+          new GuardrailDecisionRecord.ToolOrigin.RemoteA2a(a2a.agentName, a2a.skillId)
       }
     }
 

@@ -7,6 +7,7 @@ Start an idea from its first sentence.
 [Incubating] Start an idea.
 Its id is the title's slug, or the words' when there is no title.
 The lane is how it ships: akka (Deploy to Akka) or internal (Commit to internal systems).
+Decisions is who gives the approvals and answers the idea asks for: person, or agent for the agent running its stations.
 
 Examples:   akka specify idea new --lane internal --limit 50 Lend to small businesses as well as to people
 
@@ -19,12 +20,14 @@ akka specify idea new WORDS... [flags]
 
 [source,text]
 ----
+      --decisions string     who gives the idea's approvals and answers: person or agent (default: person)
       --dir string           project directory (default: current)
   -h, --help                 help for new
       --json                 print idea.json
       --lane string          the shipping lane: akka or internal
       --limit string         the spending limit in US dollars
       --new-project string   start a new project of this name instead of extending this one
+      --run-limit string     the run time limit of each station run, such as 2h (default: none)
       --spec string          the spec the idea continues
       --title string         the idea's title (default: its words)
       --topic string         the discovery topic the idea starts from: its folder name, code or id

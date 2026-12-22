@@ -180,6 +180,8 @@ include::example$doc-snippets/src/main/java/com/example/ttl/ShoppingCartEntity.j
 
 A subsequent persist without `expireAfter` will cancel the TTL. To keep the entity expiring after further updates, each persist must include `expireAfter`.
 
+The effect that sets `expireAfter` must persist at least one event and must not delete the entity. A command that sets `expireAfter` without an event, or together with `deleteEntity`, fails. A command that changes the replication filter without persisting an event keeps the TTL.
+
 == Snapshots
 
 Snapshots are an important optimization for Event Sourced Entities that persist many events. Rather than reading the entire journal upon loading or restart, Akka can initiate them from a snapshot.
@@ -209,7 +211,7 @@ include::example$doc-snippets/src/main/java/com/example/replicationfilter/Shoppi
 <1> Enable the replication filter feature by adding the `@EnableReplicationFilter` annotation.
 <2> Define the replication filter with the `updateReplicationFilter` effect.
 
-After enabling the replication filter the entity is still replicated to all regions until specific regions are defined with the `updateReplicationFilter` effect. This effect can be combined with persisting events and thereby also updating the state of the entity. It can also be used without persisting additional events, e.g. if it is an explicit command to change the filter, but it is not changing the state of the entity.
+After enabling the replication filter the entity is still replicated to all regions until specific regions are defined with the `updateReplicationFilter` effect. This effect can be combined with persisting events and thereby also updating the state of the entity. It can also be used without persisting additional events, e.g. if it is an explicit command to change the filter, but it is not changing the state of the entity. When the effect persists no event, the state of the entity must not be `null`. Otherwise the command fails, for example on a new entity whose `emptyState` method returns `null`.
 
 The filter can only be updated from the entity's primary region. With the `request-region` primary selection strategy, updating the filter from a non-primary region will cause that region to become the new primary. The filter is durable for the specific entity instance and can be changed without deploying a new version.
 

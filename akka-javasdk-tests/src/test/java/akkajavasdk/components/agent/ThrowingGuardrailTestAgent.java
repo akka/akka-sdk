@@ -20,7 +20,7 @@ public class ThrowingGuardrailTestAgent extends Agent {
         .onFailure(
             cause -> {
               return switch (cause) {
-                case Guardrail.GuardrailException e ->
+                case Guardrail.GuardrailFailedException e ->
                     new SomeResponse(e.getMessage(), String.valueOf(e.getCause()));
                 case RuntimeException e -> throw e;
                 default -> throw new RuntimeException(cause);

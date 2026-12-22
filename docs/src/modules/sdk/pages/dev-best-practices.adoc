@@ -133,9 +133,9 @@ NOTE: Consumers, Views, Workflows and Entities are single writers for a given en
 Some updates are inherently not idempotent. A good example might be calculating and storing some value in a View based on the series of events. Processing a single event twice will corrupt the result.
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-counter-brokers/src/main/java/counter/application/CounterByValueView.java[CounterByValueView.java]
+.{sample-base-url}/event-sourced-counter-brokers/src/main/java/counter/application/CountersView.java[CountersView.java]
 ----
-include::example$event-sourced-counter-brokers/src/main/java/counter/application/CounterByValueView.java[tag=not-idempotent-update]
+include::example$event-sourced-counter-brokers/src/main/java/counter/application/CountersView.java[tag=not-idempotent-update]
 ----
 <1> Handling `ValueIncreased` is not idempotent.
 <2> Handling `ValueMultiplied` is not idempotent.
@@ -152,12 +152,12 @@ include::example$event-sourced-counter-brokers/src/main/java/counter/domain/Coun
 ----
 <1> `ValueMultiplied` event contains not only delta information under `multiplier` field but also pre-calculated `updatedValue` of the counter.
 
-The updated version of the `CounterByValueUpdater` can be again idempotent.
+The updated version of the `CountersUpdater` can be again idempotent.
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-counter-brokers/src/main/java/counter/application/CounterByValueViewEnrichment.java[CounterByValueViewEnrichment.java]
+.{sample-base-url}/event-sourced-counter-brokers/src/main/java/counter/application/CountersFromEnrichedEventsView.java[CountersFromEnrichedEventsView.java]
 ----
-include::example$event-sourced-counter-brokers/src/main/java/counter/application/CounterByValueViewEnrichment.java[tag=events-enrichment]
+include::example$event-sourced-counter-brokers/src/main/java/counter/application/CountersFromEnrichedEventsView.java[tag=events-enrichment]
 ----
 <1> Using pre-calculated `currentValue` from the event.
 
@@ -179,7 +179,7 @@ For cases when events enrichment is not possible or not desired, a sequence numb
 
 NOTE: A monotonically increased sequence number is available only when consuming updates from Akka components like Event Sourced Entity, Key Value Entity, or another Akka service. The sequence number is *not globally unique*, but unique per entity instance.
 
-NOTE: Akka View component has a built-in support for sequence number tracking. {sample-base-url}/event-sourced-counter-brokers/src/test/java/counter/application/CounterByValueViewTest.java[CounterByValueViewTest] demonstrates how it can be verified.
+NOTE: Akka View component has a built-in support for sequence number tracking. {sample-base-url}/event-sourced-counter-brokers/src/test/java/counter/application/CountersViewTest.java[CountersViewTest] demonstrates how it can be verified.
 
 Assume the goal is to populate a view storage outside the Akka ecosystem. To focus on the deduplication aspect, the following snippet shows the in-memory implementation of the `CounterStore`.
 

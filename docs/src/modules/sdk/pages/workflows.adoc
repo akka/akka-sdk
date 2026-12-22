@@ -173,6 +173,8 @@ You can still handle read requests to the workflow until it has been completely 
 
 It is best to not reuse the same workflow id after deletion, but if that happens after the workflow has been completely removed it will be instantiated as a completely new workflow without any knowledge of previous state.
 
+A workflow keeps the events of all its steps until it is deleted. Design each workflow to reach an end. For work that repeats on a schedule, start a new workflow for each run, as described in xref:timed-actions.adoc#_recurring_schedules[Recurring schedules with a Timed Action].
+
 == Terminating workflow
 
 A running workflow can be terminated from the outside by calling `terminate` directly on the component client. Once
@@ -249,6 +251,7 @@ include::example$transfer-workflow-compensation/src/main/java/com/example/transf
 <1> Pauses the Workflow execution.
 <2> Specifies a pause duration and a timeout handler. The timeout handler should return `Effect<Done>`.
 
+A command handler can store new input while the workflow is paused with `effects().updateState(newState).noTransition().thenReply(reply)`. The workflow stays paused and keeps its pause timeout and timeout handler. A workflow that is not paused rejects the state update with an error. A pause timeout handler must return another transition.
 
 CAUTION: Exposing additional mutational methods from the Workflow implementation should be done with special caution.
 Accepting a call to such a method should only be possible when the Workflow is in the expected state. If the workflow

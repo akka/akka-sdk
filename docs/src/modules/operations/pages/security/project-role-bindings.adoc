@@ -1,15 +1,15 @@
 = Project role bindings
 :page-aliases: operations:projects/manage-project-access.adoc
-:page-summary: A project role binding grants a built-in project role to a user, group or service in one project.
+:page-summary: A project role binding grants a built-in project role, or a custom role of the owning organization, to a user, group or service in one project.
 :page-when-to-use: When you give users or services access to a single project.
 :page-related: operations:security/index.adoc, operations:security/organization-role-bindings.adoc, operations:security/custom-roles.adoc
 :page-persona: operator-platform, builder-developer
 
 include::ROOT:partial$include.adoc[]
 
-A project role binding grants a built-in project role in one project to a principal. The project roles are `admin`, `developer`, `viewer` and `backoffice`. The xref:reference:rbac/roles.adoc[Roles] reference lists their permissions.
+A project role binding grants a role in one project to a principal. The role is one of the built-in project roles (`admin`, `developer`, `viewer` or `backoffice`) or a xref:operations:security/custom-roles.adoc[custom role] of the organization that owns the project. The xref:reference:rbac/roles.adoc[Roles] reference lists the permissions of the built-in roles.
 
-Project role bindings only accept built-in roles. To grant a xref:operations:security/custom-roles.adoc[custom role] on a project, create an xref:operations:security/organization-role-bindings.adoc[organization role binding] to a custom role that lists the project.
+A project role binding to a custom role only grants the permissions of the role that apply to the project. See <<bind-a-custom-role>>.
 
 [cols="1,3"]
 |===
@@ -55,6 +55,8 @@ f3e1ad17-d7be-4432-9ab6-edd475c3aa44   admin       John Smith <john.smith@exampl
 311e3752-30f9-43f4-99ef-6cbb4c5f14f3   developer   Jane Citizen <jane.citizen@example.com>  true
 ----
 
+Custom roles show with the suffix `(custom)`.
+
 == Grant a role
 
 You can invite a user by email, or add a role binding directly.
@@ -68,6 +70,9 @@ akka roles invitations invite-user <email address> --role <role>
 
 The user receives an email to join the project. When the user accepts, Akka creates the role binding.
 
+An invitation grants a built-in project role. To grant a custom role, add the role binding directly.
+
+[#add-a-role-binding-directly]
 === Add a role binding directly
 
 If the user is already a member of the project, or the project belongs to an organization and the user belongs to that organization, you can add the role binding without an invitation.
@@ -113,6 +118,36 @@ akka roles add-binding --identity-provider <provider id> \
 ----
 
 Use `--workload-identity-claim <claim name>=<claim value>` instead of `--workload-identity-subject` to identify the workload by another claim. Add `--identity-provider-org <organization name or id>` if the provider belongs to a different organization than the project. See xref:operations:security/organization-role-bindings.adoc#add-a-role-binding-for-a-workload-identity[Add a role binding for a workload identity] for the options.
+
+[#bind-a-custom-role]
+== Bind a custom role in a project
+
+To grant a xref:operations:security/custom-roles.adoc[custom role] in the project, use `--custom-role` with the id of the role instead of `--role`. Specify exactly one of `--role` and `--custom-role`.
+
+[source,command window]
+----
+akka roles add-binding --email <email address> --custom-role <custom role id>
+----
+
+All the principal options in <<add-a-role-binding-directly>> work with `--custom-role`. To list the custom roles that you can bind, run `akka organizations roles list --organization <organization name>`.
+
+The custom role must belong to the organization that owns the project. You can not bind a custom role of another organization, or bind a custom role in a project that is not owned by an organization.
+
+A project role binding to a custom role only grants some of the permissions of the role:
+
+* Resource scopes still apply. The binding only grants the permissions of the rules whose `resources` include this project. A rule that lists only other projects, or only regions, grants nothing through this binding.
+* The binding only grants permissions that are granted on projects. It does not grant organization permissions or region permissions, even if the role includes them.
+
+[IMPORTANT]
+====
+If no rule of the custom role includes the project, the binding has no effect. For example, a binding in project B to a custom role whose rules all list `projects/<project-a-id>` grants no permissions, in project B or in project A.
+====
+
+See xref:operations:security/custom-roles.adoc#custom-roles-in-project-role-bindings[Custom roles in project role bindings] for details.
+
+Changes to custom roles and their role bindings are eventually consistent, so a new binding can take some time to take effect.
+
+Project descriptors only support built-in roles. `akka project export` leaves out role bindings to custom roles, and `akka project apply` does not change them. See xref:reference:descriptors/project-descriptor.adoc#rolebindings[RoleBindings].
 
 == Delete a role binding
 

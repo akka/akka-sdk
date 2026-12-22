@@ -195,9 +195,9 @@ xref:consuming-producing.adoc#_starting_from_snapshot[] can be used for service-
 The consuming side can be a Consumer or a View, annotated with `@Consume.FromServiceStream` with a `service` identifying the publishing service, and the `id` of the stream to subscribe to.
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-customer-registry-subscriber/src/main/java/customer/application/CustomersByNameView.java[CustomersByNameView.java]
+.{sample-base-url}/event-sourced-customer-registry-subscriber/src/main/java/customer/application/CustomersView.java[CustomersView.java]
 ----
-include::example$event-sourced-customer-registry-subscriber/src/main/java/customer/application/CustomersByNameView.java[tag=view]
+include::example$event-sourced-customer-registry-subscriber/src/main/java/customer/application/CustomersView.java[tag=view]
 ----
 <1> Annotate the Table Updater with `@Consume.FromServiceStream` to subscribe to an event stream from another Akka service.
 <2> The name of the Akka service publishing the event stream.
@@ -468,16 +468,16 @@ In a service that consumes another service's stream via `@Consume.FromServiceStr
 The https://github.com/akka/akka-sdk/tree/main/samples/event-sourced-customer-registry-subscriber[`event-sourced-customer-registry-subscriber`, window="new"] sample consumes the `customer_events` stream produced by `customer-registry` (see xref:#s2s-eventing[]). Its integration test mocks that upstream stream:
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersByNameViewIntegrationTest.java[CustomersByNameViewIntegrationTest.java]
+.{sample-base-url}/event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersViewIntegrationTest.java[CustomersViewIntegrationTest.java]
 ----
-include::example$event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersByNameViewIntegrationTest.java[tags=eventing-config]
+include::example$event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersViewIntegrationTest.java[tags=eventing-config]
 ----
 <1> Mock the upstream stream by service and stream id — matches the values in the consumer's `@Consume.FromServiceStream` annotation.
 
 [source,java,indent=0]
-.{sample-base-url}/event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersByNameViewIntegrationTest.java[CustomersByNameViewIntegrationTest.java]
+.{sample-base-url}/event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersViewIntegrationTest.java[CustomersViewIntegrationTest.java]
 ----
-include::example$event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersByNameViewIntegrationTest.java[tags=class]
+include::example$event-sourced-customer-registry-subscriber/src/test/java/customer/api/CustomersViewIntegrationTest.java[tags=class]
 ----
 <1> Register the mocked stream in the `TestKit` settings.
 <2> Retrieve an `IncomingMessages` handle for that stream.
@@ -553,8 +553,15 @@ Compare `messageContext().selfRegion()` with the configured region to decide whe
 You can also use this approach for messages from topics or another service's event stream.
 Check that the source delivers events to the designated region.
 
-Changing the configured region does not automatically replay events already acknowledged and skipped there.
-Define how you will recover unfinished actions when the designated region fails.
+`messageContext().downedRegions()` returns the regions that are marked down, as the current region knows them.
+You can use it to move processing to another region when the designated region is marked down.
+How you choose that region, and how you move processing back when the designated region is brought up, depend on your application.
+An operator sends the `down-region` and `bring-up-region` commands to each region separately, as xref:operations:regions/setup.adoc#_downing_of_region_for_disaster_recovery[Downing of region for disaster recovery] and xref:operations:regions/setup.adoc#_bring_up_region_for_disaster_recovery[Bring up region for disaster recovery] describe.
+The set that `downedRegions()` returns in a region changes when that region gets the command.
+While the regions do not agree, two regions can process the same event, or no region processes it.
+
+Moving processing to another region, by changing the configured region or when the designated region is marked down, does not replay the events that the new region already acknowledged and skipped.
+Define how you will recover unfinished actions when the designated region fails, and how you will find the events that no region processed.
 During a transition, calls started in the previous region can still complete. Keep external actions idempotent to handle overlapping attempts and duplicate delivery.
 
 ==== Processing with a shared destination

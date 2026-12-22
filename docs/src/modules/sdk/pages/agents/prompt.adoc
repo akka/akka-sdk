@@ -71,7 +71,7 @@ The same pattern works for PDFs using `PdfUrlMessageContent.create(bucket, key)`
 [#custom-content-loading]
 === Custom content loading
 
-Some AI models are able to fetch images or PDF from publicly accessible URLs. When you need to load content from authenticated endpoints, private storage systems, or custom sources, you can implement a custom `ContentLoader`.
+Without a `ContentLoader`, the service or the model provider fetches a URL as described in xref:sdk:agents/prompt.adoc#media-url[Images and PDFs given by URL]. When you need to load content from authenticated endpoints, private storage systems, or custom sources, you can implement a custom `ContentLoader`.
 
 The `ContentLoader` interface provides a single `load` method that receives a `LoadableMessageContent`. Use pattern matching to handle each content type, fetch the data, and return it along with the appropriate MIME type:
 
@@ -111,7 +111,7 @@ include::example$doc-snippets/src/main/java/com/example/application/ActivityAgen
 ----
 <1> Define the system message prompt template key.
 
-In addition to the prompt template key you can optionally add parameters to `systemMessageFromTemplate`. Those will be used to format the template with `java.util.Formatter`.
+In addition to the prompt template key you can optionally add parameters to `systemMessageFromTemplate`. Those will be used to format the template with `java.util.Formatter`. Without parameters, the agent sends the template to the model as written, and a `%` in it needs no escape.
 
 Prompts are stored in the `PromptTemplate` xref:event-sourced-entities.adoc[Event Sourced Entity]. This is a built-in entity, automatically registered at runtime if there are any Agent components in the service. To initialize the prompt or get the current value you can use component client the same way as for any other entity.
 
