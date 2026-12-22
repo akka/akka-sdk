@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import akka.Done;
+import akka.actor.testkit.typed.LoggingEvent;
 import akka.actor.testkit.typed.javadsl.LoggingTestKit;
 import akka.javasdk.CommandException;
 import akka.javasdk.testkit.TestKitSupport;
@@ -1011,12 +1012,15 @@ public class WorkflowTest extends TestKitSupport {
   @Test
   public void failWhenWorkflowTimeoutSettingCallingOtherWorkflowStep() {
 
-    LoggingTestKit.error(
-            "Workflow"
-                + " [akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep]"
-                + " settings refers to step [counterStep] from another class"
-                + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
-                + " allowed.")
+    var expectedCause =
+        "Workflow"
+            + " [akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep]"
+            + " settings refers to step [counterStep] from another class"
+            + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
+            + " allowed.";
+
+    LoggingTestKit.error("configuration failed")
+        .withCustom(event -> hasCauseMessage(event, expectedCause))
         .expect(
             testKit.getActorSystem(),
             () ->
@@ -1029,12 +1033,15 @@ public class WorkflowTest extends TestKitSupport {
   @Test
   public void failWhenWorkflowStepSettingCallingOtherWorkflowStep() {
 
-    LoggingTestKit.error(
-            "Workflow"
-                + " [akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep]"
-                + " settings refers to step [counterStep] from another class"
-                + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
-                + " allowed.")
+    var expectedCause =
+        "Workflow"
+            + " [akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep]"
+            + " settings refers to step [counterStep] from another class"
+            + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
+            + " allowed.";
+
+    LoggingTestKit.error("configuration failed")
+        .withCustom(event -> hasCauseMessage(event, expectedCause))
         .expect(
             testKit.getActorSystem(),
             () ->
@@ -1042,6 +1049,10 @@ public class WorkflowTest extends TestKitSupport {
                     .forWorkflow(randomId())
                     .method(WorkflowSettingCallingOtherWorkflowStep::start)
                     .invokeAsync());
+  }
+
+  private static boolean hasCauseMessage(LoggingEvent event, String expected) {
+    return event.getThrowable().map(cause -> expected.equals(cause.getMessage())).orElse(false);
   }
 
   @Test
