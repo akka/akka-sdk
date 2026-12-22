@@ -475,7 +475,7 @@ Configures the project's OpenID Connect (OIDC) group-to-role mappings. Only one 
 |Field   |Type              |Description
 
 |*group* |string _required_ |The OIDC group name from your identity provider. Must be a simple group name, not a full resource path.
-|*role*  |string _required_ |The Akka project role to assign. Valid values: `admin`, `developer`, `viewer`, `backoffice`.
+|*role*  |string _required_ |The Akka project role to assign. Valid values: `admin`, `developer`, `viewer`, `backoffice`. Custom roles are not supported. `akka project export` leaves out role bindings to xref:operations:security/custom-roles.adoc[custom roles], and `akka project apply` does not change them.
 |===
 
 Example:
