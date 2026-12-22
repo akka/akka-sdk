@@ -150,6 +150,9 @@ object WorkflowEffects {
         TransitionalEffectImpl(persistence, DeleteTransition.withReason(reason))
       }
 
+      override def noTransition(): Transitional =
+        TransitionalEffectImpl(persistence, NoTransition)
+
     }
 
     final case class TransitionalEffectImpl[S](persistence: Persistence[S], transition: Transition)
