@@ -6,6 +6,7 @@ package akka.javasdk.agent;
 
 import akka.annotation.DoNotInherit;
 import akka.javasdk.Tracing;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -51,6 +52,13 @@ public non-sealed interface AgentResponseGuardrail extends Guardrail {
      * submit_turn} tool call. It carries no tool requests.
      */
     Message.AiMessage reply();
+
+    /**
+     * The decisions of earlier evaluation points of the same interaction, oldest first. It never
+     * holds decisions of this evaluation point, or of other tool calls of the same model response.
+     * The list is unmodifiable.
+     */
+    List<PriorDecision> priorDecisions();
 
     /**
      * Provides access to tracing for custom application-specific tracing.

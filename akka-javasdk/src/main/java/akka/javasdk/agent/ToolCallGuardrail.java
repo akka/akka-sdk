@@ -8,6 +8,7 @@ import akka.annotation.DoNotInherit;
 import akka.javasdk.Tracing;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -154,6 +155,13 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
 
     /** Where the called tool runs. */
     ToolOrigin origin();
+
+    /**
+     * The decisions of earlier evaluation points of the same interaction, oldest first. It never
+     * holds decisions of this tool call, or of other tool calls of the same model response. The
+     * list is unmodifiable.
+     */
+    List<PriorDecision> priorDecisions();
 
     /**
      * Provides access to tracing for custom application-specific tracing.

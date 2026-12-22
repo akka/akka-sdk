@@ -59,6 +59,12 @@ public non-sealed interface ModelCallGuardrail extends Guardrail {
     List<Message> newMessages();
 
     /**
+     * The decisions of earlier evaluation points of the same interaction, oldest first. It never
+     * holds decisions of this evaluation point. The list is unmodifiable.
+     */
+    List<PriorDecision> priorDecisions();
+
+    /**
      * Provides access to tracing for custom application-specific tracing.
      *
      * <p>Spans started through this are parented to the model call being checked, so work the
