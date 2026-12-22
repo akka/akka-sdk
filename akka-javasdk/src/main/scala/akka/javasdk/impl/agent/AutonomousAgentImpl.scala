@@ -467,6 +467,7 @@ private[impl] final class AutonomousAgentImpl(
       dependencyTaskIds = state.dependencyTaskIds().asScala.toSeq,
       attachments = attachments,
       reassignmentContext = Option(state.reassignmentContext()).map(_.asScala.toSeq).getOrElse(Seq.empty),
+      // FIXME: pass the assignee of the task, see https://github.com/lightbend/akka-runtime/pull/6419
       assignee = None)
   }
 
