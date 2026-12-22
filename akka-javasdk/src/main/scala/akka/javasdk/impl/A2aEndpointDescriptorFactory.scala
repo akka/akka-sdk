@@ -57,7 +57,8 @@ object A2aEndpointDescriptorFactory {
           .getStringClaim("sub")
           .map(subject => s"jwt:${escape(claims.getStringClaim("iss").getOrElse(""))}:${escape(subject)}")
       }
-      .orElse(context.principal.service.map(service => s"service:${escape(service)}"))
+      .orElse(
+        context.principal.callerService.filter(_.local).map(_.service).map(service => s"service:${escape(service)}"))
       .orElse(if (context.principal.source.contains("self")) Some("self") else None)
     // The caller picks the context id, so only a caller with an identity can have a session that lasts.
     val sessionId = callerId match {

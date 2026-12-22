@@ -1885,7 +1885,7 @@ private final class Sdk(
 
       lazy val a2aRequestContext = new A2aRequestContext {
         override def getPrincipals: Principals =
-          PrincipalsImpl(context.principal.source, context.principal.service)
+          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
 
         override def getJwtClaims: JwtClaims =
           context.jwt match {

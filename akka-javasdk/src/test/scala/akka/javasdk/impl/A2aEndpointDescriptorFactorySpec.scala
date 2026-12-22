@@ -18,6 +18,7 @@ import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
 import akka.runtime.sdk.spi.HttpRequestHeaders
 import akka.runtime.sdk.spi.JwtClaims
 import akka.runtime.sdk.spi.RequestPrincipal
+import akka.runtime.sdk.spi.RequestPrincipalService
 import akka.runtime.sdk.spi.SpiSpiffeContext
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
@@ -48,7 +49,8 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     new A2aEndpointConstructionContext {
       override def telemetryContext: Context = Context.root()
       override def openTelemetrySpan: Option[Span] = None
-      override def principal: RequestPrincipal = new RequestPrincipal(source, service)
+      override def principal: RequestPrincipal =
+        new RequestPrincipal(source, service.map(new RequestPrincipalService(_, "my-project", local = true)))
       override def jwt: Option[JwtClaims] = jwtClaims
       override def requestHeaders: HttpRequestHeaders = null
       override def spiffeContext: Option[SpiSpiffeContext] = None

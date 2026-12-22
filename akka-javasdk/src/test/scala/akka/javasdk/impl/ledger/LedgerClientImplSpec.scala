@@ -44,10 +44,6 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
 
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] = unexpected
-    override def getExternalIdRecords(
-        externalId: String,
-        from: Option[Instant],
-        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
     override def getEvaluation(evaluationId: String): Future[SpiLedger.EvaluationRecord] = unexpected
     override def getClassification(classificationId: String): Future[SpiLedger.ClassificationRecord] = unexpected
     override def getEvaluations(
@@ -152,11 +148,6 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
   /** An SPI ledger client that holds no records. */
   private class EmptySpiLedgerClient extends SpiLedgerClient {
-    override def getExternalIdRecords(
-        externalId: String,
-        from: Option[Instant],
-        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = Future.successful(Nil)
-
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] =
       Future.failed(new NoSuchElementException(interactionId))
 
