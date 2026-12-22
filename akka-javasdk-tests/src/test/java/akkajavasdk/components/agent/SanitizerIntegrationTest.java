@@ -147,7 +147,7 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     askScopedAgent("tell me about scopedsecret");
     askOtherAgent("tell me about scopedsecret");
 
-    assertThat(scopedCapture.get()).contains("tell me about ************");
+    assertThat(scopedCapture.get()).contains("tell me about [agent-scoped]");
     assertThat(otherCapture.get()).contains("tell me about scopedsecret");
   }
 
@@ -161,9 +161,9 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     askOtherAgent("tell me about modelsecret");
     askRoleAgent("tell me about modelsecret");
 
-    assertThat(scopedCapture.get()).contains("tell me about ***********");
-    assertThat(otherCapture.get()).contains("tell me about ***********");
-    assertThat(roleCapture.get()).contains("tell me about ***********");
+    assertThat(scopedCapture.get()).contains("tell me about [model-call-only]");
+    assertThat(otherCapture.get()).contains("tell me about [model-call-only]");
+    assertThat(roleCapture.get()).contains("tell me about [model-call-only]");
   }
 
   @Test
@@ -174,7 +174,7 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     askRoleAgent("tell me about rolesecret");
     askOtherAgent("tell me about rolesecret");
 
-    assertThat(roleCapture.get()).contains("tell me about **********");
+    assertThat(roleCapture.get()).contains("tell me about [role-scoped]");
     assertThat(otherCapture.get()).contains("tell me about rolesecret");
   }
 
@@ -193,7 +193,7 @@ public class SanitizerIntegrationTest extends TestKitSupport {
 
     runAutonomousTask(newSessionId(), "look into rolesecret");
 
-    assertThat(captured.get()).contains("look into **********");
+    assertThat(captured.get()).contains("look into [role-scoped]");
   }
 
   private void runAutonomousTask(String agentId, String instructions) {
@@ -227,7 +227,7 @@ public class SanitizerIntegrationTest extends TestKitSupport {
               assertThat(history)
                   .filteredOn(UserMessage.class::isInstance)
                   .map(message -> ((UserMessage) message).text())
-                  .anyMatch(text -> text.contains("look into **********"))
+                  .anyMatch(text -> text.contains("look into [role-scoped]"))
                   .noneMatch(text -> text.contains("rolesecret"));
               assertThat(history).allMatch(SanitizerIntegrationTest::isSanitized);
             });
@@ -270,9 +270,10 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     askScopedAgent("notes for acme, mind modelsecret and toolsecret");
 
     // model-call-only masks the question, tool-result-only leaves it alone
-    assertThat(capturedUserMessage.get()).contains("mind *********** and toolsecret");
+    assertThat(capturedUserMessage.get()).contains("mind [model-call-only] and toolsecret");
     // the runtime sends the tool result to the model too, so both entries mask it
-    assertThat(capturedToolResult.get()).contains("acme: ********** and *********** and");
+    assertThat(capturedToolResult.get())
+        .contains("acme: [tool-result-only] and [model-call-only] and");
   }
 
   @Test
@@ -300,8 +301,8 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     scopedAgentModel.whenMessage(message -> message.contains("anything else")).reply("no");
 
     askScopedAgent(sessionId, "notes for acme, mind modelsecret");
-    assertThat(firstUserMessage.get()).contains("mind ***********");
-    assertThat(firstToolResult.get()).contains("acme: **********");
+    assertThat(firstUserMessage.get()).contains("mind [model-call-only]");
+    assertThat(firstToolResult.get()).contains("acme: [tool-result-only]");
 
     RecordingSanitizer.reset();
     askScopedAgent(sessionId, "anything else?");
@@ -352,7 +353,7 @@ public class SanitizerIntegrationTest extends TestKitSupport {
             messagesOf(
                 scopedAgentRequests.lastRequest(), dev.langchain4j.data.message.UserMessage.class))
         .map(dev.langchain4j.data.message.UserMessage::singleText)
-        .containsExactly("earlier I said ************", "what did I say?");
+        .containsExactly("earlier I said [agent-scoped]", "what did I say?");
     assertThat(RecordingSanitizer.seen()).anyMatch(text -> text.contains("earlier I said"));
   }
 
@@ -463,7 +464,7 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     askOtherAgent("mail me at someone@example.com");
 
     // the group is also selected by an entry that masks log messages, and that one masks no agent
-    assertThat(scopedCapture.get()).contains("mail me at " + "*".repeat(19));
+    assertThat(scopedCapture.get()).contains("mail me at [EMAIL]");
     assertThat(otherCapture.get()).contains("mail me at someone@example.com");
   }
 
@@ -482,13 +483,13 @@ public class SanitizerIntegrationTest extends TestKitSupport {
   @Test
   public void shouldMaskByName() {
     assertThat(getSanitizerClient().sanitize("agent-scoped", "a scopedsecret here"))
-        .isEqualTo("a ************ here");
+        .isEqualTo("a [agent-scoped] here");
     assertThat(getSanitizerClient().sanitize("recording", "a recordedsecret here"))
         .isEqualTo("a [recorded] here");
     assertThat(getSanitizerClient().sanitize("by-name-only", "a clientsecret here"))
-        .isEqualTo("a ************ here");
+        .isEqualTo("a [by-name-only] here");
     assertThat(getSanitizerClient().sanitize("email-in-logs", "mail someone@example.com"))
-        .isEqualTo("mail " + "*".repeat(19));
+        .isEqualTo("mail [EMAIL]");
 
     var async =
         getSanitizerClient()
@@ -610,6 +611,6 @@ public class SanitizerIntegrationTest extends TestKitSupport {
     // The service wide handle has no agent, so it applies an entry that is bound to one.
     var masked = getSanitizer().sanitize("a scopedsecret and a rolesecret");
 
-    assertThat(masked).isEqualTo("a ************ and a **********");
+    assertThat(masked).isEqualTo("a [agent-scoped] and a [role-scoped]");
   }
 }

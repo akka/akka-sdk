@@ -57,7 +57,7 @@ public class LogSanitizerTest extends TestKitSupport {
   public void shouldMaskWithAnEntryThatNamesNoApplicationPoint() {
     var written = write("a sanitizesanitizesanitize in a log message");
 
-    assertThat(written).contains("*".repeat("sanitizesanitizesanitize".length()));
+    assertThat(written).contains("a [sanitized] in a log message");
     assertThat(written).doesNotContain("sanitizesanitizesanitize");
   }
 
@@ -73,7 +73,7 @@ public class LogSanitizerTest extends TestKitSupport {
   public void shouldMaskWithAPredefinedGroupThatAnotherEntryAlsoSelects() {
     var written = write("mail me at someone@example.com");
 
-    assertThat(written).contains("mail me at " + "*".repeat(19));
+    assertThat(written).contains("mail me at [EMAIL]");
   }
 
   @Test
