@@ -416,6 +416,21 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       descriptor.instanceFactory(context()).getTask("t1").failed.futureValue shouldBe an[IllegalStateException]
     }
 
+    "fail when getTask returns a task with another id" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+          new TestA2aEndpoints.RootEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] = Optional.of(workingTask("t2", "ctx-1"))
+          })
+
+      val exception = descriptor.instanceFactory(context()).getTask("t1").failed.futureValue
+      exception shouldBe an[IllegalStateException]
+      exception.getMessage should include(classOf[TestA2aEndpoints.RootEndpoint].getName)
+      exception.getMessage should include("[t1]")
+      exception.getMessage should include("[t2]")
+    }
+
     "have a caller but no context id and no session id in getTask" in {
       val descriptor = A2aEndpointDescriptorFactory(
         classOf[TestA2aEndpoints.RootEndpoint],

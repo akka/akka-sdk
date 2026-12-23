@@ -143,7 +143,13 @@ object A2aEndpointDescriptorFactory {
           if (task == null)
             throw new IllegalStateException(
               s"A2A endpoint [${endpointClass.getName}] returned null from getTask, it must return an Optional")
-          task.toScala.map(toSpiTask)
+
+          task.toScala.map { found =>
+            if (found.taskId() != taskId)
+              throw new IllegalStateException(
+                s"A2A endpoint [${endpointClass.getName}] returned a task with id [${found.taskId()}] from getTask, it must return the task with the requested id [$taskId]")
+            toSpiTask(found)
+          }
         }
       }
 
