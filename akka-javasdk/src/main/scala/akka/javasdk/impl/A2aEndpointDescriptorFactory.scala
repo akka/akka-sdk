@@ -386,9 +386,14 @@ private final class TaskChanges(snapshot: A2aTask) {
   import TaskChanges.endsStream
 
   private var lastStatus = snapshot.status()
+  private var lastStatusMetadata = java.util.Map.of[String, Object]()
   private var secondReadTimestamp = Instant.MIN
-  private var completeArtifacts =
-    snapshot.artifacts().asScala.map(artifact => artifact.artifactId() -> artifact).toMap
+  private var completeArtifacts = snapshot
+    .artifacts()
+    .asScala
+    .map(artifact =>
+      artifact.artifactId() -> new A2aTaskUpdate.ArtifactUpdate(artifact, false, true, java.util.Map.of()))
+    .toMap
 
   /** The changes since the snapshot: the artifacts, then the status. */
   def onSecondRead(task: A2aTask): List[A2aTaskUpdate] = {
@@ -404,15 +409,20 @@ private final class TaskChanges(snapshot: A2aTask) {
     List(update).filter(recordIfNew)
 
   private def recordIfNew(update: A2aTaskUpdate): Boolean = update match {
-    case update: A2aTaskUpdate.StatusUpdate   => recordStatusIfNew(update.status())
+    case update: A2aTaskUpdate.StatusUpdate   => recordStatusIfNew(update)
     case update: A2aTaskUpdate.ArtifactUpdate => recordArtifactIfNew(update)
   }
 
-  private def recordStatusIfNew(status: A2aTask.Status): Boolean = {
+  private def recordStatusIfNew(update: A2aTaskUpdate.StatusUpdate): Boolean = {
+    val status = update.status()
     val outdated = status.timestamp().isBefore(secondReadTimestamp) && !endsStream(status.state())
-    val isNew = status != lastStatus && !outdated
+    val duplicate = status == lastStatus && addsNoMetadata(update.metadata(), lastStatusMetadata)
+    val isNew = !duplicate && !outdated
 
-    if (isNew) lastStatus = status
+    if (isNew) {
+      lastStatus = status
+      lastStatusMetadata = update.metadata()
+    }
     isNew
   }
 
@@ -421,12 +431,20 @@ private final class TaskChanges(snapshot: A2aTask) {
     val complete = !update.append() && update.lastChunk()
 
     if (complete) {
-      val isNew = !completeArtifacts.get(artifact.artifactId()).contains(artifact)
-      completeArtifacts += artifact.artifactId() -> artifact
-      isNew
+      val duplicate = completeArtifacts.get(artifact.artifactId()).exists { last =>
+        artifact == last.artifact() && addsNoMetadata(update.metadata(), last.metadata())
+      }
+
+      if (!duplicate) completeArtifacts += artifact.artifactId() -> update
+      !duplicate
     } else {
       completeArtifacts -= artifact.artifactId()
       true
     }
   }
+
+  private def addsNoMetadata(
+      metadata: java.util.Map[String, Object],
+      lastMetadata: java.util.Map[String, Object]): Boolean =
+    metadata.isEmpty || metadata == lastMetadata
 }

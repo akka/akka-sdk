@@ -766,6 +766,37 @@ class A2aEndpointDescriptorFactorySpec
         "artifact a1: two, complete")
     }
 
+    "send a status again when only its metadata changes" in {
+      val started = status(A2aTask.State.WORKING, "started")
+      val working = task(started)
+      def progress(percent: Int) = new A2aTaskUpdate.StatusUpdate(started, util.Map.of("percent", Int.box(percent)))
+
+      val events = subscribeToKnownTask(Some(working), Some(working))(
+        updatesOf(
+          progress(10),
+          progress(10),
+          progress(20),
+          A2aTaskUpdate.status(started),
+          progress(20),
+          progress(30))).events
+
+      events.runWith(Sink.seq).futureValue.map(_.asInstanceOf[TaskStatusUpdate].metadata) shouldBe
+      Seq(Map("percent" -> 10), Map("percent" -> 20), Map("percent" -> 30))
+    }
+
+    "send a complete artifact again when only its metadata changes" in {
+      val report = artifact("a1", "one")
+      val working = task(status(A2aTask.State.WORKING, "started"), report)
+      def revision(number: Int) =
+        new A2aTaskUpdate.ArtifactUpdate(report, false, true, util.Map.of("revision", Int.box(number)))
+
+      val events = subscribeToKnownTask(Some(working), Some(working))(
+        updatesOf(revision(1), revision(1), A2aTaskUpdate.artifact(report), revision(1), revision(2))).events
+
+      events.runWith(Sink.seq).futureValue.map(_.asInstanceOf[TaskArtifactUpdate].metadata) shouldBe
+      Seq(Map("revision" -> 1), Map("revision" -> 2))
+    }
+
     "not call taskUpdates when the events are cancelled" in {
       val completed = task(status(A2aTask.State.COMPLETED, "done"))
       val called = new AtomicBoolean()
