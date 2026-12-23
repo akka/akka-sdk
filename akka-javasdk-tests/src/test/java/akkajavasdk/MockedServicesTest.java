@@ -76,6 +76,11 @@ public class MockedServicesTest {
     }
 
     @Override
+    public TestGrpcServiceOuterClass.Out aclServiceInProject(TestGrpcServiceOuterClass.In in) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
     public TestGrpcServiceOuterClass.Out aclInheritedDenyCode(TestGrpcServiceOuterClass.In in) {
       throw new UnsupportedOperationException();
     }

@@ -130,7 +130,7 @@
       "method": "addItem",
       "httpMethod": "POST",
       "path": "/shop/items/{id}",
-      "acl": { "allow": [{ "service": "billing" }], "deny": [{ "spiffe": "spiffe://acme.com/blocked/**" }], "denyCode": 404 },
+      "acl": { "allow": [{ "service": "billing" }, { "service": "payments", "project": "payments-project" }], "deny": [{ "spiffe": "spiffe://acme.com/blocked/**" }], "denyCode": 404 },
       "jwt": { "bearerToken": true, "staticClaims": [{ "claim": "role", "values": ["admin", "${SHOP_ROLE}"] }] }
     },
     {

@@ -60,6 +60,20 @@ abstract class AbstractAclAnnotationValidationSpec(val validationMode: Validatio
       assertInvalid("invalid/HttpEndpointAclScopeWithoutService.java", "has 'scope' defined without 'service'")
     }
 
+    "accept @Acl rules with a project" in {
+      assertValid("valid/ValidHttpEndpointWithOtherProjectAcl.java")
+    }
+
+    "reject an @Acl project without service" in {
+      assertInvalid("invalid/HttpEndpointAclProjectWithoutService.java", "has 'project' defined without 'service'")
+    }
+
+    "reject an @Acl project with scope PARENT_PROJECT" in {
+      assertInvalid(
+        "invalid/HttpEndpointAclProjectWithParentProjectScope.java",
+        "cannot have both 'project' and scope PARENT_PROJECT")
+    }
+
     "reject @Acl on a Consumer without @Produce.ServiceStream" in {
       assertInvalid(
         "invalid/AclOnConsumer.java",
