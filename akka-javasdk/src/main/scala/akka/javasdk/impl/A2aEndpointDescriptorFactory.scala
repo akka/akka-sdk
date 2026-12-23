@@ -12,6 +12,7 @@ import java.util.UUID
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.Promise
+import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters._
 
@@ -325,9 +326,13 @@ private object TaskChanges {
   private final case class SecondRead(task: Option[A2aTask]) extends Input
   private final case class Update(update: A2aTaskUpdate) extends Input
 
+  /** How long the updates of a task continue after the second read did not find the task. */
+  private val UpdatesAfterTaskGone = 1.second
+
   /**
    * The changes of a task after `snapshot`. When the source runs, it starts the updates, reads the task again, and
-   * emits the changes that the second read shows. Then it emits the updates that the second read did not cover.
+   * emits the changes that the second read shows. Then it emits the updates that the second read did not cover. When
+   * the second read does not find the task, the source completes after [[UpdatesAfterTaskGone]].
    */
   def source(
       snapshot: A2aTask,
@@ -346,12 +351,18 @@ private object TaskChanges {
           }
           .map(Update(_))
 
-        val secondRead = Source
-          .future(started.future.flatMap(_ => readTask()))
-          .map(SecondRead(_))
+        val secondRead = started.future.flatMap(_ => readTask())
+
+        // emits nothing, and completes only when the task is gone
+        val taskGone = Source.future(secondRead).flatMapConcat {
+          case Some(_) => Source.never[Input]
+          case None    => Source.never[Input].takeWithin(UpdatesAfterTaskGone)
+        }
+
+        val updatesUntilTaskGone = updates.merge(taskGone, eagerComplete = true)
 
         // concat starts the updates before the second read completes
-        secondRead.concat(updates).statefulMapConcat { () =>
+        Source.future(secondRead).map(SecondRead(_)).concat(updatesUntilTaskGone).statefulMapConcat { () =>
           val changes = new TaskChanges(snapshot)
 
           {

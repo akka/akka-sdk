@@ -120,7 +120,7 @@ include::example$a2a-report-generator/src/main/java/com/example/application/Repo
 <2> The next step publishes the report from the saved state.
 <3> The endpoint uses this method to subscribe.
 
-A caller that loses its connection calls `SubscribeToTask` with the task id. It receives the current task and the updates that follow, but not the updates that it missed. Put the results of a task in artifacts and return them from `getTask`. The current task has all its artifacts, but only the latest status message.
+A caller that loses its connection calls `SubscribeToTask` with the task id. It receives the current task and the updates that follow, but not the updates that it missed. Put the results of a task in artifacts and return them from `getTask`. The current task has all its artifacts, but only the latest status message. Return an ended task from `getTask` for some time, so that a caller that reconnects after the end can read the result with `GetTask`.
 
 `A2aTaskUpdate.artifact` creates an update with a complete artifact. To send an artifact in chunks, create an `A2aTaskUpdate.ArtifactUpdate` for each chunk. A caller that subscribes between two chunks can receive a chunk twice or miss it. Send a complete artifact when this matters.
 

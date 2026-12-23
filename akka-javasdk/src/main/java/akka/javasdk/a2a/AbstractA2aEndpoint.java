@@ -92,6 +92,8 @@ public abstract class AbstractA2aEndpoint {
    * <ul>
    *   <li>Send an update only after {@link #getTask} can return it.
    *   <li>End the updates with a terminal status. The stream stays open until then.
+   *   <li>Return an ended task from {@link #getTask} for some time. A caller that subscribes late
+   *       can then read the result.
    *   <li>Send a complete artifact when a repeated or missing chunk matters. A caller that
    *       subscribes between two chunks can receive a chunk twice or miss it.
    * </ul>

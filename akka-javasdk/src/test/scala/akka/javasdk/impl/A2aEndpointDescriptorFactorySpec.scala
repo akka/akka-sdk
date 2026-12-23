@@ -702,11 +702,19 @@ class A2aEndpointDescriptorFactorySpec
       Seq("artifact a2: result, complete", "Completed: done")
     }
 
-    "send only the updates when the task is gone at the second read" in {
+    "send the updates that arrived and end when the task is gone at the second read" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val openUpdates =
+        updatesOf(statusUpdate(A2aTask.State.WORKING, "next", 1), statusUpdate(A2aTask.State.COMPLETED, "done", 2))
+          .concat(JavaSource.never[A2aTaskUpdate])
+
+      eventsOf(Some(working), None)(openUpdates) shouldBe Seq("Working: next", "Completed: done")
+    }
+
+    "end when the task is gone at the second read and no update arrives" in {
       val working = task(status(A2aTask.State.WORKING, "started"))
 
-      eventsOf(Some(working), None)(updatesOf(statusUpdate(A2aTask.State.WORKING, "next", 1))) shouldBe
-      Seq("Working: next")
+      eventsOf(Some(working), None)(JavaSource.never[A2aTaskUpdate]) shouldBe empty
     }
 
     "drop updates that the second read covered" in {
