@@ -1,6 +1,5 @@
 package com.example.transfer.application;
 
-import static akka.Done.done;
 import static com.example.transfer.domain.TransferState.TransferStatus.COMPENSATION_COMPLETED;
 import static com.example.transfer.domain.TransferState.TransferStatus.COMPLETED;
 import static com.example.transfer.domain.TransferState.TransferStatus.DEPOSIT_FAILED;
@@ -12,7 +11,6 @@ import static com.example.transfer.domain.TransferState.TransferStatus.WITHDRAW_
 import static java.time.Duration.ofHours;
 import static java.time.Duration.ofSeconds;
 
-import akka.Done;
 import akka.javasdk.annotations.Component;
 import akka.javasdk.client.ComponentClient;
 import akka.javasdk.workflow.Workflow;
@@ -152,8 +150,14 @@ public class TransferWorkflow extends Workflow<TransferState> {
   private StepEffect waitForAcceptanceStep() {
     return stepEffects()
       .thenPause( // <1>
-        pauseSetting(ofHours(8)).timeoutHandler(TransferWorkflow::acceptanceTimeout) // <2>
+        pauseSetting(ofHours(8)).onTimeout(TransferWorkflow::acceptanceTimeout) // <2>
       );
+  }
+
+  public TimeoutEffect acceptanceTimeout() { // <3>
+    return timeoutEffects()
+      .updateState(currentState().withStatus(TRANSFER_ACCEPTANCE_TIMED_OUT))
+      .thenEnd(); // <4>
   }
 
   // end::pausing[]
@@ -233,20 +237,6 @@ public class TransferWorkflow extends Workflow<TransferState> {
           .withInput(withdrawInput)
           .thenReply("transfer started");
       }
-    }
-  }
-
-  public Effect<Done> acceptanceTimeout() {
-    if (currentState() == null) {
-      return effects().error("transfer not started");
-    } else if (currentState().status() == WAITING_FOR_ACCEPTANCE) {
-      return effects()
-        .updateState(currentState().withStatus(TRANSFER_ACCEPTANCE_TIMED_OUT))
-        .end()
-        .thenReply(done());
-    } else {
-      logger.info("Ignoring acceptance timeout for status: " + currentState().status());
-      return effects().reply(done());
     }
   }
 

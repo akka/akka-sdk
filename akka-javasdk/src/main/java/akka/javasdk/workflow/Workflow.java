@@ -770,7 +770,7 @@ public abstract class Workflow<S> {
      * @deprecated Use {@link #onTimeout(akka.japi.function.Function)} with a handler that returns a
      *     {@link TimeoutEffect}.
      */
-    @Deprecated(since = "3.7.5", forRemoval = true)
+    @Deprecated(since = "3.8.0", forRemoval = true)
     public <W> PauseSettings timeoutHandler(
         akka.japi.function.Function<W, Effect<Done>> timeoutHandler) {
       return new PauseSettings(
@@ -792,7 +792,7 @@ public abstract class Workflow<S> {
      * @deprecated Use {@link #onTimeout(akka.japi.function.Function2, Object)} with a handler that
      *     returns a {@link TimeoutEffect}.
      */
-    @Deprecated(since = "3.7.5", forRemoval = true)
+    @Deprecated(since = "3.8.0", forRemoval = true)
     public <W, I> PauseSettings timeoutHandler(
         akka.japi.function.Function2<W, I, Effect<Done>> timeoutHandler, I input) {
       return new PauseSettings(

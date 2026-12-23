@@ -14,13 +14,15 @@ include::partial$entity-sharding.adoc[]
 == Workflow's Effect API
 
 
-Workflows have two distinct Effect APIs:
+Workflows have three distinct Effect APIs:
 
 * **Effect API**: Used for handling external commands. Methods that are exposed as public command handlers (invoked via the component client) must return an `Effect`. This API allows you to update the workflow state, transition to a step, pause, end, delete, fail, or reply to commands.
 
 * **StepEffect API**: Used for internal workflow steps. Methods that implement workflow steps (typically private) must return a `StepEffect`. This API is similar in spirit to `Effect`, but is specialized for guiding the internal execution and transitions between workflow steps. It provides methods to update state, transition to the next step, pause, end, or delete the workflow.
 
-Workflow is the only component that has both APIs: `Effect` for external commands and `StepEffect` for internal steps. This separation allows workflows to clearly distinguish between external interactions and internal orchestration logic.
+* **TimeoutEffect API**: Used for pause timeout handlers. The method that handles the timeout of a xref:#_pausing_workflow[paused workflow] must return a `TimeoutEffect`. This API provides methods to update state, transition to a step, pause again, end, delete, or fail with an error. It has no reply, because only the pause timer calls the method.
+
+Workflow is the only component that has these three APIs: `Effect` for external commands, `StepEffect` for internal steps, and `TimeoutEffect` for pause timeouts. This separation allows workflows to clearly distinguish between external interactions and internal orchestration logic.
 
 For additional details, refer to xref:concepts:components.adoc#_effects_what_the_component_declares[Effects].
 
@@ -249,7 +251,13 @@ A long-running workflow can be paused while waiting for some additional informat
 include::example$transfer-workflow-compensation/src/main/java/com/example/transfer/application/TransferWorkflow.java[tag=pausing]
 ----
 <1> Pauses the Workflow execution.
-<2> Specifies a pause duration and a timeout handler. The timeout handler should return `Effect<Done>`.
+<2> Specifies a pause duration and a timeout handler.
+<3> The timeout handler is a public method that returns a `TimeoutEffect`. It accepts zero or one parameter. To pass a parameter, use `onTimeout(MyWorkflow::myHandler, input)`.
+<4> Ends the workflow. A `TimeoutEffect` always contains a transition or an error.
+
+Only the pause timer calls the timeout handler. You cannot call it with the component client. Akka ignores the timer if the workflow is no longer in the pause that started it.
+
+If the timeout handler returns `timeoutEffects().error("...")`, the workflow stays paused and Akka calls the handler again later. The number of retries is not limited. To stop waiting, return an effect with a transition, such as `thenEnd()`.
 
 A command handler can store new input while the workflow is paused with `effects().updateState(newState).noTransition().thenReply(reply)`. The workflow stays paused and keeps its pause timeout and timeout handler. A workflow that is not paused rejects the state update with an error. A pause timeout handler must return another transition.
 
