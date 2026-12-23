@@ -213,8 +213,6 @@ A session is a raw conversation corpus. A curation judges raw sessions into a tr
 
 include::inference:partial$aao-inference-notice.adoc[]
 
-include::inference:partial$aao-inference-notice.adoc[]
-
 == See also
 
 * xref:optimize:cli.adoc[]
