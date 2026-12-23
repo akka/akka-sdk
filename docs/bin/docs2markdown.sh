@@ -4,6 +4,7 @@
 # abort script if a command fails
 set -euo pipefail
 
+# The akka-cli rule skips the generated command pages and keeps only their index.
 find target/site \
   -type d -name support -prune -o \
   -type d -name java -prune -o \
