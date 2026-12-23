@@ -25,12 +25,6 @@ public record ReportState(
   }
 
   public ReportState withReport(String newReport) {
-    return new ReportState(
-      topic,
-      contextId,
-      progress,
-      progressedAt,
-      Optional.of(newReport)
-    );
+    return new ReportState(topic, contextId, progress, progressedAt, Optional.of(newReport));
   }
 }

@@ -100,11 +100,7 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
       return new A2aTask(taskId, state.contextId(), status, List.of(), Map.of());
     }
 
-    var status = new A2aTask.Status(
-      A2aTask.State.COMPLETED,
-      List.of(),
-      state.progressedAt()
-    );
+    var status = new A2aTask.Status(A2aTask.State.COMPLETED, List.of(), state.progressedAt());
     var artifact = new A2aTask.Artifact( // <4>
       "report",
       Optional.of("Report"),

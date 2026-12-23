@@ -14,10 +14,10 @@ import akka.javasdk.a2a.A2aTask
 import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Part
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
-import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Task
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskState
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
