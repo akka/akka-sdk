@@ -13,8 +13,9 @@ import java.util.Optional;
 /**
  * The state of a task of an A2A endpoint. The caller reads the current state with the task id.
  *
- * @param contextId the context id of the message that started the task. Another value gives the
- *     caller a different conversation.
+ * @param taskId the id of the task, not blank
+ * @param contextId the context id of the message that started the task, not empty. Another value
+ *     gives the caller a different conversation.
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  */
 public record A2aTask(
@@ -26,8 +27,9 @@ public record A2aTask(
     implements A2aResponse {
 
   public A2aTask {
-    Objects.requireNonNull(taskId, "taskId");
+    requireNotBlank(taskId, "taskId");
     Objects.requireNonNull(contextId, "contextId");
+    if (contextId.isEmpty()) throw new IllegalArgumentException("[contextId] must not be empty");
     Objects.requireNonNull(status, "status");
     Objects.requireNonNull(artifacts, "artifacts");
     Objects.requireNonNull(metadata, "metadata");
@@ -60,13 +62,24 @@ public record A2aTask(
     }
   }
 
-  /** An output of a task. */
+  /**
+   * An output of a task.
+   *
+   * @param artifactId the id of the artifact, not blank
+   * @param parts at least one part
+   */
   public record Artifact(String artifactId, Optional<String> name, List<A2aPart> parts) {
 
     public Artifact {
-      Objects.requireNonNull(artifactId, "artifactId");
+      requireNotBlank(artifactId, "artifactId");
       Objects.requireNonNull(name, "name");
       Objects.requireNonNull(parts, "parts");
+      if (parts.isEmpty()) throw new IllegalArgumentException("[parts] must not be empty");
     }
+  }
+
+  private static void requireNotBlank(String value, String name) {
+    Objects.requireNonNull(value, name);
+    if (value.isBlank()) throw new IllegalArgumentException("[" + name + "] must not be blank");
   }
 }

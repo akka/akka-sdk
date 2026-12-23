@@ -10,6 +10,7 @@ import java.util.Optional
 
 import scala.concurrent.ExecutionContext
 
+import akka.javasdk.a2a.A2aPart
 import akka.javasdk.a2a.A2aTask
 import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
@@ -84,6 +85,11 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
   private def reply(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
     textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue.asInstanceOf[AgentMessage].parts)
+
+  private def workingTask(taskId: String, contextId: String): A2aTask = {
+    val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
+    new A2aTask(taskId, contextId, status, util.List.of(), util.Map.of())
+  }
 
   "The A2A endpoint descriptor factory" should {
 
@@ -434,6 +440,34 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         new A2aTask(null, "ctx-1", status, util.List.of(), util.Map.of())
       }
       exception.getMessage should include("taskId")
+    }
+
+    "reject a task with a blank id" in {
+      val exception = intercept[IllegalArgumentException](workingTask(" ", "ctx-1"))
+      exception.getMessage shouldBe "[taskId] must not be blank"
+    }
+
+    "reject a task with an empty context id" in {
+      val exception = intercept[IllegalArgumentException](workingTask("t1", ""))
+      exception.getMessage shouldBe "[contextId] must not be empty"
+    }
+
+    "accept a task with a context id that has only spaces" in {
+      workingTask("t1", "  ").contextId() shouldBe "  "
+    }
+
+    "reject an artifact with a blank id" in {
+      val exception = intercept[IllegalArgumentException] {
+        new A2aTask.Artifact(" ", Optional.empty(), util.List.of(A2aPart.text("a")))
+      }
+      exception.getMessage shouldBe "[artifactId] must not be blank"
+    }
+
+    "reject an artifact without parts" in {
+      val exception = intercept[IllegalArgumentException] {
+        new A2aTask.Artifact("a1", Optional.empty(), util.List.of())
+      }
+      exception.getMessage shouldBe "[parts] must not be empty"
     }
 
     "reject a task status without a timestamp" in {
