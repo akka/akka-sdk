@@ -5,7 +5,15 @@ import uuid
 import httpx
 from a2a.client import A2ACardResolver, Client, create_client
 from a2a.helpers import get_artifact_text, get_message_text, new_text_message
-from a2a.types import GetTaskRequest, Role, SendMessageRequest, Task, TaskState
+from a2a.types import (
+    Artifact,
+    GetTaskRequest,
+    Role,
+    SendMessageRequest,
+    Task,
+    TaskState,
+    TaskStatus,
+)
 from a2a.utils.constants import INTERRUPTED_TASK_STATES, TERMINAL_TASK_STATES
 from a2a.utils.errors import A2AError, TaskNotFoundError
 
@@ -16,6 +24,24 @@ FAILED_STATES = {
     TaskState.TASK_STATE_CANCELED,
     TaskState.TASK_STATE_REJECTED,
 }
+
+
+def print_status(task_id: str, status: TaskStatus) -> None:
+    line = f"Task {task_id}: {TaskState.Name(status.state)}"
+    text = get_message_text(status.message)
+    print(f"{line}: {text}" if text else line)
+
+
+def print_artifact(artifact: Artifact) -> None:
+    print(f"Artifact {artifact.artifact_id}:")
+    print(get_artifact_text(artifact))
+
+
+def print_task(task: Task) -> None:
+    print_status(task.id, task.status)
+
+    for artifact in task.artifacts:
+        print_artifact(artifact)
 
 
 async def get_unknown_task(client: Client) -> int:
@@ -30,20 +56,15 @@ async def get_unknown_task(client: Client) -> int:
     return 1
 
 
-async def poll_task(client: Client, task: Task) -> int:
-    """Return the exit code of a task after it reaches a final state."""
-    print(f"Task {task.id}: {TaskState.Name(task.status.state)}")
-
-    while task.status.state not in FINAL_STATES:
+async def poll_task(client: Client, task_id: str) -> TaskState:
+    """Return the final state of a task."""
+    while True:
         await asyncio.sleep(1)
-        task = await client.get_task(GetTaskRequest(id=task.id))
-        print(f"Task {task.id}: {TaskState.Name(task.status.state)}")
+        task = await client.get_task(GetTaskRequest(id=task_id))
+        print_task(task)
 
-    for artifact in task.artifacts:
-        print(f"Artifact {artifact.artifact_id}:")
-        print(get_artifact_text(artifact))
-
-    return 1 if task.status.state in FAILED_STATES else 0
+        if task.status.state in FINAL_STATES:
+            return task.status.state
 
 
 async def run(topic: str, card_url: str) -> int:
@@ -53,15 +74,30 @@ async def run(topic: str, card_url: str) -> int:
 
     async with await create_client(card) as client:
         request = SendMessageRequest(message=new_text_message(topic, role=Role.ROLE_USER))
+        task_id = None
+        state = None
 
         async for response in client.send_message(request):
             if response.HasField("task"):
-                return await poll_task(client, response.task)
+                task_id = response.task.id
+                state = response.task.status.state
+                print_task(response.task)
+            elif response.HasField("status_update"):
+                state = response.status_update.status.state
+                print_status(task_id, response.status_update.status)
+            elif response.HasField("artifact_update"):
+                print_artifact(response.artifact_update.artifact)
+            else:
+                print("Message:")
+                print(get_message_text(response.message))
 
-            print("Message:")
-            print(get_message_text(response.message))
+        if task_id is None:
+            return await get_unknown_task(client)
 
-        return await get_unknown_task(client)
+        if state not in FINAL_STATES:
+            state = await poll_task(client, task_id)
+
+        return 1 if state in FAILED_STATES else 0
 
 
 def main() -> int:

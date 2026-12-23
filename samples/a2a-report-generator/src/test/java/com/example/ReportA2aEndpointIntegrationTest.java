@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +28,7 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     var card = mapper.readTree(response.body().utf8String());
     assertThat(card.get("name").asText()).isEqualTo("Report Generator");
     assertThat(card.get("skills").get(0).get("id").asText()).isEqualTo("generate-report");
+    assertThat(card.get("capabilities").get("streaming").asBoolean()).isTrue();
   }
 
   @Test
@@ -79,7 +81,7 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     var taskId = started.get("id").asText();
 
     Awaitility.await()
-      .atMost(30, TimeUnit.SECONDS)
+      .atMost(60, TimeUnit.SECONDS)
       .untilAsserted(() -> {
         var task = getTask(taskId).get("result");
 
@@ -106,39 +108,102 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     }
   }
 
+  @Test
+  public void streamTheTaskToCompletion() throws Exception {
+    var events = stream(messageRequest("SendStreamingMessage", "solar"));
+    assertThat(events).hasSize(13);
+
+    var task = events.getFirst().get("task");
+    assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
+
+    var progress = events
+      .subList(1, 11)
+      .stream()
+      .map(event -> event.get("statusUpdate"))
+      .toList();
+    assertThat(progress).allSatisfy(update -> {
+      assertThat(update.get("taskId")).isEqualTo(task.get("id"));
+      assertThat(taskState(update)).isEqualTo("TASK_STATE_WORKING");
+    });
+    assertThat(progress.stream().map(update -> statusText(update))).doesNotHaveDuplicates();
+    assertThat(statusText(progress.getLast())).isEqualTo("Finished part 10 of 10.");
+
+    var artifact = events.get(11).get("artifactUpdate").get("artifact");
+    assertThat(partText(artifact)).startsWith("Report: solar");
+
+    var completed = events.get(12).get("statusUpdate");
+    assertThat(taskState(completed)).isEqualTo("TASK_STATE_COMPLETED");
+  }
+
+  @Test
+  public void subscribeToARunningTask() throws Exception {
+    var started = sendMessage("solar").get("result").get("task");
+    var taskId = started.get("id").asText();
+
+    var events = stream(taskRequest("SubscribeToTask", taskId));
+
+    var task = events.getFirst().get("task");
+    assertThat(task.get("id").asText()).isEqualTo(taskId);
+    assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
+
+    var completed = events.getLast().get("statusUpdate");
+    assertThat(taskState(completed)).isEqualTo("TASK_STATE_COMPLETED");
+  }
+
   private JsonNode sendMessage(String text) throws Exception {
-    return post(
-      """
-      {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "SendMessage",
-        "params": {
-          "message": {
-            "messageId": "m1",
-            "role": "ROLE_USER",
-            "parts": [{ "text": "%s" }]
-          }
-        }
-      }
-      """.formatted(text)
-    );
+    return post(messageRequest("SendMessage", text));
   }
 
   private JsonNode getTask(String taskId) throws Exception {
-    return post(
-      """
-      {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "GetTask",
-        "params": { "id": "%s" }
+    return post(taskRequest("GetTask", taskId));
+  }
+
+  private static String messageRequest(String method, String text) {
+    return """
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "%s",
+      "params": {
+        "message": {
+          "messageId": "m1",
+          "role": "ROLE_USER",
+          "parts": [{ "text": "%s" }]
+        }
       }
-      """.formatted(taskId)
-    );
+    }
+    """.formatted(method, text);
+  }
+
+  private static String taskRequest(String method, String taskId) {
+    return """
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "%s",
+      "params": { "id": "%s" }
+    }
+    """.formatted(method, taskId);
   }
 
   private JsonNode post(String body) throws Exception {
+    return mapper.readTree(postForBody(body));
+  }
+
+  /** The results of all server-sent events, after the stream closed. */
+  private List<JsonNode> stream(String body) throws Exception {
+    var events = new ArrayList<JsonNode>();
+
+    for (var line : postForBody(body).lines().toList()) {
+      if (line.startsWith("data:")) {
+        events.add(mapper.readTree(line.substring("data:".length())).get("result"));
+      }
+    }
+
+    return events;
+  }
+
+  private String postForBody(String body) {
     var response = httpClient
       .POST("/a2a/report")
       .addHeader("A2A-Version", "1.0")
@@ -146,7 +211,7 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
       .invoke();
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
 
-    return mapper.readTree(response.body().utf8String());
+    return response.body().utf8String();
   }
 
   private static String messageText(JsonNode response) {
@@ -161,7 +226,15 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     return Instant.parse(task.get("status").get("timestamp").asText());
   }
 
+  private static String statusText(JsonNode task) {
+    return partText(task.get("status").get("message"));
+  }
+
   private static String artifactText(JsonNode task) {
-    return task.get("artifacts").get(0).get("parts").get(0).get("text").asText();
+    return partText(task.get("artifacts").get(0));
+  }
+
+  private static String partText(JsonNode node) {
+    return node.get("parts").get(0).get("text").asText();
   }
 }

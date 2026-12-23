@@ -1,6 +1,6 @@
 # A2A report generator
 
-This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task, and the caller polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
+This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task for about 10 seconds and publishes its progress. The caller follows the updates of the task on a stream, or polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
 
 To understand the Akka concepts behind this example, see [Development Process](https://doc.akka.io/concepts/development-process.html) in the documentation.
 
@@ -36,17 +36,41 @@ The service has the agent at `/a2a/report`. Fetch the Agent Card:
 curl http://localhost:9000/a2a/report/.well-known/agent-card.json
 ```
 
+Start a task and follow it with `SendStreamingMessage`:
+
+```shell
+curl -N http://localhost:9000/a2a/report \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "SendStreamingMessage",
+    "params": {
+      "message": {
+        "messageId": "m1",
+        "role": "ROLE_USER",
+        "parts": [{ "text": "solar energy" }]
+      }
+    }
+  }'
+```
+
+The agent sends the task, a status update about every second, the report as an artifact, and the status `TASK_STATE_COMPLETED`. Then the stream closes.
+
+A client that loses its connection calls `SubscribeToTask` with the task id. The agent sends the current task and the remaining updates.
+
 ## Run the Python clients
 
 Run both clients from the `adk-client` folder. Each client takes the topic of the report and the URL of the Agent Card.
 
-`protocol_client.py` uses only `a2a-sdk`. It sends the topic and prints the answer. When the answer is a task, it polls the task until it ends and prints the artifacts. When the answer is a message, for example for a blank topic, it also asks for a task that does not exist and prints the error.
+`protocol_client.py` uses only `a2a-sdk`. It sends the topic and prints the answer. When the answer is a task, it prints each status update and the report as the agent streams them. It polls the task when the agent does not stream, or when the stream ends before the task. When the answer is a message, for example for a blank topic, it also asks for a task that does not exist and prints the error.
 
 ```shell
 uv run protocol_client.py "solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json
 ```
 
-`remote_agent.py` runs a `RemoteA2aAgent` in the `Runner` of the Google Agent Development Kit (ADK). It prints the events of the agent. `RemoteA2aAgent` does not poll tasks. It emits an event with an error message when the answer is a working task, and the client exits with code 1.
+`remote_agent.py` runs a `RemoteA2aAgent` in the `Runner` of the Google Agent Development Kit (ADK). It prints the events of the agent. `RemoteA2aAgent` emits an event for the task, for each status update, and for the report. The last event has no text and marks the completed task.
 
 ```shell
 uv run remote_agent.py "solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json
