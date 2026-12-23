@@ -30,6 +30,7 @@ import akka.runtime.sdk.spi.RequestPrincipalService
 import akka.runtime.sdk.spi.SpiSpiffeContext
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
+import io.opentelemetry.context.ContextKey
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -53,9 +54,10 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
   private def context(
       jwtClaims: Option[JwtClaims] = None,
       service: Option[String] = None,
-      source: Option[String] = None): A2aEndpointConstructionContext =
+      source: Option[String] = None,
+      otelContext: Context = Context.root()): A2aEndpointConstructionContext =
     new A2aEndpointConstructionContext {
-      override def telemetryContext: Context = Context.root()
+      override def telemetryContext: Context = otelContext
       override def openTelemetrySpan: Option[Span] = None
       override def principal: RequestPrincipal =
         new RequestPrincipal(source, service.map(new RequestPrincipalService(_, "my-project", local = true)))
@@ -449,6 +451,23 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       descriptor.instanceFactory(context(service = Some("billing"))).getTask("t1").futureValue shouldBe None
     }
 
+    "run getTask with the telemetry context of the request" in {
+      val requestContext = Context.root().`with`(ContextKey.named[String]("request"), "r1")
+      var contextInGetTask: Option[Context] = None
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+          new TestA2aEndpoints.RootEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] = {
+              contextInGetTask = Some(Context.current())
+              Optional.empty()
+            }
+          })
+
+      descriptor.instanceFactory(context(otelContext = requestContext)).getTask("t1").futureValue shouldBe None
+      contextInGetTask shouldBe Some(requestContext)
+    }
+
     "create a task with the factory and the with methods" in {
       val status = new A2aTask.Status(A2aTask.State.COMPLETED, util.List.of(), Instant.EPOCH)
       val artifacts =
@@ -476,6 +495,11 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       exception.getMessage shouldBe "[taskId] must not be blank"
     }
 
+    "reject a task without a context id" in {
+      val exception = intercept[NullPointerException](workingTask("t1", null))
+      exception.getMessage shouldBe "contextId"
+    }
+
     "reject a task with an empty context id" in {
       val exception = intercept[IllegalArgumentException](workingTask("t1", ""))
       exception.getMessage shouldBe "[contextId] must not be empty"
@@ -483,6 +507,11 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
     "accept a task with a context id that has only spaces" in {
       workingTask("t1", "  ").contextId() shouldBe "  "
+    }
+
+    "reject a task with null artifacts" in {
+      val exception = intercept[NullPointerException](workingTask("t1", "ctx-1").withArtifacts(null))
+      exception.getMessage shouldBe "artifacts"
     }
 
     "reject an artifact with a blank id" in {
