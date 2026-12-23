@@ -52,13 +52,11 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
 
     if (message.text().equals("task")) {
       var task =
-          new A2aTask(
+          A2aTask.of(
               UUID.randomUUID().toString(),
               message.contextId(),
               new A2aTask.Status(
-                  A2aTask.State.WORKING, List.of(A2aPart.text("working on it")), STARTED_AT),
-              List.of(),
-              Map.of());
+                  A2aTask.State.WORKING, List.of(A2aPart.text("working on it")), STARTED_AT));
       tasks.put(task.taskId(), task);
       return task;
     }

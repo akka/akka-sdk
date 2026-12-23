@@ -15,7 +15,6 @@ import com.example.application.ReportWorkflow;
 import com.example.domain.ReportState;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,7 +59,7 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
       .invoke(new ReportWorkflow.StartReport(topic, message.contextId(), startedAt));
 
     var status = new A2aTask.Status(A2aTask.State.WORKING, List.of(), startedAt); // <3>
-    return new A2aTask(taskId, message.contextId(), status, List.of(), Map.of());
+    return A2aTask.of(taskId, message.contextId(), status);
   }
 
   // end::on-message[]
@@ -97,7 +96,7 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
         List.of(A2aPart.text(state.progress())),
         state.progressedAt() // <3>
       );
-      return new A2aTask(taskId, state.contextId(), status, List.of(), Map.of());
+      return A2aTask.of(taskId, state.contextId(), status);
     }
 
     var status = new A2aTask.Status(A2aTask.State.COMPLETED, List.of(), state.progressedAt());
@@ -106,7 +105,7 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
       Optional.of("Report"),
       List.of(A2aPart.text(state.report().get()))
     );
-    return new A2aTask(taskId, state.contextId(), status, List.of(artifact), Map.of());
+    return A2aTask.of(taskId, state.contextId(), status).withArtifacts(List.of(artifact));
   }
   // end::get-task[]
 }

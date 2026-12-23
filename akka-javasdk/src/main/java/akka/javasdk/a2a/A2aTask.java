@@ -35,6 +35,21 @@ public record A2aTask(
     Objects.requireNonNull(metadata, "metadata");
   }
 
+  /** A task without artifacts and metadata. */
+  public static A2aTask of(String taskId, String contextId, Status status) {
+    return new A2aTask(taskId, contextId, status, List.of(), Map.of());
+  }
+
+  /** A copy of this task with the given artifacts. */
+  public A2aTask withArtifacts(List<Artifact> artifacts) {
+    return new A2aTask(taskId, contextId, status, artifacts, metadata);
+  }
+
+  /** A copy of this task with the given metadata. */
+  public A2aTask withMetadata(Map<String, Object> metadata) {
+    return new A2aTask(taskId, contextId, status, artifacts, metadata);
+  }
+
   /** The state of a task. */
   public enum State {
     SUBMITTED,

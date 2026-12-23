@@ -88,7 +88,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
   private def workingTask(taskId: String, contextId: String): A2aTask = {
     val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
-    new A2aTask(taskId, contextId, status, util.List.of(), util.Map.of())
+    A2aTask.of(taskId, contextId, status)
   }
 
   "The A2A endpoint descriptor factory" should {
@@ -392,7 +392,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
           (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
             new TestA2aEndpoints.RootEndpoint {
               override def getTask(taskId: String): Optional[A2aTask] =
-                Optional.of(new A2aTask(taskId, "ctx-1", status, util.List.of(), util.Map.of()))
+                Optional.of(A2aTask.of(taskId, "ctx-1", status))
             })
         val task = descriptor.instanceFactory(context()).getTask("t1").futureValue.get
 
@@ -449,10 +449,24 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       descriptor.instanceFactory(context(service = Some("billing"))).getTask("t1").futureValue shouldBe None
     }
 
+    "create a task with the factory and the with methods" in {
+      val status = new A2aTask.Status(A2aTask.State.COMPLETED, util.List.of(), Instant.EPOCH)
+      val artifacts =
+        util.List.of(new A2aTask.Artifact("a1", Optional.of("report"), util.List.of(A2aPart.text("a"))))
+      val metadata = util.Map.of[String, Object]("k", "v")
+
+      val task = A2aTask.of("t1", "ctx-1", status)
+      task shouldBe new A2aTask("t1", "ctx-1", status, util.List.of(), util.Map.of())
+
+      val fullTask = new A2aTask("t1", "ctx-1", status, artifacts, metadata)
+      task.withArtifacts(artifacts).withMetadata(metadata) shouldBe fullTask
+      task.withMetadata(metadata).withArtifacts(artifacts) shouldBe fullTask
+    }
+
     "reject a task without an id" in {
       val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
       val exception = intercept[NullPointerException] {
-        new A2aTask(null, "ctx-1", status, util.List.of(), util.Map.of())
+        A2aTask.of(null, "ctx-1", status)
       }
       exception.getMessage should include("taskId")
     }
