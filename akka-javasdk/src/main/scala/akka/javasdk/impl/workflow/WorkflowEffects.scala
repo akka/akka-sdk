@@ -138,7 +138,7 @@ object WorkflowEffects {
         TransitionalEffectImpl(
           persistence,
           PauseTransition(
-            None,
+            pauseSettings.reason().toScala,
             Some(
               WorkflowEffects
                 .PauseSettings(pauseSettings.timeout().toScala, toTimeoutHandler(pauseSettings.timeoutHandler())))))
@@ -213,7 +213,7 @@ object WorkflowEffects {
       TransitionalEffectImpl(
         persistence,
         PauseTransition(
-          None,
+          pauseSettings.reason().toScala,
           Some(
             WorkflowEffects
               .PauseSettings(pauseSettings.timeout().toScala, toTimeoutHandler(pauseSettings.timeoutHandler())))))
@@ -324,7 +324,7 @@ object WorkflowEffects {
       WorkflowStepEffectImpl(
         persistence,
         PauseTransition(
-          None,
+          pauseSettings.reason().toScala,
           Some(
             WorkflowEffects
               .PauseSettings(pauseSettings.timeout().toScala, toTimeoutHandler(pauseSettings.timeoutHandler())))))
