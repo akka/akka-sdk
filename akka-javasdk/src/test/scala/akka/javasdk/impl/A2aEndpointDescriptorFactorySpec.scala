@@ -7,20 +7,36 @@ package akka.javasdk.impl
 import java.time.Instant
 import java.util
 import java.util.Optional
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.concurrent.ExecutionContext
+import scala.jdk.CollectionConverters._
+import scala.jdk.OptionConverters._
 
+import akka.NotUsed
+import akka.actor.testkit.typed.scaladsl.LogCapturing
+import akka.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import akka.javasdk.a2a.A2aPart
 import akka.javasdk.a2a.A2aTask
+import akka.javasdk.a2a.A2aTaskUpdate
+import akka.javasdk.a2a.AbstractA2aEndpoint
 import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.CurrentTask
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Part
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.SubscribeToTaskResponse
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.SubscribeToTaskResponse.TaskEnded
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.SubscribeToTaskResponse.TaskStream
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Task
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskArtifactUpdate
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskEvent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskState
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskStatusUpdate
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
 import akka.runtime.sdk.spi.HttpRequestHeaders
@@ -28,14 +44,20 @@ import akka.runtime.sdk.spi.JwtClaims
 import akka.runtime.sdk.spi.RequestPrincipal
 import akka.runtime.sdk.spi.RequestPrincipalService
 import akka.runtime.sdk.spi.SpiSpiffeContext
+import akka.stream.javadsl.{ Source => JavaSource }
+import akka.stream.scaladsl.Keep
+import akka.stream.scaladsl.Sink
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
 import io.opentelemetry.context.ContextKey
-import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.wordspec.AnyWordSpec
+import org.scalatest.wordspec.AnyWordSpecLike
 
-class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with ScalaFutures {
+class A2aEndpointDescriptorFactorySpec
+    extends ScalaTestWithActorTestKit
+    with AnyWordSpecLike
+    with Matchers
+    with LogCapturing {
 
   private implicit val ec: ExecutionContext = ExecutionContext.parasitic
 
@@ -91,6 +113,62 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
   private def workingTask(taskId: String, contextId: String): A2aTask = {
     val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
     A2aTask.of(taskId, contextId, status)
+  }
+
+  private val StartedAt = Instant.parse("2026-01-02T03:04:05Z")
+
+  private def status(state: A2aTask.State, text: String, seconds: Long = 0): A2aTask.Status =
+    new A2aTask.Status(state, util.List.of(A2aPart.text(text)), StartedAt.plusSeconds(seconds))
+
+  private def statusUpdate(state: A2aTask.State, text: String, seconds: Long): A2aTaskUpdate =
+    A2aTaskUpdate.status(status(state, text, seconds))
+
+  private def artifact(id: String, text: String): A2aTask.Artifact =
+    new A2aTask.Artifact(id, Optional.of("report"), util.List.of(A2aPart.text(text)))
+
+  private def task(status: A2aTask.Status, artifacts: A2aTask.Artifact*): A2aTask =
+    new A2aTask("t1", "ctx-1", status, artifacts.asJava, util.Map.of())
+
+  private def updatesOf(updates: A2aTaskUpdate*): JavaSource[A2aTaskUpdate, NotUsed] =
+    JavaSource.from(updates.asJava)
+
+  private def streamingDescriptor(
+      read: () => Optional[A2aTask],
+      updates: () => JavaSource[A2aTaskUpdate, NotUsed]): A2aEndpointDescriptor =
+    A2aEndpointDescriptorFactory(
+      classOf[TestA2aEndpoints.StreamingEndpoint],
+      (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+        new TestA2aEndpoints.StreamingEndpoint {
+          override def getTask(taskId: String): Optional[A2aTask] = read()
+          override def taskUpdates(taskId: String): JavaSource[A2aTaskUpdate, NotUsed] = updates()
+        })
+
+  /** Subscribes to a task of an endpoint that returns `reads` from the calls of getTask, in order. */
+  private def subscribe(reads: Option[A2aTask]*)(
+      updates: => JavaSource[A2aTaskUpdate, NotUsed]): SubscribeToTaskResponse = {
+    val remainingReads = reads.iterator
+    streamingDescriptor(() => remainingReads.next().toJava, () => updates)
+      .instanceFactory(context())
+      .subscribeToTask("t1")
+      .futureValue
+  }
+
+  private def subscribeToRunningTask(reads: Option[A2aTask]*)(
+      updates: => JavaSource[A2aTaskUpdate, NotUsed]): TaskStream =
+    subscribe(reads: _*)(updates).asInstanceOf[TaskStream]
+
+  private def eventsOf(reads: Option[A2aTask]*)(updates: => JavaSource[A2aTaskUpdate, NotUsed]): Seq[String] =
+    subscribeToRunningTask(reads: _*)(updates).events.runWith(Sink.seq).futureValue.map(summary)
+
+  private def summary(event: TaskEvent): String = event match {
+    case current: CurrentTask =>
+      val artifacts = current.task.artifacts.map(artifact => s", artifact ${artifact.id}").mkString
+      s"task ${current.task.status.state}: ${textOf(current.task.status.messageParts)}$artifacts"
+    case update: TaskStatusUpdate =>
+      s"${update.status.state}: ${textOf(update.status.messageParts)}"
+    case update: TaskArtifactUpdate =>
+      val kind = if (!update.append && update.lastChunk) "complete" else "chunk"
+      s"artifact ${update.artifact.id}: ${textOf(update.artifact.parts)}, $kind"
   }
 
   "The A2A endpoint descriptor factory" should {
@@ -533,6 +611,220 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), null)
       }
       exception.getMessage should include("timestamp")
+    }
+  }
+
+  "A subscription to a task" should {
+
+    "be listed in the card of an endpoint with task updates" in {
+      def streaming[T <: AbstractA2aEndpoint](endpointClass: Class[T]): Boolean =
+        A2aEndpointDescriptorFactory(
+          endpointClass,
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            endpointClass.getConstructor().newInstance()).card.streaming
+
+      streaming(classOf[TestA2aEndpoints.StreamingEndpoint]) shouldBe true
+      streaming(classOf[TestA2aEndpoints.InheritedStreamingEndpoint]) shouldBe true
+      streaming(classOf[TestA2aEndpoints.TaskEndpoint]) shouldBe false
+    }
+
+    "not be supported without task updates" in {
+      taskDescriptor.instanceFactory(context()).subscribeToTask("t1").futureValue shouldBe
+      SubscribeToTaskResponse.NotSupported
+    }
+
+    "not find an unknown task" in {
+      subscribe(None)(updatesOf()) shouldBe SubscribeToTaskResponse.NotFound
+    }
+
+    "fail when getTask returns null" in {
+      val failure = streamingDescriptor(() => null, () => updatesOf())
+        .instanceFactory(context())
+        .subscribeToTask("t1")
+        .failed
+        .futureValue
+
+      failure shouldBe an[IllegalStateException]
+    }
+
+    "convert the task and its updates" in {
+      val working = task(status(A2aTask.State.WORKING, "started"), artifact("a1", "known"))
+      val chunk = new A2aTaskUpdate.ArtifactUpdate(artifact("a2", "chunk"), true, false, util.Map.of("k", "artifact"))
+      val completed =
+        new A2aTaskUpdate.StatusUpdate(status(A2aTask.State.COMPLETED, "done", 1), util.Map.of("k", "status"))
+
+      val stream = subscribeToRunningTask(Some(working), Some(working))(updatesOf(chunk, completed))
+      val events = stream.events.runWith(Sink.seq).futureValue
+      events should have size 3
+
+      val currentTask = events.head.asInstanceOf[CurrentTask].task
+      (currentTask.id, currentTask.contextId) shouldBe (("t1", "ctx-1"))
+      currentTask.status.state shouldBe TaskState.Working
+      textOf(currentTask.artifacts.head.parts) shouldBe "known"
+
+      val artifactUpdate = events(1).asInstanceOf[TaskArtifactUpdate]
+      (artifactUpdate.artifact.id, artifactUpdate.artifact.name) shouldBe (("a2", Some("report")))
+      textOf(artifactUpdate.artifact.parts) shouldBe "chunk"
+      (artifactUpdate.append, artifactUpdate.lastChunk) shouldBe ((true, false))
+      artifactUpdate.metadata shouldBe Map("k" -> "artifact")
+
+      val statusUpdate = events(2).asInstanceOf[TaskStatusUpdate]
+      statusUpdate.status.state shouldBe TaskState.Completed
+      textOf(statusUpdate.status.messageParts) shouldBe "done"
+      statusUpdate.status.timestamp shouldBe StartedAt.plusSeconds(1)
+      statusUpdate.metadata shouldBe Map("k" -> "status")
+    }
+
+    "start the updates before it reads the current task" in {
+      val calls = new ConcurrentLinkedQueue[String]()
+      val working = task(status(A2aTask.State.WORKING, "started"))
+
+      val descriptor = streamingDescriptor(
+        () => {
+          calls.add("getTask")
+          Optional.of(working)
+        },
+        () =>
+          updatesOf().mapMaterializedValue { materialized =>
+            calls.add("updates started")
+            materialized
+          })
+      val stream =
+        descriptor.instanceFactory(context()).subscribeToTask("t1").futureValue.asInstanceOf[TaskStream]
+      stream.events.runWith(Sink.seq).futureValue.map(summary) shouldBe Seq("task Working: started")
+
+      calls.asScala.toSeq shouldBe Seq("getTask", "updates started", "getTask")
+    }
+
+    "give an ended task without a stream" in {
+      val endStates =
+        Seq(A2aTask.State.COMPLETED, A2aTask.State.FAILED, A2aTask.State.CANCELED, A2aTask.State.REJECTED)
+
+      endStates.foreach { state =>
+        withClue(s"$state: ") {
+          val ended = subscribe(Some(task(status(state, "end"))))(updatesOf()).asInstanceOf[TaskEnded]
+          textOf(ended.task.status.messageParts) shouldBe "end"
+        }
+      }
+    }
+
+    "stream a task that waits for the caller" in {
+      val waitingStates = Map(
+        A2aTask.State.INPUT_REQUIRED -> TaskState.InputRequired,
+        A2aTask.State.AUTH_REQUIRED -> TaskState.AuthRequired)
+
+      waitingStates.foreach { case (state, expectedState) =>
+        withClue(s"$state: ") {
+          val waiting = task(status(state, "waiting"))
+
+          eventsOf(Some(waiting), Some(waiting))(updatesOf(statusUpdate(A2aTask.State.WORKING, "next", 1))) shouldBe
+          Seq(s"task $expectedState: waiting", "Working: next")
+        }
+      }
+    }
+
+    "send the task as it is after the updates started" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val completed = task(status(A2aTask.State.COMPLETED, "done", 1), artifact("a1", "result"))
+
+      val events = subscribeToRunningTask(Some(working), Some(completed))(JavaSource.never[A2aTaskUpdate]).events
+
+      summary(events.runWith(Sink.head).futureValue) shouldBe "task Completed: done, artifact a1"
+    }
+
+    "send all updates in order, also those that the task contains" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val changed = task(status(A2aTask.State.WORKING, "half", 5), artifact("a1", "result"))
+
+      eventsOf(Some(working), Some(changed))(
+        updatesOf(
+          statusUpdate(A2aTask.State.WORKING, "older", 3),
+          A2aTaskUpdate.artifact(artifact("a1", "result")),
+          statusUpdate(A2aTask.State.WORKING, "half", 5),
+          statusUpdate(A2aTask.State.WORKING, "next", 6))) shouldBe
+      Seq(
+        "task Working: half, artifact a1",
+        "Working: older",
+        "artifact a1: result, complete",
+        "Working: half",
+        "Working: next")
+    }
+
+    "end without an event when the task is gone after the updates started" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val openUpdates =
+        updatesOf(statusUpdate(A2aTask.State.WORKING, "next", 1)).concat(JavaSource.never[A2aTaskUpdate])
+
+      eventsOf(Some(working), None)(openUpdates) shouldBe empty
+    }
+
+    "not call taskUpdates when the events are cancelled" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val called = new AtomicBoolean()
+
+      val events = subscribeToRunningTask(Some(working)) {
+        called.set(true)
+        updatesOf()
+      }.events
+      events.watchTermination()(Keep.right).to(Sink.cancelled).run().futureValue
+
+      called.get() shouldBe false
+    }
+
+    "fail the events when taskUpdates returns null" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val failure =
+        subscribeToRunningTask(Some(working), Some(working))(null).events.runWith(Sink.ignore).failed.futureValue
+
+      failure shouldBe an[IllegalStateException]
+      failure.getMessage should include(classOf[TestA2aEndpoints.StreamingEndpoint].getName)
+    }
+
+    "fail the events when taskUpdates or its source fails" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      def failure(updates: => JavaSource[A2aTaskUpdate, NotUsed]): Throwable =
+        subscribeToRunningTask(Some(working), Some(working))(updates).events.runWith(Sink.ignore).failed.futureValue
+
+      failure(throw new IllegalArgumentException("thrown")).getMessage shouldBe "thrown"
+      failure(JavaSource.failed(new IllegalArgumentException("failed"))).getMessage shouldBe "failed"
+    }
+
+    "have a caller but no context id and no session id in taskUpdates" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.StreamingEndpoint],
+        (_: A2aEndpointConstructionContext, call: A2aEndpointDescriptorFactory.CallContext) => {
+          val endpoint = new TestA2aEndpoints.StreamingEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] =
+              Optional.of(task(status(A2aTask.State.WORKING, "started")))
+
+            override def taskUpdates(taskId: String): JavaSource[A2aTaskUpdate, NotUsed] = {
+              requestContext().callerId() shouldBe Optional.of("service:billing")
+              intercept[IllegalStateException](requestContext().contextId())
+              intercept[IllegalStateException](requestContext().sessionId())
+              updatesOf(statusUpdate(A2aTask.State.COMPLETED, "done", 1))
+            }
+          }
+          endpoint._internalSetRequestContext(new TestRequestContext(call))
+          endpoint
+        })
+      val stream = descriptor
+        .instanceFactory(context(service = Some("billing")))
+        .subscribeToTask("t1")
+        .futureValue
+        .asInstanceOf[TaskStream]
+
+      stream.events.runWith(Sink.seq).futureValue.map(summary) shouldBe
+      Seq("task Working: started", "Completed: done")
+    }
+
+    "reject null in an update" in {
+      val working = status(A2aTask.State.WORKING, "started")
+      def nullField(create: => Any): String = intercept[NullPointerException](create).getMessage
+
+      nullField(A2aTaskUpdate.status(null)) shouldBe "status"
+      nullField(new A2aTaskUpdate.StatusUpdate(working, null)) shouldBe "metadata"
+      nullField(A2aTaskUpdate.artifact(null)) shouldBe "artifact"
+      nullField(new A2aTaskUpdate.ArtifactUpdate(artifact("a1", "one"), false, true, null)) shouldBe "metadata"
     }
   }
 }

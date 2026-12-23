@@ -68,7 +68,7 @@ public record A2aPart(
     /**
      * Content of a kind that this version of the SDK does not know. It can arrive from a runtime
      * that supports a newer version of the protocol. Handle it in a {@code default} branch, and do
-     * not send it in an agent message or a task.
+     * not send it in an agent message, a task, or a task update.
      *
      * @param kind the name of the kind of content
      */

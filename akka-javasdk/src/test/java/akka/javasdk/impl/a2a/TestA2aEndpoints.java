@@ -4,16 +4,19 @@
 
 package akka.javasdk.impl.a2a;
 
+import akka.NotUsed;
 import akka.javasdk.a2a.A2aAgentMessage;
 import akka.javasdk.a2a.A2aPart;
 import akka.javasdk.a2a.A2aResponse;
 import akka.javasdk.a2a.A2aTask;
+import akka.javasdk.a2a.A2aTaskUpdate;
 import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.JWT;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
+import akka.stream.javadsl.Source;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +87,25 @@ public class TestA2aEndpoints {
           Map.of("k", "v"));
     }
   }
+
+  @A2aEndpoint(name = "Streaming", description = "Streams task updates", version = "1.0.0")
+  public static class StreamingEndpoint extends AbstractA2aEndpoint {
+    @Override
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
+    }
+
+    @Override
+    public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
+      return Source.empty();
+    }
+  }
+
+  @A2aEndpoint(
+      name = "Inherited streaming",
+      description = "Inherits the task updates of its superclass",
+      version = "1.0.0")
+  public static class InheritedStreamingEndpoint extends StreamingEndpoint {}
 
   @A2aEndpoint(
       name = "Duplicate skills",
