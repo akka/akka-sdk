@@ -61,10 +61,11 @@ private[impl] object JwtDescriptorFactory {
 
     jwtAnnotation.map { ann =>
       val spiStaticClaims = ann.staticClaims().flatMap(createStaticClaim)
+      val culprit = method.getOrElse(className).toString
       new RuntimeJWT(
         validate = ann.validate().contains(JwtMethodMode.BEARER_TOKEN),
         bearerTokenIssuers =
-          ann.bearerTokenIssuers().toSeq.map(issuer => extractEnvVars(issuer, "bearer token issuer")),
+          ann.bearerTokenIssuers().toSeq.map(issuer => extractEnvVars(issuer, culprit, "bearer token issuer")),
         claims = spiStaticClaims.toSet)
     }
   }

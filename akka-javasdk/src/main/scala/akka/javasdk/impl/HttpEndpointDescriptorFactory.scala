@@ -9,6 +9,7 @@ import java.lang.reflect.Method
 import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
+import scala.util.matching.Regex
 
 import akka.annotation.InternalApi
 import akka.http.javadsl.model.HttpEntity
@@ -106,7 +107,7 @@ private[javasdk] object HttpEndpointDescriptorFactory {
             pathExpression = path,
             userMethod = method,
             methodOptions = new MethodOptions(
-              deriveAclOptions(Option(method.getAnnotation(classOf[Acl]))),
+              deriveAclOptions(Option(method.getAnnotation(classOf[Acl])), method.toString),
               deriveJWTOptions(
                 Option(method.getAnnotation(classOf[JWT])),
                 endpointClass.getCanonicalName,
@@ -121,7 +122,7 @@ private[javasdk] object HttpEndpointDescriptorFactory {
       instanceFactory = instanceFactory,
       methods = methods,
       componentOptions = new ComponentOptions(
-        deriveAclOptions(Option(endpointClass.getAnnotation(classOf[Acl]))),
+        deriveAclOptions(Option(endpointClass.getAnnotation(classOf[Acl])), endpointClass.getName),
         deriveJWTOptions(Option(endpointClass.getAnnotation(classOf[JWT])), endpointClass.getCanonicalName)),
       implementationClassName = endpointClass.getName,
       objectMapper = Some(JsonSupport.getObjectMapper))
@@ -152,18 +153,24 @@ private[javasdk] object HttpEndpointDescriptorFactory {
     new HttpEndpointMethodSpec(parameters, requestBody)
   }
 
-  private[impl] def extractEnvVars(claimValueContent: String, claimRef: String): String = {
-    val pattern = """\$\{([A-Z_][A-Z0-9_]*)\}""".r
+  private val EnvVarPattern = """\$\{([A-Za-z_][A-Za-z0-9_]*)\}""".r
 
-    pattern.replaceAllIn(
-      claimValueContent,
+  private[impl] def extractEnvVars(value: String, ref: String, kind: String = "claim"): String = {
+    // A placeholder that is not a valid env var name would stay in the text and never match, so reject it.
+    if (EnvVarPattern.replaceAllIn(value, "").contains("${"))
+      throw new IllegalArgumentException(
+        s"Invalid env var placeholder in $kind [$value] in [$ref]. " +
+        "Use ${NAME}, where NAME has letters, digits and underscores, and does not start with a digit.")
+
+    EnvVarPattern.replaceAllIn(
+      value,
       matched => {
         val varName = matched.group(1)
         Try(sys.env(varName)) match {
-          case Success(varValue) => varValue
+          case Success(varValue) => Regex.quoteReplacement(varValue)
           case Failure(ex) =>
             throw new IllegalArgumentException(
-              s"[${ex.getMessage}] env var is missing but it is used in claim [$claimValueContent] in [$claimRef].")
+              s"[${ex.getMessage}] env var is missing but it is used in $kind [$value] in [$ref].")
         }
       })
   }
