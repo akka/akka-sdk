@@ -6,18 +6,22 @@ package akka.javasdk.impl
 
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.UUID
 
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters._
 
+import akka.NotUsed
 import akka.annotation.InternalApi
 import akka.javasdk.a2a.A2aAgentMessage
 import akka.javasdk.a2a.A2aPart
 import akka.javasdk.a2a.A2aResponse
 import akka.javasdk.a2a.A2aTask
+import akka.javasdk.a2a.A2aTaskUpdate
 import akka.javasdk.a2a.A2aUserMessage
 import akka.javasdk.a2a.AbstractA2aEndpoint
 import akka.javasdk.annotations.Acl
@@ -37,14 +41,19 @@ import akka.runtime.sdk.spi.A2aEndpointDescriptor.Provider
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Response
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Skill
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.SubscribeToTaskResponse
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Task
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskArtifactUpdate
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskEvent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskState
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskStatus
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskStatusUpdate
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UserMessage
 import akka.runtime.sdk.spi.A2aEndpointHandler
 import akka.runtime.sdk.spi.ComponentOptions
+import akka.stream.scaladsl.Source
 
 /**
  * INTERNAL API
@@ -55,10 +64,10 @@ object A2aEndpointDescriptorFactory {
   /** What the SDK derives from the call for the request context of the endpoint. */
   final case class CallContext(callerId: Option[String], contextId: Option[String], sessionId: Option[String]) {
     def requireContextId(): String =
-      contextId.getOrElse(throw new IllegalStateException("The context id is not available from getTask."))
+      contextId.getOrElse(throw new IllegalStateException("The context id is only available from onMessage."))
 
     def requireSessionId(): String =
-      sessionId.getOrElse(throw new IllegalStateException("The session id is not available from getTask."))
+      sessionId.getOrElse(throw new IllegalStateException("The session id is only available from onMessage."))
   }
 
   def callContext(context: A2aEndpointConstructionContext, contextId: Option[String]): CallContext = {
@@ -135,21 +144,49 @@ object A2aEndpointDescriptorFactory {
         }
       }
 
-    def readTask(context: A2aEndpointConstructionContext, taskId: String): Future[Option[Task]] =
-      Future {
-        val call = callContext(context, None)
-        Telemetry.withCurrentContext(Option(context.telemetryContext)) {
-          val task = instanceFactory(context, call).getTask(taskId)
-          if (task == null)
-            throw new IllegalStateException(
-              s"A2A endpoint [${endpointClass.getName}] returned null from getTask, it must return an Optional")
+    val streaming =
+      endpointClass.getMethod("taskUpdates", classOf[String]).getDeclaringClass != classOf[AbstractA2aEndpoint]
 
-          task.toScala.map { found =>
-            if (found.taskId() != taskId)
-              throw new IllegalStateException(
-                s"A2A endpoint [${endpointClass.getName}] returned a task with id [${found.taskId()}] from getTask, it must return the task with the requested id [$taskId]")
-            toSpiTask(found)
-          }
+    def run[R](context: A2aEndpointConstructionContext)(userCode: => R): Future[R] =
+      Future(Telemetry.withCurrentContext(Option(context.telemetryContext))(userCode))
+
+    def taskEndpoint(context: A2aEndpointConstructionContext): T =
+      instanceFactory(context, callContext(context, None))
+
+    def readTask(endpoint: T, taskId: String): Option[A2aTask] = {
+      val task = endpoint.getTask(taskId)
+      if (task == null)
+        throw new IllegalStateException(
+          s"A2A endpoint [${endpointClass.getName}] returned null from getTask, it must return an Optional")
+
+      task.toScala.map { found =>
+        if (found.taskId() != taskId)
+          throw new IllegalStateException(
+            s"A2A endpoint [${endpointClass.getName}] returned a task with id [${found.taskId()}] from getTask, it must return the task with the requested id [$taskId]")
+        found
+      }
+    }
+
+    def taskUpdates(endpoint: T, taskId: String): Source[A2aTaskUpdate, NotUsed] = {
+      val updates = endpoint.taskUpdates(taskId)
+      if (updates == null)
+        throw new IllegalStateException(
+          s"A2A endpoint [${endpointClass.getName}] returned null from taskUpdates, it must return a Source")
+      updates.asScala
+    }
+
+    def subscribe(context: A2aEndpointConstructionContext, taskId: String): Future[SubscribeToTaskResponse] =
+      run(context) {
+        val endpoint = taskEndpoint(context)
+        readTask(endpoint, taskId) match {
+          case Some(task) =>
+            val changes = TaskChanges.source(
+              task,
+              taskUpdates = () => run(context)(taskUpdates(endpoint, taskId)),
+              readTask = () => run(context)(readTask(endpoint, taskId)))
+            new SubscribeToTaskResponse.Subscribed(toSpiTask(task), changes.map(toSpiTaskEvent))
+          case None =>
+            SubscribeToTaskResponse.NotFound
         }
       }
 
@@ -159,12 +196,17 @@ object A2aEndpointDescriptorFactory {
       componentOptions = new ComponentOptions(
         deriveAclOptions(Option(endpointClass.getAnnotation(classOf[Acl]))),
         deriveJWTOptions(Option(endpointClass.getAnnotation(classOf[JWT])), endpointClass.getCanonicalName)),
-      card = new Card(annotation.name(), annotation.description(), annotation.version(), provider, skills),
+      card = new Card(annotation.name(), annotation.description(), annotation.version(), provider, skills, streaming),
       instanceFactory = context =>
         new A2aEndpointHandler {
           override def sendMessage(message: UserMessage): Future[Response] = handle(context, message)
 
-          override def getTask(taskId: String): Future[Option[Task]] = readTask(context, taskId)
+          override def getTask(taskId: String): Future[Option[Task]] =
+            run(context)(readTask(taskEndpoint(context), taskId).map(toSpiTask))
+
+          override def subscribeToTask(taskId: String): Future[SubscribeToTaskResponse] =
+            if (streaming) subscribe(context, taskId)
+            else Future.successful(SubscribeToTaskResponse.NotSupported)
         },
       provided = false)
   }
@@ -228,6 +270,17 @@ object A2aEndpointDescriptorFactory {
       task.artifacts().asScala.toSeq.map(toSpiArtifact),
       toScalaMap(task.metadata()))
 
+  private def toSpiTaskEvent(update: A2aTaskUpdate): TaskEvent = update match {
+    case status: A2aTaskUpdate.StatusUpdate =>
+      new TaskStatusUpdate(toSpiStatus(status.status()), toScalaMap(status.metadata()))
+    case artifact: A2aTaskUpdate.ArtifactUpdate =>
+      new TaskArtifactUpdate(
+        toSpiArtifact(artifact.artifact()),
+        artifact.append(),
+        artifact.lastChunk(),
+        toScalaMap(artifact.metadata()))
+  }
+
   private def toSpiStatus(status: A2aTask.Status): TaskStatus =
     new TaskStatus(toSpiState(status.state()), toSpiParts(status.message()), status.timestamp())
 
@@ -255,12 +308,114 @@ object A2aEndpointDescriptorFactory {
       case url: A2aPart.Content.Url   => new UrlContent(url.url())
       case raw: A2aPart.Content.Raw   => new RawContent(raw.base64())
       case _: A2aPart.Content.Unknown =>
-        throw new IllegalArgumentException("A2aPart.Content.Unknown cannot be used in an agent message or a task")
+        throw new IllegalArgumentException(
+          "A2aPart.Content.Unknown cannot be used in an agent message, a task, or a task update")
     }
     new A2aEndpointDescriptor.Part(
       content,
       part.mediaType().toScala,
       part.filename().toScala,
       toScalaMap(part.metadata()))
+  }
+}
+
+private object TaskChanges {
+
+  private sealed trait Input
+  private final case class SecondRead(task: Option[A2aTask]) extends Input
+  private final case class Update(update: A2aTaskUpdate) extends Input
+
+  /**
+   * The changes of a task after `snapshot`. When the source runs, it starts the updates, reads the task again, and
+   * emits the changes that the second read shows. Then it emits the updates that the second read did not cover.
+   */
+  def source(
+      snapshot: A2aTask,
+      taskUpdates: () => Future[Source[A2aTaskUpdate, NotUsed]],
+      readTask: () => Future[Option[A2aTask]])(implicit
+      executionContext: ExecutionContext): Source[A2aTaskUpdate, NotUsed] =
+    Source
+      .lazySource { () =>
+        val started = Promise[NotUsed]()
+
+        val updates = Source
+          .futureSource(taskUpdates())
+          .mapMaterializedValue { materialized =>
+            started.completeWith(materialized)
+            NotUsed
+          }
+          .map(Update(_))
+
+        val secondRead = Source
+          .future(started.future.flatMap(_ => readTask()))
+          .map(SecondRead(_))
+
+        // concat starts the updates before the second read completes
+        secondRead.concat(updates).statefulMapConcat { () =>
+          val changes = new TaskChanges(snapshot)
+
+          {
+            case SecondRead(task) => task.toList.flatMap(changes.onSecondRead)
+            case Update(update)   => changes.onUpdate(update)
+          }
+        }
+      }
+      .mapMaterializedValue(_ => NotUsed)
+
+  /** True for a terminal state, and for a state that waits for the caller. */
+  private def endsStream(state: A2aTask.State): Boolean = state match {
+    case A2aTask.State.COMPLETED | A2aTask.State.FAILED | A2aTask.State.CANCELED | A2aTask.State.REJECTED => true
+    case A2aTask.State.INPUT_REQUIRED | A2aTask.State.AUTH_REQUIRED                                       => true
+    case A2aTask.State.SUBMITTED | A2aTask.State.WORKING                                                  => false
+  }
+}
+
+/** Tracks what the caller knows about a task, starting from `snapshot`. */
+private final class TaskChanges(snapshot: A2aTask) {
+  import TaskChanges.endsStream
+
+  private var lastStatus = snapshot.status()
+  private var secondReadTimestamp = Instant.MIN
+  private var completeArtifacts =
+    snapshot.artifacts().asScala.map(artifact => artifact.artifactId() -> artifact).toMap
+
+  /** The changes since the snapshot: the artifacts, then the status. */
+  def onSecondRead(task: A2aTask): List[A2aTaskUpdate] = {
+    val artifacts = task.artifacts().asScala.toList.map(A2aTaskUpdate.artifact)
+    val changes = (artifacts :+ A2aTaskUpdate.status(task.status())).filter(recordIfNew)
+
+    secondReadTimestamp = task.status().timestamp()
+    changes
+  }
+
+  /** The update, or nothing when the caller already has it. */
+  def onUpdate(update: A2aTaskUpdate): List[A2aTaskUpdate] =
+    List(update).filter(recordIfNew)
+
+  private def recordIfNew(update: A2aTaskUpdate): Boolean = update match {
+    case update: A2aTaskUpdate.StatusUpdate   => recordStatusIfNew(update.status())
+    case update: A2aTaskUpdate.ArtifactUpdate => recordArtifactIfNew(update)
+  }
+
+  private def recordStatusIfNew(status: A2aTask.Status): Boolean = {
+    val outdated = status.timestamp().isBefore(secondReadTimestamp) && !endsStream(status.state())
+    val isNew = status != lastStatus && !outdated
+
+    if (isNew) lastStatus = status
+    isNew
+  }
+
+  private def recordArtifactIfNew(update: A2aTaskUpdate.ArtifactUpdate): Boolean = {
+    val artifact = update.artifact()
+    val complete = !update.append() && update.lastChunk()
+
+    if (complete) {
+      val isNew = !completeArtifacts.get(artifact.artifactId()).contains(artifact)
+      completeArtifacts += artifact.artifactId() -> artifact
+      isNew
+    } else {
+      completeArtifacts -= artifact.artifactId()
+      true
+    }
   }
 }
