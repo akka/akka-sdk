@@ -94,7 +94,6 @@ object WorkflowEffects {
         UnaryCommandHandler(handler.handler())
       case handler: OneArgCommandHandler =>
         BinaryCommandHandler(handler.handler(), handler.input())
-      // FIXME: the router and component discovery do not support timeout handlers yet (phase 2)
       case handler: NoArgTimeoutHandler =>
         UnaryCommandHandler(handler.handler())
       case handler: OneArgTimeoutHandler =>

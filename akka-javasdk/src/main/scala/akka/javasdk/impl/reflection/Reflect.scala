@@ -221,6 +221,11 @@ private[impl] object Reflect {
     !method.isSynthetic
   }
 
+  /** True for command handlers and for pause timeout handlers. */
+  def isWorkflowCommandHandlerCandidate(method: Method): Boolean =
+    isCommandHandlerCandidate[Workflow.Effect[_]](method) ||
+    isCommandHandlerCandidate[Workflow.TimeoutEffect](method)
+
   def getReturnClass[T](declaringClass: Class[_], method: Method): Class[T] =
     getReturnType(declaringClass, method) match {
       case clazz: Class[?]      => clazz.asInstanceOf[Class[T]]
@@ -228,7 +233,11 @@ private[impl] object Reflect {
     }
 
   def getReturnType(declaringClass: Class[_], method: Method): Type =
-    if (isAction(declaringClass) || isEntity(declaringClass) || isWorkflow(declaringClass) || isAgent(declaringClass)) {
+    if (method.getReturnType == classOf[Workflow.TimeoutEffect]) {
+      // a timeout handler always replies with Done
+      classOf[Done]
+    } else if (isAction(declaringClass) || isEntity(declaringClass) || isWorkflow(declaringClass) || isAgent(
+        declaringClass)) {
       // here we are expecting a wrapper in the form of an Effect
       method.getGenericReturnType.asInstanceOf[ParameterizedType].getActualTypeArguments.head
     } else {
@@ -433,7 +442,7 @@ private[impl] object Reflect {
   }
 
   def protoCommandHandlerInputOutputForWorkflow(workflowClass: Class[_ <: Workflow[_]]): Seq[Descriptors.Descriptor] = {
-    val methods = workflowClass.getMethods.filter(isCommandHandlerCandidate[Workflow.Effect[_]])
+    val methods = workflowClass.getMethods.filter(isWorkflowCommandHandlerCandidate)
     descriptorsForCommandHandlerInputOutput(methods)
   }
 

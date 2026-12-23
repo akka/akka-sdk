@@ -605,7 +605,7 @@ public abstract class Workflow<S> {
    * The effect returned by a pause timeout handler. It either moves the workflow out of the pause
    * that timed out, or fails with an error.
    *
-   * <p>Only the pause timer calls a method that returns this effect.
+   * <p>The handler must be a public method. Only the pause timer calls it.
    *
    * @see PauseSettingsBuilder#onTimeout(akka.japi.function.Function)
    */

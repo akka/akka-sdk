@@ -16,6 +16,9 @@ import java.util.List;
 /** Contains validation logic specific to Workflow components. */
 public class WorkflowValidations {
 
+  private static final String STEP_EFFECT_TYPE = "akka.javasdk.workflow.Workflow.StepEffect";
+  private static final String TIMEOUT_EFFECT_TYPE = "akka.javasdk.workflow.Workflow.TimeoutEffect";
+
   /**
    * Validates a Workflow component.
    *
@@ -26,8 +29,6 @@ public class WorkflowValidations {
     if (!typeDef.extendsType("akka.javasdk.workflow.Workflow")) {
       return Validation.Valid.instance();
     }
-
-    String stepEffectType = "akka.javasdk.workflow.Workflow.StepEffect";
 
     String[] strictlyPublicEffectTypes = {
       "akka.javasdk.workflow.Workflow.Effect", "akka.javasdk.workflow.Workflow.ReadOnlyEffect"
@@ -42,32 +43,37 @@ public class WorkflowValidations {
         // users can still have private methods with arity > 1
         .combine(
             strictlyPublicCommandHandlerArityShouldBeZeroOrOne(typeDef, strictlyPublicEffectTypes))
+        // pause timeout handlers must be public
+        // users can still have private methods with arity > 1
+        .combine(strictlyPublicCommandHandlerArityShouldBeZeroOrOne(typeDef, TIMEOUT_EFFECT_TYPE))
         // method returning StepEffect can be private and therefore must comply with arity rule
-        .combine(commandHandlerArityShouldBeZeroOrOne(typeDef, stepEffectType))
+        .combine(commandHandlerArityShouldBeZeroOrOne(typeDef, STEP_EFFECT_TYPE))
         .combine(
-            // we should not validate on StepEffect and on private
-            // if functionToolMustNotBeOnStepEffect returns Invalid, we can stop
-            functionToolMustNotBeOnStepEffect(typeDef)
+            // we should not validate on StepEffect or TimeoutEffect and on private
+            // if functionToolMustNotBeOnStepOrTimeoutEffect returns Invalid, we can stop
+            functionToolMustNotBeOnStepOrTimeoutEffect(typeDef)
                 .or(functionToolMustNotBeOnNonPublicMethods(typeDef)));
   }
 
   /**
-   * Validates that @FunctionTool is not used on StepEffect methods.
+   * Validates that @FunctionTool is not used on StepEffect or TimeoutEffect methods.
    *
    * @param typeDef the Workflow class to validate
    * @return a Validation result indicating success or failure
    */
-  private static Validation functionToolMustNotBeOnStepEffect(TypeDef typeDef) {
+  private static Validation functionToolMustNotBeOnStepOrTimeoutEffect(TypeDef typeDef) {
     List<String> errors = new ArrayList<>();
 
     for (MethodDef method : typeDef.getMethods()) {
-      String returnTypeName = method.getReturnType().getQualifiedName();
-      if (returnTypeName.startsWith("akka.javasdk.workflow.Workflow.StepEffect")) {
+      String returnTypeName = method.getReturnType().getRawQualifiedName();
+      if (returnTypeName.equals(STEP_EFFECT_TYPE) || returnTypeName.equals(TIMEOUT_EFFECT_TYPE)) {
         if (method.hasAnnotation("akka.javasdk.annotations.FunctionTool")) {
           errors.add(
               Validations.errorMessage(
                   method,
-                  "Workflow methods annotated with @FunctionTool cannot return StepEffect. Only"
+                  "Workflow methods annotated with @FunctionTool cannot return "
+                      + returnTypeName.substring(returnTypeName.lastIndexOf('.') + 1)
+                      + ". Only"
                       + " methods returning Effect or ReadOnlyEffect can be annotated with"
                       + " @FunctionTool."));
         }

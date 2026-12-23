@@ -33,6 +33,7 @@ import akkajavasdk.components.workflowentities.WorkflowCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowWithDefaultRecoverStrategy;
+import akkajavasdk.components.workflowentities.WorkflowWithPauseTimeout;
 import akkajavasdk.components.workflowentities.WorkflowWithPausedStateUpdate;
 import akkajavasdk.components.workflowentities.WorkflowWithRecoverStrategy;
 import akkajavasdk.components.workflowentities.WorkflowWithStepTimeout;
@@ -786,6 +787,77 @@ public class WorkflowTest extends TestKitSupport {
               assertThat(state.value()).isEqualTo(1234);
               assertThat(state.finished()).isTrue();
             });
+  }
+
+  private void assertStateAfterPauseTimeout(
+      WorkflowWithPauseTimeout.Scenario scenario, String expectedState) {
+    var workflowId = randomId();
+
+    componentClient
+        .forWorkflow(workflowId)
+        .method(WorkflowWithPauseTimeout::start)
+        .invoke(scenario);
+
+    Awaitility.await()
+        .ignoreExceptions()
+        .atMost(20, TimeUnit.of(SECONDS))
+        .untilAsserted(
+            () -> {
+              var state =
+                  componentClient
+                      .forWorkflow(workflowId)
+                      .method(WorkflowWithPauseTimeout::get)
+                      .invoke();
+
+              assertThat(state).isEqualTo(expectedState);
+            });
+  }
+
+  @Test
+  public void shouldEndOnPauseTimeout() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.END, "ended");
+  }
+
+  @Test
+  public void shouldTransitionToStepOnPauseTimeout() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.STEP, "ended by step");
+  }
+
+  @Test
+  public void shouldDeleteOnPauseTimeout() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.DELETE, "deleted");
+  }
+
+  @Test
+  public void shouldPauseAgainOnPauseTimeout() {
+    assertStateAfterPauseTimeout(
+        WorkflowWithPauseTimeout.Scenario.PAUSE_AGAIN, "ended by second timeout");
+  }
+
+  @Test
+  public void shouldPassInputToPauseTimeoutHandler() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.INPUT, "input");
+  }
+
+  @Test
+  public void shouldRetryPauseTimeoutHandlerAfterError() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.ERROR, "ended after 2 calls");
+  }
+
+  @Test
+  public void failWhenPauseTimeoutHandlerIsNotPublic() {
+    var exc =
+        Assertions.assertThrows(
+            CorrelatedRuntimeException.class,
+            () ->
+                componentClient
+                    .forWorkflow(randomId())
+                    .method(WorkflowWithPauseTimeout::start)
+                    .invoke(WorkflowWithPauseTimeout.Scenario.NOT_PUBLIC));
+
+    assertThat(exc.getMessage())
+        .contains("Pause timeout handler [notPublicOnTimeout]")
+        .contains("must be public");
   }
 
   @Test

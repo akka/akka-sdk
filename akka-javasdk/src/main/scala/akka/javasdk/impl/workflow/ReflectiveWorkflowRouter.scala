@@ -4,12 +4,16 @@
 
 package akka.javasdk.impl.workflow
 
+import java.lang.reflect.Modifier
+
 import scala.annotation.nowarn
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 
+import akka.Done
 import akka.actor.typed.ActorSystem
 import akka.annotation.InternalApi
+import akka.javasdk.CommandException
 import akka.javasdk.client.WorkflowClient
 import akka.javasdk.impl.CommandSerialization
 import akka.javasdk.impl.HandlerNotFoundException
@@ -37,6 +41,7 @@ import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowEffectImpl.NoReply
 import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowEffectImpl.ReplyValue
 import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowEffectImpl.TransitionalEffectImpl
 import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowStepEffectImpl
+import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowTimeoutEffectImpl
 import akka.javasdk.timer.TimerScheduler
 import akka.javasdk.workflow.CommandContext
 import akka.javasdk.workflow.Workflow
@@ -128,7 +133,11 @@ class ReflectiveWorkflowRouter[S, W <: Workflow[S]](
           sdkExecutionContext,
           system)
       val workflowClient = componentClient.forWorkflow(workflowContext.workflowId())
-      toSpiCommandEffect(result.asInstanceOf[Workflow.Effect[_]], workflowClient, workflow)
+
+      result match {
+        case effect: WorkflowTimeoutEffectImpl => toSpiTimeoutEffect(effect, workflowClient, workflow)
+        case effect: Workflow.Effect[_]        => toSpiCommandEffect(effect, workflowClient, workflow)
+      }
     } else {
       throw new IllegalStateException(
         s"Could not find a matching command handler for method [$commandName], content type [${command.contentType}] " +
@@ -236,6 +245,24 @@ class ReflectiveWorkflowRouter[S, W <: Workflow[S]](
         throw new IllegalArgumentException("Received transitional effect while processing a command")
     }
   }
+
+  private def toSpiTimeoutEffect(
+      effect: WorkflowTimeoutEffectImpl,
+      workflowClient: WorkflowClient,
+      workflow: W): SpiWorkflow.CommandEffect =
+    effect match {
+      case WorkflowTimeoutEffectImpl.TransitionEffectImpl(persistence, transition) =>
+        new SpiWorkflow.CommandTransitionalEffect(
+          handleState(persistence),
+          toSpiTransition(transition, Some(workflowClient), workflow),
+          serializer.toBytes(Done.getInstance()),
+          SpiMetadata.empty)
+
+      case WorkflowTimeoutEffectImpl.ErrorEffectImpl(description) =>
+        val serializedException = serializer.toBytes(new CommandException(description))
+        new SpiWorkflow.ErrorEffect(new SpiEntity.Error(description, Some(serializedException)))
+    }
+
   private def handleState(persistence: Persistence[Any]): SpiWorkflow.Persistence =
     persistence match {
       case UpdateState(newState) => new SpiWorkflow.UpdateState(serializer.toBytes(newState))
@@ -255,16 +282,14 @@ class ReflectiveWorkflowRouter[S, W <: Workflow[S]](
       case PauseTransition(reason, Some(settings)) =>
         val deferredReg = settings.timeoutHandler match {
           case WorkflowEffects.UnaryCommandHandler(handler) =>
-            val method = MethodRefResolver.resolveMethodRef(handler)
-            verifyWorkflowClass(workflow, s"command handler [${method.getName}]")(method.getDeclaringClass)
+            verifyPauseTimeoutHandler(workflow, handler)
             workflowClient.map(
               _.method(handler.asInstanceOf[akka.japi.function.Function[_, Workflow.Effect[Any]]])
                 .deferred()
                 .asInstanceOf[DeferredCallImpl[_, _]]
                 .deferredRequest())
           case WorkflowEffects.BinaryCommandHandler(handler, input) =>
-            val method = MethodRefResolver.resolveMethodRef(handler)
-            verifyWorkflowClass(workflow, s"command handler [${method.getName}]")(method.getDeclaringClass)
+            verifyPauseTimeoutHandler(workflow, handler)
             workflowClient.map(
               _.method(handler.asInstanceOf[akka.japi.function.Function2[_, Any, Workflow.Effect[Any]]])
                 .deferred(input)
@@ -278,6 +303,16 @@ class ReflectiveWorkflowRouter[S, W <: Workflow[S]](
       case EndTransition(_)               => SpiWorkflow.End
       case DeleteTransition(Some(reason)) => new SpiWorkflow.DeleteTransition(reason)
       case DeleteTransition(_)            => SpiWorkflow.Delete
+    }
+  }
+
+  private def verifyPauseTimeoutHandler(workflow: W, handler: Any): Unit = {
+    val method = MethodRefResolver.resolveMethodRef(handler)
+    verifyWorkflowClass(workflow, s"command handler [${method.getName}]")(method.getDeclaringClass)
+
+    if (!Modifier.isPublic(method.getModifiers)) {
+      throw new IllegalArgumentException(
+        s"Pause timeout handler [${method.getName}] on workflow [${workflow.getClass.getName}] must be public.")
     }
   }
 

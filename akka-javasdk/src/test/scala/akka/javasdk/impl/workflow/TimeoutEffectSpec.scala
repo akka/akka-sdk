@@ -9,6 +9,8 @@ import java.util.Optional
 
 import scala.concurrent.duration.DurationInt
 
+import akka.javasdk.impl.ComponentDescriptor
+import akka.javasdk.impl.serialization.Serializer
 import akka.javasdk.impl.workflow.WorkflowEffects.BinaryCommandHandler
 import akka.javasdk.impl.workflow.WorkflowEffects.DeleteTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.EndTransition
@@ -77,6 +79,15 @@ class TimeoutEffectSpec extends AnyWordSpec with Matchers {
       an[IllegalArgumentException] should be thrownBy effects.thenEnd("")
       an[IllegalArgumentException] should be thrownBy effects.thenPause("")
       an[IllegalArgumentException] should be thrownBy effects.thenDelete("")
+    }
+  }
+
+  "Component discovery" should {
+
+    "find public timeout handlers" in {
+      val descriptor = ComponentDescriptor.descriptorFor(classOf[PauseTimeoutWorkflow], new Serializer)
+
+      (descriptor.methodInvokers.keySet should contain).allOf("EndOnTimeout", "UpdateOnTimeout")
     }
   }
 
