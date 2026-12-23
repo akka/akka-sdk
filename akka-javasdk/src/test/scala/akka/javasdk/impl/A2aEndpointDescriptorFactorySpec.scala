@@ -85,7 +85,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
       new TestA2aEndpoints.TaskEndpoint)
 
-  private def reply(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
+  private def messageText(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
     textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue.asInstanceOf[AgentMessage].parts)
 
   private def workingTask(taskId: String, contextId: String): A2aTask = {
@@ -134,14 +134,14 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
     "give the endpoint the text and the context id of the message" in {
       val jwt = Some(claims(Map("iss" -> "https://issuer.example.com", "sub" -> "alice")))
-      val text = reply(context(jwt), message("ctx-1"))
+      val text = messageText(context(jwt), message("ctx-1"))
       text should include("context=ctx-1")
       text should include("text=hello")
     }
 
     "scope the session by caller and context id" in {
       def session(jwt: Map[String, String], contextId: String) =
-        reply(context(Some(claims(jwt))), message(contextId)).split(",").head
+        messageText(context(Some(claims(jwt))), message(contextId)).split(",").head
 
       val alice = Map("iss" -> "https://issuer.example.com", "sub" -> "alice")
       val bob = Map("iss" -> "https://issuer.example.com", "sub" -> "bob")
@@ -154,7 +154,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     }
 
     "scope the session of a calling service by its name" in {
-      def session(service: String) = reply(context(service = Some(service)), message("ctx-1")).split(",").head
+      def session(service: String) = messageText(context(service = Some(service)), message("ctx-1")).split(",").head
       session("billing") shouldBe session("billing")
       session("billing") should not be session("shipping")
     }
@@ -176,7 +176,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     }
 
     "give an anonymous caller a new session for each request" in {
-      def session() = reply(context(), message("ctx-1")).split(",").head
+      def session() = messageText(context(), message("ctx-1")).split(",").head
       session() should not be session()
     }
 
@@ -291,7 +291,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       message.text() shouldBe "one\ntwo"
     }
 
-    "reject null in a part and in a reply" in {
+    "reject null in a part and in an agent message" in {
       intercept[NullPointerException](akka.javasdk.a2a.A2aAgentMessage.text(null))
       intercept[NullPointerException](akka.javasdk.a2a.A2aPart.url(null))
       intercept[NullPointerException](akka.javasdk.a2a.A2aPart.raw(null))
@@ -326,7 +326,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       }.getMessage should include("providerUrl")
     }
 
-    "fail when the endpoint replies with content of an unknown kind" in {
+    "fail when the endpoint returns a message with content of an unknown kind" in {
       val descriptor = A2aEndpointDescriptorFactory(
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>

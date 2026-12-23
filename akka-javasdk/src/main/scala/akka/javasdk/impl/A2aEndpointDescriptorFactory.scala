@@ -255,7 +255,7 @@ object A2aEndpointDescriptorFactory {
       case url: A2aPart.Content.Url   => new UrlContent(url.url())
       case raw: A2aPart.Content.Raw   => new RawContent(raw.base64())
       case _: A2aPart.Content.Unknown =>
-        throw new IllegalArgumentException("A2aPart.Content.Unknown cannot be used in a reply")
+        throw new IllegalArgumentException("A2aPart.Content.Unknown cannot be used in an agent message or a task")
     }
     new A2aEndpointDescriptor.Part(
       content,

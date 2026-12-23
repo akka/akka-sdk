@@ -65,7 +65,7 @@ public class A2aEndpointTest extends TestKitSupport {
     }
   }
 
-  private static String replyText(JsonNode response) {
+  private static String messageText(JsonNode response) {
     return response.get("result").get("message").get("parts").get(0).get("text").asText();
   }
 
@@ -103,7 +103,7 @@ public class A2aEndpointTest extends TestKitSupport {
 
   @Test
   public void answerMessageAtRootEndpoint() {
-    assertThat(replyText(sendMessage("/", "hello", null))).isEqualTo("root: hello");
+    assertThat(messageText(sendMessage("/", "hello", null))).isEqualTo("root: hello");
   }
 
   @Test
@@ -112,7 +112,7 @@ public class A2aEndpointTest extends TestKitSupport {
     var message = response.get("result").get("message");
     assertThat(message.get("role").asText()).isEqualTo("ROLE_AGENT");
     assertThat(message.get("contextId").asText()).isEqualTo("ctx-1");
-    assertThat(replyText(response)).startsWith("echo: hello|context=ctx-1|session=");
+    assertThat(messageText(response)).startsWith("echo: hello|context=ctx-1|session=");
   }
 
   @Test
@@ -120,13 +120,13 @@ public class A2aEndpointTest extends TestKitSupport {
     var response = sendMessage("/a2a/test", "hello", null);
     var contextId = response.get("result").get("message").get("contextId").asText();
     assertThat(contextId).isNotEmpty();
-    assertThat(replyText(response)).contains("|context=" + contextId + "|");
+    assertThat(messageText(response)).contains("|context=" + contextId + "|");
   }
 
   @Test
   public void giveAnonymousCallerANewSessionForEachRequest() {
-    var first = replyText(sendMessage("/a2a/test", "hello", "ctx-1"));
-    var second = replyText(sendMessage("/a2a/test", "hello", "ctx-1"));
+    var first = messageText(sendMessage("/a2a/test", "hello", "ctx-1"));
+    var second = messageText(sendMessage("/a2a/test", "hello", "ctx-1"));
     assertThat(first).endsWith("|caller=none");
     assertThat(first.split("\\|session=")[1]).isNotEqualTo(second.split("\\|session=")[1]);
   }
@@ -196,18 +196,18 @@ public class A2aEndpointTest extends TestKitSupport {
         + Base64.getEncoder().encodeToString(mapper.writeValueAsBytes(claims));
   }
 
-  private String jwtReply(String subject, String contextId) throws Exception {
+  private String jwtMessageText(String subject, String contextId) throws Exception {
     var token = bearerTokenWith(Map.of("iss", "my-issuer-123", "sub", subject));
-    return replyText(sendMessage("/a2a/jwt", "hello", contextId, token));
+    return messageText(sendMessage("/a2a/jwt", "hello", contextId, token));
   }
 
   @Test
   public void giveIdentifiedCallerASessionScopedByCallerAndContext() throws Exception {
-    var alice = jwtReply("alice", "ctx-1");
+    var alice = jwtMessageText("alice", "ctx-1");
     assertThat(alice).startsWith("caller=jwt:my-issuer-123:alice|session=");
-    assertThat(jwtReply("alice", "ctx-1")).isEqualTo(alice);
-    assertThat(jwtReply("alice", "ctx-2")).isNotEqualTo(alice);
-    assertThat(jwtReply("bob", "ctx-1")).isNotEqualTo(alice);
+    assertThat(jwtMessageText("alice", "ctx-1")).isEqualTo(alice);
+    assertThat(jwtMessageText("alice", "ctx-2")).isNotEqualTo(alice);
+    assertThat(jwtMessageText("bob", "ctx-1")).isNotEqualTo(alice);
   }
 
   @Test

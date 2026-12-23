@@ -30,8 +30,8 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
-  public void answerBlankTopicWithAReply() throws Exception {
-    assertThat(replyText(sendMessage(" "))).isEqualTo("Send the topic of the report.");
+  public void answerBlankTopicWithAMessage() throws Exception {
+    assertThat(messageText(sendMessage(" "))).isEqualTo("Send the topic of the report.");
   }
 
   @Test
@@ -149,7 +149,7 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     return mapper.readTree(response.body().utf8String());
   }
 
-  private static String replyText(JsonNode response) {
+  private static String messageText(JsonNode response) {
     return response.get("result").get("message").get("parts").get(0).get("text").asText();
   }
 
