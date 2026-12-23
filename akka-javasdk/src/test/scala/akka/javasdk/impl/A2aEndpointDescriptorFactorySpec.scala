@@ -4,8 +4,14 @@
 
 package akka.javasdk.impl
 
+import java.time.Instant
+import java.util
+import java.util.Optional
+
 import scala.concurrent.ExecutionContext
 
+import akka.javasdk.a2a.A2aPart
+import akka.javasdk.a2a.A2aTask
 import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
@@ -13,6 +19,8 @@ import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Part
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.Task
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskState
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
 import akka.runtime.sdk.spi.HttpRequestHeaders
@@ -22,6 +30,7 @@ import akka.runtime.sdk.spi.RequestPrincipalService
 import akka.runtime.sdk.spi.SpiSpiffeContext
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
+import io.opentelemetry.context.ContextKey
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -45,9 +54,10 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
   private def context(
       jwtClaims: Option[JwtClaims] = None,
       service: Option[String] = None,
-      source: Option[String] = None): A2aEndpointConstructionContext =
+      source: Option[String] = None,
+      otelContext: Context = Context.root()): A2aEndpointConstructionContext =
     new A2aEndpointConstructionContext {
-      override def telemetryContext: Context = Context.root()
+      override def telemetryContext: Context = otelContext
       override def openTelemetrySpan: Option[Span] = None
       override def principal: RequestPrincipal =
         new RequestPrincipal(source, service.map(new RequestPrincipalService(_, "my-project", local = true)))
@@ -59,8 +69,8 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
   private def message(contextId: String, text: String = "hello") =
     new A2aEndpointDescriptor.UserMessage("m1", contextId, None, Seq(new Part(new TextContent(text))), Map.empty)
 
-  private def textOf(reply: A2aEndpointDescriptor.Response): String =
-    reply.asInstanceOf[AgentMessage].parts.head.content.asInstanceOf[TextContent].text
+  private def textOf(parts: Seq[Part]): String =
+    parts.head.content.asInstanceOf[TextContent].text
 
   private lazy val claimsDescriptor = A2aEndpointDescriptorFactory(
     classOf[TestA2aEndpoints.ClaimsEndpoint],
@@ -70,8 +80,18 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       endpoint
     })
 
-  private def reply(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
-    textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue)
+  private lazy val taskDescriptor = A2aEndpointDescriptorFactory(
+    classOf[TestA2aEndpoints.TaskEndpoint],
+    (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+      new TestA2aEndpoints.TaskEndpoint)
+
+  private def messageText(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
+    textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue.asInstanceOf[AgentMessage].parts)
+
+  private def workingTask(taskId: String, contextId: String): A2aTask = {
+    val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
+    A2aTask.of(taskId, contextId, status)
+  }
 
   "The A2A endpoint descriptor factory" should {
 
@@ -114,14 +134,14 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
     "give the endpoint the text and the context id of the message" in {
       val jwt = Some(claims(Map("iss" -> "https://issuer.example.com", "sub" -> "alice")))
-      val text = textOf(claimsDescriptor.instanceFactory(context(jwt)).sendMessage(message("ctx-1")).futureValue)
+      val text = messageText(context(jwt), message("ctx-1"))
       text should include("context=ctx-1")
       text should include("text=hello")
     }
 
     "scope the session by caller and context id" in {
       def session(jwt: Map[String, String], contextId: String) =
-        reply(context(Some(claims(jwt))), message(contextId)).split(",").head
+        messageText(context(Some(claims(jwt))), message(contextId)).split(",").head
 
       val alice = Map("iss" -> "https://issuer.example.com", "sub" -> "alice")
       val bob = Map("iss" -> "https://issuer.example.com", "sub" -> "bob")
@@ -134,14 +154,14 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     }
 
     "scope the session of a calling service by its name" in {
-      def session(service: String) = reply(context(service = Some(service)), message("ctx-1")).split(",").head
+      def session(service: String) = messageText(context(service = Some(service)), message("ctx-1")).split(",").head
       session("billing") shouldBe session("billing")
       session("billing") should not be session("shipping")
     }
 
     "not mix up callers whose issuer and subject share colons" in {
       def call(iss: String, sub: String) =
-        A2aEndpointDescriptorFactory.callContext(context(Some(claims(Map("iss" -> iss, "sub" -> sub)))), "ctx-1")
+        A2aEndpointDescriptorFactory.callContext(context(Some(claims(Map("iss" -> iss, "sub" -> sub)))), Some("ctx-1"))
 
       val first = call("urn:acme", "eu:alice")
       val second = call("urn:acme:eu", "alice")
@@ -150,13 +170,13 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     }
 
     "identify a call from the service itself" in {
-      def call() = A2aEndpointDescriptorFactory.callContext(context(source = Some("self")), "ctx-1")
+      def call() = A2aEndpointDescriptorFactory.callContext(context(source = Some("self")), Some("ctx-1"))
       call().callerId shouldBe Some("self")
       call().sessionId shouldBe call().sessionId
     }
 
     "give an anonymous caller a new session for each request" in {
-      def session() = reply(context(), message("ctx-1")).split(",").head
+      def session() = messageText(context(), message("ctx-1")).split(",").head
       session() should not be session()
     }
 
@@ -165,7 +185,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) => {
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aMessage): akka.javasdk.a2a.A2aReply = {
+            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
               val parts = message.parts()
               parts.get(0).metadata().get("k") shouldBe "v"
               parts.get(1).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Data(
@@ -177,7 +197,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
               java.util.List.of(Integer.valueOf(1))
               message.metadata().get("skillId") shouldBe "status"
               message.metadata().get("route").asInstanceOf[java.util.Map[String, Object]].get("skill") shouldBe "status"
-              akka.javasdk.a2a.A2aReply.of(
+              akka.javasdk.a2a.A2aAgentMessage.of(
                 akka.javasdk.a2a.A2aPart.data(java.util.Map.of("answer", java.util.List.of(Integer.valueOf(42)))),
                 akka.javasdk.a2a.A2aPart
                   .url("https://x/g.txt")
@@ -212,7 +232,9 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
 
     "not mix up callers when a subject holds the separator of the session" in {
       def call(sub: String, contextId: String) =
-        A2aEndpointDescriptorFactory.callContext(context(Some(claims(Map("iss" -> "i", "sub" -> sub)))), contextId)
+        A2aEndpointDescriptorFactory.callContext(
+          context(Some(claims(Map("iss" -> "i", "sub" -> sub)))),
+          Some(contextId))
 
       val first = call("X", "Y\u0000Z")
       val second = call("X\u0000Y", "Z")
@@ -223,13 +245,13 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     "identify a caller by the JWT before the calling service" in {
       val call = A2aEndpointDescriptorFactory.callContext(
         context(Some(claims(Map("iss" -> "i", "sub" -> "alice"))), service = Some("billing")),
-        "ctx-1")
+        Some("ctx-1"))
       call.callerId shouldBe Some("jwt:i:alice")
     }
 
     "name the caller by the kind of identity" in {
       def callerId(ctx: A2aEndpointConstructionContext) =
-        A2aEndpointDescriptorFactory.callContext(ctx, "ctx-1").callerId
+        A2aEndpointDescriptorFactory.callContext(ctx, Some("ctx-1")).callerId
       callerId(context(Some(claims(Map("iss" -> "urn:acme", "sub" -> "eu:alice"))))) shouldBe
       Some("jwt:urn%3Aacme:eu%3Aalice")
       callerId(context(Some(claims(Map("sub" -> "alice"))))) shouldBe Some("jwt::alice")
@@ -243,9 +265,9 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aMessage): akka.javasdk.a2a.A2aReply = {
+            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
               message.parts().get(0).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Raw("aGVsbG8=")
-              akka.javasdk.a2a.A2aReply.of(akka.javasdk.a2a.A2aPart.raw("d29ybGQ=").withFilename("w.txt"))
+              akka.javasdk.a2a.A2aAgentMessage.of(akka.javasdk.a2a.A2aPart.raw("d29ybGQ=").withFilename("w.txt"))
             }
           })
       val input =
@@ -256,7 +278,7 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
     }
 
     "take the text of the text parts of a message with other parts" in {
-      val message = new akka.javasdk.a2a.A2aMessage(
+      val message = new akka.javasdk.a2a.A2aUserMessage(
         "m1",
         "ctx-1",
         java.util.List.of(
@@ -269,12 +291,12 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       message.text() shouldBe "one\ntwo"
     }
 
-    "reject null in a part and in a reply" in {
-      intercept[NullPointerException](akka.javasdk.a2a.A2aReply.text(null))
+    "reject null in a part and in an agent message" in {
+      intercept[NullPointerException](akka.javasdk.a2a.A2aAgentMessage.text(null))
       intercept[NullPointerException](akka.javasdk.a2a.A2aPart.url(null))
       intercept[NullPointerException](akka.javasdk.a2a.A2aPart.raw(null))
       intercept[NullPointerException](akka.javasdk.a2a.A2aPart.text("a").withMetadata(null))
-      intercept[NullPointerException](akka.javasdk.a2a.A2aReply.text("a").withMetadata(null))
+      intercept[NullPointerException](akka.javasdk.a2a.A2aAgentMessage.text("a").withMetadata(null))
       intercept[NullPointerException](akka.javasdk.a2a.A2aPart.of(null))
       // null is a JSON value
       akka.javasdk.a2a.A2aPart.data(null).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Data(null)
@@ -304,13 +326,13 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
       }.getMessage should include("providerUrl")
     }
 
-    "fail when the endpoint replies with content of an unknown kind" in {
+    "fail when the endpoint returns a message with content of an unknown kind" in {
       val descriptor = A2aEndpointDescriptorFactory(
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aMessage): akka.javasdk.a2a.A2aReply =
-              akka.javasdk.a2a.A2aReply
+            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage =
+              akka.javasdk.a2a.A2aAgentMessage
                 .of(akka.javasdk.a2a.A2aPart.of(new akka.javasdk.a2a.A2aPart.Content.Unknown("future")))
           })
       descriptor
@@ -330,6 +352,187 @@ class A2aEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers with Sc
         .sendMessage(message("ctx-1"))
         .failed
         .futureValue shouldBe an[IllegalStateException]
+    }
+
+    "convert a task returned from onMessage" in {
+      val response = taskDescriptor.instanceFactory(context()).sendMessage(message("ctx-2")).futureValue
+
+      val task = response.asInstanceOf[Task]
+      (task.id, task.contextId, task.metadata) shouldBe (("t1", "ctx-2", Map("k" -> "v")))
+      task.status.state shouldBe TaskState.Working
+      textOf(task.status.messageParts) shouldBe "status text"
+      task.status.timestamp shouldBe TestA2aEndpoints.TaskEndpoint.STATUS_TIMESTAMP
+
+      val artifact = task.artifacts.head
+      (artifact.id, artifact.name) shouldBe (("a1", Some("report")))
+      textOf(artifact.parts) shouldBe "artifact text"
+    }
+
+    "convert a task returned from getTask" in {
+      val task = taskDescriptor.instanceFactory(context()).getTask("t2").futureValue.get
+
+      (task.id, task.contextId) shouldBe (("t2", "ctx-1"))
+      task.status.state shouldBe TaskState.Completed
+      textOf(task.artifacts.head.parts) shouldBe "artifact text"
+    }
+
+    "convert each task state" in {
+      val expectedStates = Map[A2aTask.State, TaskState](
+        A2aTask.State.SUBMITTED -> TaskState.Submitted,
+        A2aTask.State.WORKING -> TaskState.Working,
+        A2aTask.State.INPUT_REQUIRED -> TaskState.InputRequired,
+        A2aTask.State.AUTH_REQUIRED -> TaskState.AuthRequired,
+        A2aTask.State.COMPLETED -> TaskState.Completed,
+        A2aTask.State.FAILED -> TaskState.Failed,
+        A2aTask.State.CANCELED -> TaskState.Canceled,
+        A2aTask.State.REJECTED -> TaskState.Rejected)
+
+      A2aTask.State.values().foreach { state =>
+        val status = new A2aTask.Status(state, util.List.of(), Instant.EPOCH)
+        val descriptor = A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.RootEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.RootEndpoint {
+              override def getTask(taskId: String): Optional[A2aTask] =
+                Optional.of(A2aTask.of(taskId, "ctx-1", status))
+            })
+        val task = descriptor.instanceFactory(context()).getTask("t1").futureValue.get
+
+        withClue(s"$state: ") {
+          task.status.state shouldBe expectedStates(state)
+        }
+      }
+    }
+
+    "have no tasks by default" in {
+      claimsDescriptor.instanceFactory(context()).getTask("t1").futureValue shouldBe None
+    }
+
+    "fail when getTask returns null" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+          new TestA2aEndpoints.RootEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] = null
+          })
+      descriptor.instanceFactory(context()).getTask("t1").failed.futureValue shouldBe an[IllegalStateException]
+    }
+
+    "fail when getTask returns a task with another id" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+          new TestA2aEndpoints.RootEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] = Optional.of(workingTask("t2", "ctx-1"))
+          })
+
+      val exception = descriptor.instanceFactory(context()).getTask("t1").failed.futureValue
+      exception shouldBe an[IllegalStateException]
+      exception.getMessage should include(classOf[TestA2aEndpoints.RootEndpoint].getName)
+      exception.getMessage should include("[t1]")
+      exception.getMessage should include("[t2]")
+    }
+
+    "have a caller but no context id and no session id in getTask" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, call: A2aEndpointDescriptorFactory.CallContext) => {
+          val endpoint = new TestA2aEndpoints.RootEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] = {
+              requestContext().callerId() shouldBe Optional.of("service:billing")
+              intercept[IllegalStateException](requestContext().contextId())
+              intercept[IllegalStateException](requestContext().sessionId())
+              Optional.empty()
+            }
+          }
+          endpoint._internalSetRequestContext(new TestRequestContext(call))
+          endpoint
+        })
+      descriptor.instanceFactory(context(service = Some("billing"))).getTask("t1").futureValue shouldBe None
+    }
+
+    "run getTask with the telemetry context of the request" in {
+      val requestContext = Context.root().`with`(ContextKey.named[String]("request"), "r1")
+      var contextInGetTask: Option[Context] = None
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.RootEndpoint],
+        (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+          new TestA2aEndpoints.RootEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] = {
+              contextInGetTask = Some(Context.current())
+              Optional.empty()
+            }
+          })
+
+      descriptor.instanceFactory(context(otelContext = requestContext)).getTask("t1").futureValue shouldBe None
+      contextInGetTask shouldBe Some(requestContext)
+    }
+
+    "create a task with the factory and the with methods" in {
+      val status = new A2aTask.Status(A2aTask.State.COMPLETED, util.List.of(), Instant.EPOCH)
+      val artifacts =
+        util.List.of(new A2aTask.Artifact("a1", Optional.of("report"), util.List.of(A2aPart.text("a"))))
+      val metadata = util.Map.of[String, Object]("k", "v")
+
+      val task = A2aTask.of("t1", "ctx-1", status)
+      task shouldBe new A2aTask("t1", "ctx-1", status, util.List.of(), util.Map.of())
+
+      val fullTask = new A2aTask("t1", "ctx-1", status, artifacts, metadata)
+      task.withArtifacts(artifacts).withMetadata(metadata) shouldBe fullTask
+      task.withMetadata(metadata).withArtifacts(artifacts) shouldBe fullTask
+    }
+
+    "reject a task without an id" in {
+      val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
+      val exception = intercept[NullPointerException] {
+        A2aTask.of(null, "ctx-1", status)
+      }
+      exception.getMessage should include("taskId")
+    }
+
+    "reject a task with a blank id" in {
+      val exception = intercept[IllegalArgumentException](workingTask(" ", "ctx-1"))
+      exception.getMessage shouldBe "[taskId] must not be blank"
+    }
+
+    "reject a task without a context id" in {
+      val exception = intercept[NullPointerException](workingTask("t1", null))
+      exception.getMessage shouldBe "contextId"
+    }
+
+    "reject a task with an empty context id" in {
+      val exception = intercept[IllegalArgumentException](workingTask("t1", ""))
+      exception.getMessage shouldBe "[contextId] must not be empty"
+    }
+
+    "accept a task with a context id that has only spaces" in {
+      workingTask("t1", "  ").contextId() shouldBe "  "
+    }
+
+    "reject a task with null artifacts" in {
+      val exception = intercept[NullPointerException](workingTask("t1", "ctx-1").withArtifacts(null))
+      exception.getMessage shouldBe "artifacts"
+    }
+
+    "reject an artifact with a blank id" in {
+      val exception = intercept[IllegalArgumentException] {
+        new A2aTask.Artifact(" ", Optional.empty(), util.List.of(A2aPart.text("a")))
+      }
+      exception.getMessage shouldBe "[artifactId] must not be blank"
+    }
+
+    "reject an artifact without parts" in {
+      val exception = intercept[IllegalArgumentException] {
+        new A2aTask.Artifact("a1", Optional.empty(), util.List.of())
+      }
+      exception.getMessage shouldBe "[parts] must not be empty"
+    }
+
+    "reject a task status without a timestamp" in {
+      val exception = intercept[NullPointerException] {
+        new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), null)
+      }
+      exception.getMessage should include("timestamp")
     }
   }
 }

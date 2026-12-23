@@ -9,9 +9,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A part of an A2A message. A part has content of one kind: text, data, or a file. Switches over
- * the content need a default branch, because later versions of the protocol can add kinds of
- * content.
+ * A part of an A2A message or a task artifact. A part has content of one kind: text, data, or a
+ * file. Switches over the content need a default branch, because later versions of the protocol can
+ * add kinds of content.
  *
  * @param mediaType the media type of the content, if known
  * @param filename the name of the file, for a file part
@@ -68,7 +68,7 @@ public record A2aPart(
     /**
      * Content of a kind that this version of the SDK does not know. It can arrive from a runtime
      * that supports a newer version of the protocol. Handle it in a {@code default} branch, and do
-     * not send it in a reply.
+     * not send it in an agent message or a task.
      *
      * @param kind the name of the kind of content
      */

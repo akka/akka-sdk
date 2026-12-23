@@ -4,13 +4,20 @@
 
 package akka.javasdk.impl.a2a;
 
-import akka.javasdk.a2a.A2aMessage;
-import akka.javasdk.a2a.A2aReply;
+import akka.javasdk.a2a.A2aAgentMessage;
+import akka.javasdk.a2a.A2aPart;
+import akka.javasdk.a2a.A2aResponse;
+import akka.javasdk.a2a.A2aTask;
+import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.JWT;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 public class TestA2aEndpoints {
 
@@ -33,8 +40,8 @@ public class TestA2aEndpoints {
       })
   public static class ClaimsEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text(
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text(
           "session="
               + requestContext().sessionId()
               + ",context="
@@ -47,8 +54,34 @@ public class TestA2aEndpoints {
   @A2aEndpoint(name = "Root", description = "Root agent", version = "1.0.0")
   public static class RootEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
       return null;
+    }
+  }
+
+  @A2aEndpoint(name = "Task", description = "Answers with a task", version = "1.0.0")
+  public static class TaskEndpoint extends AbstractA2aEndpoint {
+    public static final Instant STATUS_TIMESTAMP = Instant.parse("2026-01-02T03:04:05Z");
+
+    @Override
+    public A2aResponse onMessage(A2aUserMessage message) {
+      return task("t1", message.contextId(), A2aTask.State.WORKING);
+    }
+
+    @Override
+    public Optional<A2aTask> getTask(String taskId) {
+      return Optional.of(task(taskId, "ctx-1", A2aTask.State.COMPLETED));
+    }
+
+    private static A2aTask task(String taskId, String contextId, A2aTask.State state) {
+      return new A2aTask(
+          taskId,
+          contextId,
+          new A2aTask.Status(state, List.of(A2aPart.text("status text")), STATUS_TIMESTAMP),
+          List.of(
+              new A2aTask.Artifact(
+                  "a1", Optional.of("report"), List.of(A2aPart.text("artifact text")))),
+          Map.of("k", "v"));
     }
   }
 
@@ -62,8 +95,8 @@ public class TestA2aEndpoints {
       })
   public static class DuplicateSkillsEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("ok");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
     }
   }
 
@@ -74,8 +107,8 @@ public class TestA2aEndpoints {
       providerOrganization = "Example Inc")
   public static class HalfProviderEndpoint extends AbstractA2aEndpoint {
     @Override
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("ok");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
     }
   }
 
@@ -84,8 +117,8 @@ public class TestA2aEndpoints {
   public static class AclOnMethodEndpoint extends AbstractA2aEndpoint {
     @Override
     @Acl(deny = @Acl.Matcher(principal = Acl.Principal.INTERNET))
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("ok");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
     }
   }
 
@@ -93,8 +126,8 @@ public class TestA2aEndpoints {
   public static class JwtOnMethodEndpoint extends AbstractA2aEndpoint {
     @Override
     @JWT(validate = JWT.JwtMethodMode.BEARER_TOKEN)
-    public A2aReply onMessage(A2aMessage message) {
-      return A2aReply.text("ok");
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
     }
   }
 }

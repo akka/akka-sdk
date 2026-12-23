@@ -9,9 +9,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import akka.http.javadsl.model.ContentTypes;
 import akka.http.javadsl.model.StatusCodes;
 import akka.javasdk.testkit.TestKitSupport;
+import akkajavasdk.components.a2a.TestA2aEndpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,18 @@ public class A2aEndpointTest extends TestKitSupport {
             + "\"}]"
             + contextField
             + "}}}";
+    return post(path, body, authorization);
+  }
+
+  private JsonNode getTask(String path, String taskId) {
+    var body =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{\"id\":\""
+            + taskId
+            + "\"}}";
+    return post(path, body, null);
+  }
+
+  private JsonNode post(String path, String body, String authorization) {
     var request = httpClient.POST(path).addHeader("A2A-Version", "1.0");
     if (authorization != null) request = request.addHeader("Authorization", authorization);
     var response =
@@ -51,8 +65,12 @@ public class A2aEndpointTest extends TestKitSupport {
     }
   }
 
-  private static String replyText(JsonNode response) {
+  private static String messageText(JsonNode response) {
     return response.get("result").get("message").get("parts").get(0).get("text").asText();
+  }
+
+  private static Instant statusTimestamp(JsonNode task) {
+    return Instant.parse(task.get("status").get("timestamp").asText());
   }
 
   @Test
@@ -85,7 +103,7 @@ public class A2aEndpointTest extends TestKitSupport {
 
   @Test
   public void answerMessageAtRootEndpoint() {
-    assertThat(replyText(sendMessage("/", "hello", null))).isEqualTo("root: hello");
+    assertThat(messageText(sendMessage("/", "hello", null))).isEqualTo("root: hello");
   }
 
   @Test
@@ -94,7 +112,7 @@ public class A2aEndpointTest extends TestKitSupport {
     var message = response.get("result").get("message");
     assertThat(message.get("role").asText()).isEqualTo("ROLE_AGENT");
     assertThat(message.get("contextId").asText()).isEqualTo("ctx-1");
-    assertThat(replyText(response)).startsWith("echo: hello|context=ctx-1|session=");
+    assertThat(messageText(response)).startsWith("echo: hello|context=ctx-1|session=");
   }
 
   @Test
@@ -102,15 +120,45 @@ public class A2aEndpointTest extends TestKitSupport {
     var response = sendMessage("/a2a/test", "hello", null);
     var contextId = response.get("result").get("message").get("contextId").asText();
     assertThat(contextId).isNotEmpty();
-    assertThat(replyText(response)).contains("|context=" + contextId + "|");
+    assertThat(messageText(response)).contains("|context=" + contextId + "|");
   }
 
   @Test
   public void giveAnonymousCallerANewSessionForEachRequest() {
-    var first = replyText(sendMessage("/a2a/test", "hello", "ctx-1"));
-    var second = replyText(sendMessage("/a2a/test", "hello", "ctx-1"));
+    var first = messageText(sendMessage("/a2a/test", "hello", "ctx-1"));
+    var second = messageText(sendMessage("/a2a/test", "hello", "ctx-1"));
     assertThat(first).endsWith("|caller=none");
     assertThat(first.split("\\|session=")[1]).isNotEqualTo(second.split("\\|session=")[1]);
+  }
+
+  @Test
+  public void pollATaskToCompletion() {
+    var started = sendMessage("/a2a/test", "task", "ctx-1").get("result").get("task");
+    assertThat(started.get("contextId").asText()).isEqualTo("ctx-1");
+    assertThat(started.get("status").get("state").asText()).isEqualTo("TASK_STATE_WORKING");
+    assertThat(statusTimestamp(started)).isEqualTo(TestA2aEndpoint.STARTED_AT);
+
+    var taskId = started.get("id").asText();
+    var completed = getTask("/a2a/test", taskId).get("result");
+    assertThat(completed.get("id").asText()).isEqualTo(taskId);
+    assertThat(completed.get("status").get("state").asText()).isEqualTo("TASK_STATE_COMPLETED");
+    assertThat(statusTimestamp(completed)).isEqualTo(TestA2aEndpoint.COMPLETED_AT);
+    var artifact = completed.get("artifacts").get(0);
+    assertThat(artifact.get("parts").get(0).get("text").asText()).isEqualTo("the result");
+  }
+
+  @Test
+  public void answerUnknownTaskWithTaskNotFound() {
+    var response = getTask("/a2a/test", "unknown");
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
+  }
+
+  @Test
+  public void failToReadContextIdAndSessionIdInGetTask() {
+    var task = getTask("/a2a/test", "request-context").get("result");
+    var text = task.get("artifacts").get(0).get("parts").get(0).get("text").asText();
+    assertThat(text)
+        .isEqualTo("caller=none|context=IllegalStateException|session=IllegalStateException");
   }
 
   @Test
@@ -148,18 +196,18 @@ public class A2aEndpointTest extends TestKitSupport {
         + Base64.getEncoder().encodeToString(mapper.writeValueAsBytes(claims));
   }
 
-  private String jwtReply(String subject, String contextId) throws Exception {
+  private String jwtMessageText(String subject, String contextId) throws Exception {
     var token = bearerTokenWith(Map.of("iss", "my-issuer-123", "sub", subject));
-    return replyText(sendMessage("/a2a/jwt", "hello", contextId, token));
+    return messageText(sendMessage("/a2a/jwt", "hello", contextId, token));
   }
 
   @Test
   public void giveIdentifiedCallerASessionScopedByCallerAndContext() throws Exception {
-    var alice = jwtReply("alice", "ctx-1");
+    var alice = jwtMessageText("alice", "ctx-1");
     assertThat(alice).startsWith("caller=jwt:my-issuer-123:alice|session=");
-    assertThat(jwtReply("alice", "ctx-1")).isEqualTo(alice);
-    assertThat(jwtReply("alice", "ctx-2")).isNotEqualTo(alice);
-    assertThat(jwtReply("bob", "ctx-1")).isNotEqualTo(alice);
+    assertThat(jwtMessageText("alice", "ctx-1")).isEqualTo(alice);
+    assertThat(jwtMessageText("alice", "ctx-2")).isNotEqualTo(alice);
+    assertThat(jwtMessageText("bob", "ctx-1")).isNotEqualTo(alice);
   }
 
   @Test

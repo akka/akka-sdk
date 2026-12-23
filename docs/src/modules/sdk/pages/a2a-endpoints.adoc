@@ -6,7 +6,7 @@ image:ROOT:endpoint.png[Endpoint,width=100,float=left] An A2A endpoint makes you
 
 An A2A endpoint is a class that you write. It receives the messages for the agent and translates between A2A messages and your components. Akka does not expose components to A2A callers directly.
 
-Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message. It does not support tasks, streaming, or push notifications.
+Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. The endpoint does not support streaming, push notifications, canceling a task, listing tasks, messages to an existing task, or task history. The endpoint handles a message with a task id as a new message. `A2aUserMessage` does not have the task id.
 
 == A2A endpoint class
 
@@ -37,13 +37,50 @@ The interface URL in the card comes from the host of the request. It uses the `X
 
 A2A has no way for a caller to choose a skill. The endpoint gets all messages and decides what handles each one. Use the text of the message, or your own convention in the message metadata, to route a message to a component.
 
-=== Messages and replies
+=== Messages
 
-`A2aMessage` has the id of the message, the context id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
+`A2aUserMessage` is the message from the caller. It has the id of the message, the context id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
 
-`A2aReply` has the parts and the metadata of the answer. `A2aReply.text` and `A2aReply.data` create a reply with one part. `A2aPart` has methods to create parts of each kind.
+`A2aAgentMessage` is the message from the agent that answers the caller. It has the parts and the metadata of the answer. `A2aAgentMessage.text` and `A2aAgentMessage.data` create a message with one part. `A2aPart` has methods to create parts of each kind.
 
 An exception from `onMessage` gives the caller an internal error without details. The runtime logs the exception.
+
+== Tasks
+
+A task is work that continues after the endpoint answers the message. To start a task, return an `A2aTask` from `onMessage`. This endpoint starts a xref:sdk:workflows.adoc[workflow] for each task and uses the id of the workflow as the task id.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=on-message]
+----
+<1> The endpoint can also answer a message with an `A2aAgentMessage`.
+<2> The caller reads the task with this id.
+<3> A working task without a status message.
+
+The endpoint sends the task to the caller as you return it. It does not wait for the task to finish. The caller polls the task until it ends.
+
+`A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state, the parts of an optional message, and the time the task got the status. A caller cannot continue a task in the state `INPUT_REQUIRED` or `AUTH_REQUIRED` with a message. The endpoint handles the reply as a new message, so `onMessage` can start a second task. An artifact is an output of the task. It has an id, an optional name, and parts.
+
+=== Reading a task
+
+The runtime does not store tasks. When a caller sends `GetTask`, the runtime calls `getTask` on the endpoint. Override `getTask` to return the current state of the task.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=get-task]
+----
+<1> An empty result gives the caller the JSON-RPC error `TaskNotFoundError`. The task ids are UUIDs, so the endpoint does not call the workflow with another id. The default implementation of `getTask` returns an empty result.
+<2> The progress of the workflow is the message of the status.
+<3> The workflow stores the time of each status. Do not use the time of the `GetTask` call.
+<4> The report is the artifact of the completed task.
+
+`getTask` receives only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `getTask`. Store the context id with the task, because the returned task needs it.
+
+Any caller that the ACL allows can read a task by its id. Use task ids that are hard to guess, for example random UUIDs.
+
+An exception from `getTask` gives the caller an internal error without details.
 
 == Access control
 
@@ -66,6 +103,6 @@ An A2A endpoint that is open to the internet without a `@JWT` only gets anonymou
 
 == Testing A2A endpoints
 
-There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
+There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage` and `GetTask` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
 
 The testkit client sends no JWT. To test an endpoint with `@JWT`, add an `Authorization` header with a bearer token to the request.

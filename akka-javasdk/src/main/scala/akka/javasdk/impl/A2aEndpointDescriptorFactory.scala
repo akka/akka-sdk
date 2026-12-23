@@ -14,9 +14,11 @@ import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters._
 
 import akka.annotation.InternalApi
-import akka.javasdk.a2a.A2aMessage
+import akka.javasdk.a2a.A2aAgentMessage
 import akka.javasdk.a2a.A2aPart
-import akka.javasdk.a2a.A2aReply
+import akka.javasdk.a2a.A2aResponse
+import akka.javasdk.a2a.A2aTask
+import akka.javasdk.a2a.A2aUserMessage
 import akka.javasdk.a2a.AbstractA2aEndpoint
 import akka.javasdk.annotations.Acl
 import akka.javasdk.annotations.JWT
@@ -27,6 +29,7 @@ import akka.javasdk.impl.telemetry.Telemetry
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.Artifact
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Card
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.PartContent
@@ -35,6 +38,8 @@ import akka.runtime.sdk.spi.A2aEndpointDescriptor.RawContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Response
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Skill
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Task
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskState
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.TaskStatus
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.TextContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UrlContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.UserMessage
@@ -48,9 +53,15 @@ import akka.runtime.sdk.spi.ComponentOptions
 object A2aEndpointDescriptorFactory {
 
   /** What the SDK derives from the call for the request context of the endpoint. */
-  final case class CallContext(callerId: Option[String], contextId: String, sessionId: String)
+  final case class CallContext(callerId: Option[String], contextId: Option[String], sessionId: Option[String]) {
+    def requireContextId(): String =
+      contextId.getOrElse(throw new IllegalStateException("The context id is not available from getTask."))
 
-  def callContext(context: A2aEndpointConstructionContext, contextId: String): CallContext = {
+    def requireSessionId(): String =
+      sessionId.getOrElse(throw new IllegalStateException("The session id is not available from getTask."))
+  }
+
+  def callContext(context: A2aEndpointConstructionContext, contextId: Option[String]): CallContext = {
     val callerId = context.jwt
       .flatMap { claims =>
         claims
@@ -61,9 +72,11 @@ object A2aEndpointDescriptorFactory {
         context.principal.callerService.filter(_.local).map(_.service).map(service => s"service:${escape(service)}"))
       .orElse(if (context.principal.source.contains("self")) Some("self") else None)
     // The caller picks the context id, so only a caller with an identity can have a session that lasts.
-    val sessionId = callerId match {
-      case Some(id) => sessionIdFor(id, contextId)
-      case None     => UUID.randomUUID().toString
+    val sessionId = contextId.map { conversation =>
+      callerId match {
+        case Some(id) => sessionIdFor(id, conversation)
+        case None     => UUID.randomUUID().toString
+      }
     }
     CallContext(callerId, contextId, sessionId)
   }
@@ -112,13 +125,31 @@ object A2aEndpointDescriptorFactory {
 
     def handle(context: A2aEndpointConstructionContext, message: UserMessage): Future[Response] =
       Future {
-        val call = callContext(context, message.contextId)
+        val call = callContext(context, Some(message.contextId))
         Telemetry.withCurrentContext(Option(context.telemetryContext)) {
-          val reply = instanceFactory(context, call).onMessage(toSdkMessage(message))
-          if (reply == null)
+          val response = instanceFactory(context, call).onMessage(toSdkUserMessage(message))
+          if (response == null)
             throw new IllegalStateException(
-              s"A2A endpoint [${endpointClass.getName}] returned null from onMessage, it must return a reply")
-          toSpiReply(reply)
+              s"A2A endpoint [${endpointClass.getName}] returned null from onMessage, it must return a message or a task")
+          toSpiResponse(response)
+        }
+      }
+
+    def readTask(context: A2aEndpointConstructionContext, taskId: String): Future[Option[Task]] =
+      Future {
+        val call = callContext(context, None)
+        Telemetry.withCurrentContext(Option(context.telemetryContext)) {
+          val task = instanceFactory(context, call).getTask(taskId)
+          if (task == null)
+            throw new IllegalStateException(
+              s"A2A endpoint [${endpointClass.getName}] returned null from getTask, it must return an Optional")
+
+          task.toScala.map { found =>
+            if (found.taskId() != taskId)
+              throw new IllegalStateException(
+                s"A2A endpoint [${endpointClass.getName}] returned a task with id [${found.taskId()}] from getTask, it must return the task with the requested id [$taskId]")
+            toSpiTask(found)
+          }
         }
       }
 
@@ -132,14 +163,14 @@ object A2aEndpointDescriptorFactory {
       instanceFactory = context =>
         new A2aEndpointHandler {
           override def sendMessage(message: UserMessage): Future[Response] = handle(context, message)
-          // the endpoint only answers with messages, so there are no tasks
-          override def getTask(id: String): Future[Option[Task]] = Future.successful(None)
+
+          override def getTask(taskId: String): Future[Option[Task]] = readTask(context, taskId)
         },
       provided = false)
   }
 
-  private def toSdkMessage(message: UserMessage): A2aMessage =
-    new A2aMessage(
+  private def toSdkUserMessage(message: UserMessage): A2aUserMessage =
+    new A2aUserMessage(
       message.messageId,
       message.contextId,
       message.parts.map(toSdkPart).asJava,
@@ -181,8 +212,41 @@ object A2aEndpointDescriptorFactory {
     case other                         => other
   }
 
-  private def toSpiReply(reply: A2aReply): AgentMessage =
-    new AgentMessage(reply.parts().asScala.toSeq.map(toSpiPart), toScalaMap(reply.metadata()))
+  private def toSpiResponse(response: A2aResponse): Response = response match {
+    case message: A2aAgentMessage => toSpiAgentMessage(message)
+    case task: A2aTask            => toSpiTask(task)
+  }
+
+  private def toSpiAgentMessage(message: A2aAgentMessage): AgentMessage =
+    new AgentMessage(toSpiParts(message.parts()), toScalaMap(message.metadata()))
+
+  private def toSpiTask(task: A2aTask): Task =
+    new Task(
+      task.taskId(),
+      task.contextId(),
+      toSpiStatus(task.status()),
+      task.artifacts().asScala.toSeq.map(toSpiArtifact),
+      toScalaMap(task.metadata()))
+
+  private def toSpiStatus(status: A2aTask.Status): TaskStatus =
+    new TaskStatus(toSpiState(status.state()), toSpiParts(status.message()), status.timestamp())
+
+  private def toSpiState(state: A2aTask.State): TaskState = state match {
+    case A2aTask.State.SUBMITTED      => TaskState.Submitted
+    case A2aTask.State.WORKING        => TaskState.Working
+    case A2aTask.State.INPUT_REQUIRED => TaskState.InputRequired
+    case A2aTask.State.AUTH_REQUIRED  => TaskState.AuthRequired
+    case A2aTask.State.COMPLETED      => TaskState.Completed
+    case A2aTask.State.FAILED         => TaskState.Failed
+    case A2aTask.State.CANCELED       => TaskState.Canceled
+    case A2aTask.State.REJECTED       => TaskState.Rejected
+  }
+
+  private def toSpiArtifact(artifact: A2aTask.Artifact): Artifact =
+    new Artifact(artifact.artifactId(), artifact.name().toScala, toSpiParts(artifact.parts()))
+
+  private def toSpiParts(parts: java.util.List[A2aPart]): Seq[A2aEndpointDescriptor.Part] =
+    parts.asScala.toSeq.map(toSpiPart)
 
   private def toSpiPart(part: A2aPart): A2aEndpointDescriptor.Part = {
     val content: PartContent = part.content() match {
@@ -191,7 +255,7 @@ object A2aEndpointDescriptorFactory {
       case url: A2aPart.Content.Url   => new UrlContent(url.url())
       case raw: A2aPart.Content.Raw   => new RawContent(raw.base64())
       case _: A2aPart.Content.Unknown =>
-        throw new IllegalArgumentException("A2aPart.Content.Unknown cannot be used in a reply")
+        throw new IllegalArgumentException("A2aPart.Content.Unknown cannot be used in an agent message or a task")
     }
     new A2aEndpointDescriptor.Part(
       content,
