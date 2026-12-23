@@ -6,6 +6,7 @@ package akka.javasdk.impl.workflow
 
 import scala.concurrent.duration.FiniteDuration
 import scala.jdk.DurationConverters.JavaDurationOps
+import scala.jdk.OptionConverters.RichOptional
 
 import akka.annotation.InternalApi
 import akka.japi.function
@@ -22,12 +23,15 @@ import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowEffectImpl.Transitiona
 import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowStepEffectImpl.toPauseStepEffect
 import akka.javasdk.workflow.Workflow
 import akka.javasdk.workflow.Workflow.CommandHandler.NoArgCommandHandler
+import akka.javasdk.workflow.Workflow.CommandHandler.NoArgTimeoutHandler
 import akka.javasdk.workflow.Workflow.CommandHandler.OneArgCommandHandler
+import akka.javasdk.workflow.Workflow.CommandHandler.OneArgTimeoutHandler
 import akka.javasdk.workflow.Workflow.Effect
 import akka.javasdk.workflow.Workflow.Effect.PersistenceEffectBuilder
 import akka.javasdk.workflow.Workflow.Effect.Transitional
 import akka.javasdk.workflow.Workflow.ReadOnlyEffect
 import akka.javasdk.workflow.Workflow.StepEffect
+import akka.javasdk.workflow.Workflow.TimeoutEffect
 import akka.javasdk.workflow.Workflow.WithInput
 
 /**
@@ -40,9 +44,8 @@ object WorkflowEffects {
   case class StepTransition[I](stepName: String, input: Option[I], workflowClass: Option[Class[_]]) extends Transition
 
   sealed trait CommandHandler
-  case class UnaryCommandHandler(handler: akka.japi.function.Function[_, Effect[_]]) extends CommandHandler
-  case class BinaryCommandHandler(handler: akka.japi.function.Function2[_, _, Effect[_]], input: Any)
-      extends CommandHandler
+  case class UnaryCommandHandler(handler: akka.japi.function.Function[_, _]) extends CommandHandler
+  case class BinaryCommandHandler(handler: akka.japi.function.Function2[_, _, _], input: Any) extends CommandHandler
 
   case class PauseSettings(duration: FiniteDuration, timeoutHandler: CommandHandler)
 
@@ -79,6 +82,9 @@ object WorkflowEffects {
   def createStepEffectBuilder[S](): WorkflowStepEffectImpl[S] =
     WorkflowStepEffectImpl(NoPersistence, PauseTransition(None))
 
+  def createTimeoutEffectBuilder[S](): TimeoutEffect.Builder[S] =
+    new WorkflowTimeoutEffectImpl.BuilderImpl[S]
+
   private def validateReason(reason: String): Unit =
     require(reason != null && reason.nonEmpty, "Given reason must not be null or empty")
 
@@ -87,6 +93,11 @@ object WorkflowEffects {
       case handler: NoArgCommandHandler =>
         UnaryCommandHandler(handler.handler())
       case handler: OneArgCommandHandler =>
+        BinaryCommandHandler(handler.handler(), handler.input())
+      // FIXME: the router and component discovery do not support timeout handlers yet (phase 2)
+      case handler: NoArgTimeoutHandler =>
+        UnaryCommandHandler(handler.handler())
+      case handler: OneArgTimeoutHandler =>
         BinaryCommandHandler(handler.handler(), handler.input())
     }
   }
@@ -381,5 +392,83 @@ object WorkflowEffects {
       extends WithInput[I, StepEffect] {
     def withInput(input: I): StepEffect =
       WorkflowStepEffectImpl(persistence, StepTransition(stepName, Some(input), Some(workflowClass)))
+  }
+
+  /**
+   * INTERNAL API
+   */
+  @InternalApi
+  sealed trait WorkflowTimeoutEffectImpl extends TimeoutEffect
+
+  /**
+   * INTERNAL API
+   */
+  @InternalApi
+  object WorkflowTimeoutEffectImpl {
+
+    final case class TransitionEffectImpl[S](persistence: Persistence[S], transition: Transition)
+        extends WorkflowTimeoutEffectImpl
+
+    final case class ErrorEffectImpl(description: String) extends WorkflowTimeoutEffectImpl
+
+    sealed class TransitionBuilderImpl[S](persistence: Persistence[S]) extends TimeoutEffect.TransitionBuilder {
+
+      override def thenTransitionTo[W](methodRef: Function[W, StepEffect]): TimeoutEffect = {
+        val method = MethodRefResolver.resolveMethodRef(methodRef)
+        val stepName = WorkflowDescriptor.stepMethodName(method)
+        TransitionEffectImpl(persistence, StepTransition(stepName, None, Some(method.getDeclaringClass)))
+      }
+
+      override def thenTransitionTo[W, I](
+          methodRef: function.Function2[W, I, StepEffect]): WithInput[I, TimeoutEffect] = {
+        val method = MethodRefResolver.resolveMethodRef(methodRef)
+        val stepName = WorkflowDescriptor.stepMethodName(method)
+
+        (input: I) =>
+          TransitionEffectImpl(persistence, StepTransition(stepName, Some(input), Some(method.getDeclaringClass)))
+      }
+
+      override def thenPause(): TimeoutEffect =
+        TransitionEffectImpl(persistence, PauseTransition.noReason)
+
+      override def thenPause(reason: String): TimeoutEffect = {
+        validateReason(reason)
+        TransitionEffectImpl(persistence, PauseTransition.withReason(reason))
+      }
+
+      override def thenPause(pauseSettings: Workflow.PauseSettings): TimeoutEffect = {
+        val settings =
+          WorkflowEffects.PauseSettings(
+            pauseSettings.timeout().toScala,
+            toTimeoutHandler(pauseSettings.timeoutHandler()))
+
+        TransitionEffectImpl(persistence, PauseTransition(pauseSettings.reason().toScala, Some(settings)))
+      }
+
+      override def thenEnd(): TimeoutEffect =
+        TransitionEffectImpl(persistence, EndTransition.noReason)
+
+      override def thenEnd(reason: String): TimeoutEffect = {
+        validateReason(reason)
+        TransitionEffectImpl(persistence, EndTransition.withReason(reason))
+      }
+
+      override def thenDelete(): TimeoutEffect =
+        TransitionEffectImpl(persistence, DeleteTransition.noReason)
+
+      override def thenDelete(reason: String): TimeoutEffect = {
+        validateReason(reason)
+        TransitionEffectImpl(persistence, DeleteTransition.withReason(reason))
+      }
+    }
+
+    final class BuilderImpl[S] extends TransitionBuilderImpl[S](NoPersistence) with TimeoutEffect.Builder[S] {
+
+      override def updateState(newState: S): TimeoutEffect.TransitionBuilder =
+        new TransitionBuilderImpl(UpdateState(newState))
+
+      override def error(message: String): TimeoutEffect =
+        ErrorEffectImpl(message)
+    }
   }
 }
