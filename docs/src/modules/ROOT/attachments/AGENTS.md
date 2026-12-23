@@ -158,6 +158,7 @@ Decide the component mapping BEFORE writing code. The full rubrics with reasonin
 | API for browsers; SSE/WebSocket; serve a UI | HTTP Endpoint | Non-browser clients → gRPC Endpoint |
 | Typed contract for services and other non-browser clients | gRPC Endpoint | Browser-facing consumers → HTTP Endpoint |
 | Expose tools/resources/prompts to LLM clients in other services | MCP Endpoint | Agents in the same service → function tools; human or programmatic clients → HTTP/gRPC Endpoint |
+| Expose the service as an agent to other A2A agents | A2A Endpoint | Tools for LLM clients → MCP Endpoint; agents in the same service → ComponentClient |
 | Pure logic: validation, calculation, transformation | Plain class in `domain` | Never a component; no state, no subscription, no schedule, no API |
 
 Boundary rules:
@@ -173,7 +174,7 @@ Boundary rules:
 - Exactly ONE command handler per agent (enforces single responsibility)
 - Returns `Effect<T>` or `StreamEffect` (for streaming responses)
 - Use `effects().systemMessage().userMessage().thenReply()`
-- Three types of tools: `@FunctionTool` (agent methods), external tools via `.tools()`, MCP tools via `.mcpTools()`
+- Four types of tools: `@FunctionTool` (agent methods), external tools via `.tools()`, MCP tools via `.mcpTools()`, skills of remote A2A agents via `.a2aAgents()`
 - A tool returning a plain type produces a JSON tool response. To return media to the model, declare the return type as `MessageContent` and return `ImageMessageContent.fromBytes(...)`, `PdfMessageContent.fromBytes(...)`, or `TextMessageContent` (SDK 3.6.1+)
 - To return several pieces of content in one tool result, declare `List<MessageContent>`; elements are delivered in list order. `List<? extends MessageContent>` and subtype lists work; any other element type falls back to a plain JSON response
 - A `MessageContent` tool must return a non-null value, and a list form must contain at least one non-null element — otherwise `IllegalArgumentException`
@@ -233,6 +234,7 @@ Boundary rules:
 - **CRITICAL**: ESE views use `onEvent(Event)`, KVE views use `onUpdate(State)`
 - TableUpdater uses `effects().updateRow()`, access current with `rowState()`
 - Row records are public and named `Entry`, or more specific like `ForecastEntry`
+- One View serves several queries over the same rows. Add a query to the existing View instead of creating another View of the same rows. Akka updates each View separately for every change of its source, so one View has fewer updates than several
 
 **Workflow**
 - Extends `Workflow<State>`, has `@Component(id = "...")`
@@ -301,7 +303,7 @@ src/main/proto/
 - Autonomous Agent: `{Purpose}Agent` or `{Role}Agent` (e.g., `ResearchCoordinator`, `TriageAgent`)
 - Task definitions: `{Domain}Tasks` (e.g., `ResearchTasks`, `SupportTasks`)
 - Entity: `{DomainName}Entity` (e.g., `CreditCardEntity`)
-- View: `{DomainName}{ByQueryField}View` (e.g., `CreditCardsByCardholderView`)
+- View: `{Rows}View`, what its rows hold (e.g., `CreditCardsView`, `PeopleView`). One view may serve several queries over the same rows, such as by cardholder, by status, or both
 - Workflow: `{ProcessName}Workflow` (e.g., `BankTransferWorkflow`)
 - Consumer: `{Purpose}Consumer` (e.g., `CounterEventsConsumer`)
 - Timed Action: `{DomainName}TimedAction` (e.g., `OrderTimedAction`)
@@ -973,6 +975,7 @@ Before presenting code, verify:
 
 **View**
 - [ ] `@Consume` on TableUpdater, not View class
+- [ ] No two Views with the same rows from the same source; one View has a query for each lookup
 - [ ] Multi-row queries use wrapper record with `AS` clause
 - [ ] ESE views use `onEvent()` not `onUpdate()`
 

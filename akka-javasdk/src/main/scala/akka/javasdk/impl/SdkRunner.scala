@@ -52,6 +52,8 @@ import akka.javasdk.TextSanitizer
 import akka.javasdk.Tracing
 import akka.javasdk.UnhandledExceptionContext
 import akka.javasdk.UnhandledExceptionHandler
+import akka.javasdk.a2a.A2aRequestContext
+import akka.javasdk.a2a.AbstractA2aEndpoint
 import akka.javasdk.agent.Agent
 import akka.javasdk.agent.AgentContext
 import akka.javasdk.agent.AgentRegistry
@@ -62,6 +64,7 @@ import akka.javasdk.agent.ModelProvider
 import akka.javasdk.agent.autonomous.AutonomousAgent
 import akka.javasdk.annotations.Component
 import akka.javasdk.annotations.GrpcEndpoint
+import akka.javasdk.annotations.a2a.A2aEndpoint
 import akka.javasdk.annotations.http.HttpEndpoint
 import akka.javasdk.annotations.mcp.McpEndpoint
 import akka.javasdk.client.ComponentClient
@@ -93,6 +96,8 @@ import akka.javasdk.impl.agent.GuardrailProvider
 import akka.javasdk.impl.agent.GuardrailProvider.AgentGuardrails
 import akka.javasdk.impl.agent.OverrideModelProvider
 import akka.javasdk.impl.agent.PromptTemplateClient
+import akka.javasdk.impl.agent.RemoteA2aSettings
+import akka.javasdk.impl.agent.RemoteMcpSettings
 import akka.javasdk.impl.agent.TaskExpiry
 import akka.javasdk.impl.agent.autonomous.AgentDefinitionImpl
 import akka.javasdk.impl.agent.autonomous.CapabilityConverter
@@ -109,9 +114,11 @@ import akka.javasdk.impl.evaluation.EvaluatorSettings
 import akka.javasdk.impl.evaluation.GuardedEvaluationClient
 import akka.javasdk.impl.eventsourcedentity.EventSourcedEntityImpl
 import akka.javasdk.impl.grpc.GrpcClientProviderImpl
+import akka.javasdk.impl.grpc.RemoteGrpcSettings
 import akka.javasdk.impl.http.HttpClientProviderImpl
 import akka.javasdk.impl.http.HttpRequestContextImpl
 import akka.javasdk.impl.http.JwtClaimsImpl
+import akka.javasdk.impl.http.RemoteHttpSettings
 import akka.javasdk.impl.keyvalueentity.KeyValueEntityImpl
 import akka.javasdk.impl.ledger.LedgerClientImpl
 import akka.javasdk.impl.objectstorage.ObjectStorageProviderImpl
@@ -143,6 +150,7 @@ import akka.javasdk.validation.ast.runtime.RuntimeTypeDef
 import akka.javasdk.workflow.Workflow
 import akka.javasdk.workflow.WorkflowContext
 import akka.runtime.sdk.spi
+import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.AgentDescriptor
 import akka.runtime.sdk.spi.AutonomousAgentDescriptor
 import akka.runtime.sdk.spi.ComponentClients
@@ -184,6 +192,7 @@ import akka.runtime.sdk.spi.SpiEventingSupportSettings
 import akka.runtime.sdk.spi.SpiGuardrailSetup
 import akka.runtime.sdk.spi.SpiLedgerSettings
 import akka.runtime.sdk.spi.SpiMockedEventingSettings
+import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import akka.runtime.sdk.spi.SpiSanitizerClient
 import akka.runtime.sdk.spi.SpiSanitizerEngine
 import akka.runtime.sdk.spi.SpiSanitizerSetup
@@ -247,7 +256,7 @@ object SdkRunner {
     }
   }
 
-  def extractSpiSettings(applicationConf: Config): SpiSettings = {
+  def extractSpiSettings(applicationConf: Config, testMode: Boolean = false): SpiSettings = {
     val eventSourcedEntitySnapshotEvery = applicationConf.getInt("akka.javasdk.event-sourced-entity.snapshot-every")
 
     if (applicationConf.hasPath("akka.javasdk.event-sourced-entity.cleanup-deleted-after"))
@@ -312,10 +321,10 @@ object SdkRunner {
       Some(sanitizationSettings),
       Some(spiDeployedEventingSettings),
       ledgerSettings,
-      a2aAgentSettings = Map.empty,
-      mcpServerSettings = Map.empty,
-      httpServerSettings = Map.empty,
-      grpcServerSettings = Map.empty)
+      a2aAgentSettings = RemoteA2aSettings.fromConfig(applicationConf, testMode),
+      mcpServerSettings = RemoteMcpSettings.fromConfig(applicationConf, testMode),
+      httpServerSettings = RemoteHttpSettings.fromConfig(applicationConf, testMode),
+      grpcServerSettings = RemoteGrpcSettings.fromConfig(applicationConf, testMode))
   }
 
   private def extractDevObjectStorageBuckets(objectStorageConf: Config): Seq[SpiDevObjectStorageBucketConfig] = {
@@ -493,8 +502,11 @@ class SdkRunner private (
 
   override def expectedRuntimeVersion: Option[String] = Some(BuildInfo.runtimeVersion)
 
+  /** The TestKit runs the service in test mode. */
+  def testMode: Boolean = false
+
   override lazy val getSettings: SpiSettings =
-    extractSpiSettings(applicationConfig)
+    extractSpiSettings(applicationConfig, testMode)
 
   override def start(startContext: StartContext): Future[SpiComponents] = {
     try {
@@ -524,7 +536,8 @@ class SdkRunner private (
         httpMockLookup,
         grpcMockLookup,
         startContext.inMemorySpanExporter,
-        startContext.httpEndpointBound)
+        startContext.httpEndpointBound,
+        startContext.remoteClientCredentials)
       Future.successful(app.spiComponents)
     } catch {
       case NonFatal(ex) =>
@@ -552,6 +565,7 @@ private object ComponentType {
   val HttpEndpoint = "http-endpoint"
   val GrpcEndpoint = "grpc-endpoint"
   val McpEndpoint = "mcp-endpoint"
+  val A2aEndpoint = "a2a-endpoint"
   val Consumer = "consumer"
   val TimedAction = "timed-action"
   val View = "view"
@@ -699,7 +713,8 @@ private final class Sdk(
       java.util.function.Function[akka.http.javadsl.model.HttpRequest, akka.http.javadsl.model.HttpResponse]],
     grpcMockLookup: GrpcClientProviderImpl.ClientKey => Option[AkkaGrpcClient],
     inMemorySpanExporter: Option[InMemorySpanExporter],
-    httpEndpointBound: Future[InetSocketAddress]) {
+    httpEndpointBound: Future[InetSocketAddress],
+    remoteClientCredentials: SpiRemoteClientCredentials) {
 
   import Sdk._
 
@@ -748,7 +763,8 @@ private final class Sdk(
     // We know it is a dispatcher/executor
     sdkExecutionContext.asInstanceOf[Executor],
     None,
-    httpMockLookup)
+    httpMockLookup,
+    servers = new HttpClientProviderImpl.Servers(spiSettings.httpServerSettings, remoteClientCredentials))
 
   private lazy val userServiceConfig = {
     // hiding these paths from the config provided to user
@@ -764,7 +780,8 @@ private final class Sdk(
     userServiceConfig,
     deploymentInfo,
     remoteIdentification.map(ri => GrpcClientProviderImpl.AuthHeaders(ri.headerName, ri.headerValue)),
-    grpcMockLookup)
+    grpcMockLookup,
+    new GrpcClientProviderImpl.Servers(spiSettings.grpcServerSettings, remoteClientCredentials))
 
   private lazy val overrideModelProvider = new OverrideModelProvider
   private lazy val overrideDecisionModelProvider = new OverrideDecisionModelProvider
@@ -888,7 +905,8 @@ private final class Sdk(
       true
     } else {
       // additional check to skip logging for endpoints
-      if (!clz.hasAnnotation[HttpEndpoint] && !clz.hasAnnotation[GrpcEndpoint] && !clz.hasAnnotation[McpEndpoint]) {
+      if (!clz.hasAnnotation[HttpEndpoint] && !clz.hasAnnotation[GrpcEndpoint] && !clz.hasAnnotation[McpEndpoint] &&
+        !clz.hasAnnotation[A2aEndpoint]) {
         // this could happen when we remove the @Component annotation from the class,
         // the file descriptor generated by annotation processor might still have this class entry,
         // for instance when working with IDE and incremental compilation (without clean)
@@ -964,6 +982,13 @@ private final class Sdk(
     .map { mcpEndpointClass =>
       val anyRefClass = mcpEndpointClass.asInstanceOf[Class[AnyRef]]
       McpEndpointDescriptorFactory(anyRefClass, mcpEndpointFactory(anyRefClass))(sdkExecutionContext)
+    }
+
+  private val a2aEndpoints = componentClasses
+    .filter(Reflect.isA2aEndpoint)
+    .map { a2aEndpointClass =>
+      val endpointClass = a2aEndpointClass.asInstanceOf[Class[AbstractA2aEndpoint]]
+      A2aEndpointDescriptorFactory(endpointClass, a2aEndpointFactory(endpointClass))(sdkExecutionContext)
     }
 
   private var eventSourcedEntityDescriptors = Vector.empty[EventSourcedEntityDescriptor]
@@ -1309,6 +1334,9 @@ private final class Sdk(
           }
         }
 
+        AgentImpl.validateA2aAgentsConfigured(agentDefinition.a2aAgents.asScala.toSeq, applicationConfig, componentId)
+        AgentImpl.validateMcpServersConfigured(agentDefinition.mcpTools.asScala.toSeq, applicationConfig, componentId)
+
         val allSpiTaskDefinitions: Seq[SpiTask.SpiTaskDefinition] =
           agentDefinition.capabilities.asScala.toSeq
             .collect { case ta: TaskAcceptanceImpl => ta }
@@ -1590,7 +1618,8 @@ private final class Sdk(
         autonomousAgentDescriptors ++
         evaluatorDescriptors ++
         durableEvaluatorDescriptors ++
-        mcpEndpoints)
+        mcpEndpoints ++
+        a2aEndpoints)
         .filterNot(isDisabled(combinedDisabledComponents))
 
     val preStart = { (system: ActorSystem[_]) =>
@@ -1845,6 +1874,51 @@ private final class Sdk(
         case withBaseClass: AbstractMcpEndpoint => withBaseClass._internalSetRequestContext(mcpRequestContext)
         case _                                  =>
       }
+      instance
+  }
+
+  private def a2aEndpointFactory[E <: AbstractA2aEndpoint](
+      a2aEndpointClass: Class[E]): (A2aEndpointConstructionContext, A2aEndpointDescriptorFactory.CallContext) => E = {
+    (context: A2aEndpointConstructionContext, call: A2aEndpointDescriptorFactory.CallContext) =>
+      val telemetryContext = Option(context.telemetryContext)
+      val callerSpiffe = callerSpiffeHeaderValue(context.spiffeContext)
+
+      lazy val a2aRequestContext = new A2aRequestContext {
+        override def getPrincipals: Principals =
+          PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
+
+        override def getJwtClaims: JwtClaims =
+          context.jwt match {
+            case Some(jwtClaims) => new JwtClaimsImpl(jwtClaims)
+            case None =>
+              throw new RuntimeException(
+                "There are no JWT claims defined but trying accessing the JWT claims. The class needs to be annotated with @JWT.")
+          }
+
+        override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, sdkTracerFactory)
+
+        override def requestHeader(headerName: String): Optional[HttpHeader] =
+          // Note: force cast to Java header model
+          context.requestHeaders.header(headerName).asInstanceOf[Option[HttpHeader]].toJava
+
+        override def allRequestHeaders(): util.List[HttpHeader] =
+          // Note: force cast to Java header model
+          context.requestHeaders.allHeaders.asInstanceOf[Seq[HttpHeader]].asJava
+
+        override def getSpiffeContext(): Optional[SpiffeContext] =
+          SpiffeContextImpl.fromSpiOpt(context.spiffeContext)
+
+        override def callerId(): Optional[String] = call.callerId.toJava
+        override def contextId(): String = call.contextId
+        override def sessionId(): String = call.sessionId
+      }
+
+      val instance = wiredInstance("A2A Endpoint", a2aEndpointClass) {
+        sideEffectingComponentInjects(telemetryContext, callerSpiffe).orElse {
+          case p if p == classOf[A2aRequestContext] => a2aRequestContext
+        }
+      }
+      instance._internalSetRequestContext(a2aRequestContext)
       instance
   }
 

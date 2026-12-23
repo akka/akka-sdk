@@ -251,6 +251,7 @@ include::example$transfer-workflow-compensation/src/main/java/com/example/transf
 <1> Pauses the Workflow execution.
 <2> Specifies a pause duration and a timeout handler. The timeout handler should return `Effect<Done>`.
 
+A command handler can store new input while the workflow is paused with `effects().updateState(newState).noTransition().thenReply(reply)`. The workflow stays paused and keeps its pause timeout and timeout handler. A workflow that is not paused rejects the state update with an error. A pause timeout handler must return another transition.
 
 CAUTION: Exposing additional mutational methods from the Workflow implementation should be done with special caution.
 Accepting a call to such a method should only be possible when the Workflow is in the expected state. If the workflow

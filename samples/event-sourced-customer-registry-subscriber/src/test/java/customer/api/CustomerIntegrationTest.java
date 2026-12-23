@@ -6,7 +6,7 @@ import akka.http.javadsl.model.StatusCodes;
 import akka.javasdk.http.StrictResponse;
 import akka.util.ByteString;
 import customer.api.CustomerRegistryEndpoint.CreateCustomerRequest;
-import customer.application.CustomersByNameView;
+import customer.application.CustomersView;
 import customer.domain.CustomerEntry;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -59,7 +59,7 @@ public class CustomerIntegrationTest extends CustomerRegistryIntegrationTest {
       .untilAsserted(() -> {
         var foundCustomers = componentClient
           .forView()
-          .method(CustomersByNameView::findByName)
+          .method(CustomersView::findByName)
           .invoke(createRequest.name())
           .customers()
           .stream()

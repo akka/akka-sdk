@@ -28,8 +28,10 @@ public interface MockedHttpServices {
 
   /**
    * Register or replace a mock handler for calls made through {@code
-   * httpClientProvider.httpClientFor(serviceName)}. The mock also applies to a service with that
-   * name in a platform service, reached through {@code forPlatformService}.
+   * httpClientProvider.httpClientFor(serviceName)}, or through {@code
+   * httpClientProvider.httpClientForServer(serviceName)} for a server of the configuration. The
+   * mock also applies to a service with that name in a platform service, reached through {@code
+   * forPlatformService}.
    */
   void mockResponse(String serviceName, Function<HttpRequest, HttpResponse> handler);
 

@@ -148,6 +148,7 @@ The configuration block has one key per component type:
 |HTTP Endpoint |`http-endpoint`
 |gRPC Endpoint |`grpc-endpoint`
 |MCP Endpoint |`mcp-endpoint`
+|A2A Endpoint |`a2a-endpoint`
 |Evaluator |`evaluator`
 |Durable Evaluator |`durable-evaluator`
 |===

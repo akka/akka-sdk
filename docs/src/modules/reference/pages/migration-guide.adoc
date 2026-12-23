@@ -4,6 +4,17 @@ include::ROOT:partial$include.adoc[]
 
 == SDK 3.8.0
 
+[#sanitizer-masks]
+=== Sanitizer masks
+
+A `pattern` or `predefined` entry of `akka.javasdk.sanitization.sanitizers` now replaces a matched text with a label. A `pattern` entry uses its name, such as `[customer-ids]`, and a `predefined` entry uses its group, such as `[EMAIL]`. Before, it replaced the text with one `*` for each character. This affects services that upgrade:
+
+* A test that asserts a mask of `*` fails. Assert the label instead.
+* A log query or an alert that looks for `*` does not find masked text. Look for the label instead.
+* Text that the runtime or application code stored masked before the upgrade, such as session memory and ledger records, keeps the `*` mask.
+
+See xref:sdk:sanitization.adoc#_overview[Data sanitization].
+
 [#entity-ttl-and-replication-filter-changes]
 === Entity TTL and replication filter changes
 
@@ -169,7 +180,7 @@ A `ToolCallGuardrail` that replaces an `mcp-tool-request` entry behaves differen
 * The runtime records the `ToolCallGuardrail` decision in the ledger.
 * On the same MCP tool call, the runtime evaluates `ToolCallGuardrail` entries before `TextGuardrail` entries with `mcp-tool-request`. The `TextGuardrail` entries run only when no blocking `ToolCallGuardrail` stopped the call.
 
-The runtime records no guardrail decision for a `TextGuardrail`. The experiment runner therefore reports a turn that a `TextGuardrail` stopped as a failed `target` result, not as a `guardrail` result. When the agent maps the failure to a reply in `onFailure`, the attempt is inconclusive. `Gate.guardrailShouldStop(name)` and `Gate.guardrailShouldDeny(name)` do not see a `TextGuardrail`.
+The runtime records no guardrail decision for a `TextGuardrail`. The experiment runner therefore reports a turn that a `TextGuardrail` stopped as a failed `target` result, not as a `guardrail` result. When the agent maps the failure to a reply in `onFailure`, the attempt is inconclusive. `Gate.guardrailShouldStop(name)` and `Gate.guardrailShouldDeny(name)` do not see a `TextGuardrail`. `priorDecisions()` holds no decision of a `TextGuardrail`.
 
 Remove `use-for` from the migrated entry. The service fails to start when a `ModelCallGuardrail`, `AgentResponseGuardrail`, or `ToolCallGuardrail` entry defines `use-for`.
 
