@@ -137,7 +137,7 @@ The check also applies to messages with a task id. The runtime calls `getTask` b
 
 The caller id has the issuer and the subject of the JWT. To share a task between callers, store another owner id with the task, for example the id of a team, and compare that id in `getTask`.
 
-A2A also describes link:{url-ext-a2a-security-schemes}[other authentication methods, window="new"]: API keys, other HTTP authentication, OAuth2, OpenID Connect, and mutual TLS. `callerId()` uses only a JWT or the identity of a calling Akka service. For another credential, verify the credential in your endpoint and derive a stable owner id from it. Then store and compare that owner id in the same way.
+A2A also describes link:{url-ext-a2a-security-schemes}[other authentication methods, window="new"], for example API keys, OAuth2, and mutual TLS. `callerId()` uses only a JWT or the identity of a calling Akka service. To use another credential, such as an API key, read it with `requestContext().requestHeader(headerName)`. Verify the credential in your endpoint and derive a stable owner id from it. Then store and compare that owner id in the same way. The endpoint cannot read the client certificate of a mutual TLS connection. A caller that connects with mutual TLS also needs another credential, such as a JWT.
 
 === Streaming task updates
 
