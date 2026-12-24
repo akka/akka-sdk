@@ -5,7 +5,6 @@
 package akka.javasdk.impl
 
 import java.net.URI
-import java.nio.ByteBuffer
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util
@@ -67,12 +66,6 @@ private[javasdk] class MetadataImpl private (val entries: Seq[SpiMetadataEntry])
     entries.collect {
       case entry if key.equalsIgnoreCase(entry.key) => entry.value
     }
-
-  override def getBinary(key: String): Optional[ByteBuffer] =
-    Optional.empty[ByteBuffer] // binary not supported
-
-  override def getBinaryAll(key: String): util.List[ByteBuffer] =
-    util.Collections.emptyList()
 
   override def getAllKeys: util.List[String] = getAllKeysScala.asJava
   private[akka] def getAllKeysScala: Seq[String] = entries.map(_.key)

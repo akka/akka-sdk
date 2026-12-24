@@ -4,6 +4,30 @@ include::ROOT:partial$include.adoc[]
 
 == SDK 3.8.0
 
+[#removed-deprecated-apis]
+=== Removal of APIs deprecated in SDK 3.6.x
+
+The SDK no longer has the APIs that SDK 3.6.x deprecated. Replace them as follows:
+
+[cols="1,1"]
+|===
+| Removed | Replacement
+
+| `ImageMessageContent.fromUrl`
+| `ImageMessageContent.fromUri`
+
+| `PdfMessageContent.fromUrl`
+| `PdfMessageContent.fromUri`
+
+| `Metadata.getBinary`
+| `Metadata.get`
+
+| `Metadata.getBinaryAll`
+| `Metadata.getAll`
+|===
+
+`fromUri` takes a `String` or a `java.net.URI`. Convert a `java.net.URL` with `URL.toURI()`.
+
 [#sanitizer-masks]
 === Sanitizer masks
 

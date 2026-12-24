@@ -6,7 +6,6 @@ package akka.javasdk.agent;
 
 import akka.javasdk.objectstorage.ObjectStorage;
 import java.net.URI;
-import java.net.URL;
 import java.util.Optional;
 
 /**
@@ -251,39 +250,6 @@ public sealed interface MessageContent {
     }
 
     /**
-     * @deprecated Use {@link #fromUri(String)} instead.
-     */
-    @Deprecated(forRemoval = true, since = "3.6.0")
-    public static ImageUrlMessageContent fromUrl(String url) {
-      return fromUri(url);
-    }
-
-    /**
-     * @deprecated Use {@link #fromUri(URI)} instead.
-     */
-    @Deprecated(forRemoval = true, since = "3.6.0")
-    public static ImageUrlMessageContent fromUrl(URL url) {
-      return fromUri(URI.create(url.toString()));
-    }
-
-    /**
-     * @deprecated Use {@link #fromUri(URI, DetailLevel)} instead.
-     */
-    @Deprecated(forRemoval = true, since = "3.6.0")
-    public static ImageUrlMessageContent fromUrl(URL url, DetailLevel detailLevel) {
-      return fromUri(URI.create(url.toString()), detailLevel);
-    }
-
-    /**
-     * @deprecated Use {@link #fromUri(URI, DetailLevel, String)} instead.
-     */
-    @Deprecated(forRemoval = true, since = "3.6.0")
-    public static ImageUrlMessageContent fromUrl(
-        URL url, DetailLevel detailLevel, String mimeType) {
-      return fromUri(URI.create(url.toString()), detailLevel, mimeType);
-    }
-
-    /**
      * Controls the level of detail used when processing images.
      *
      * <p>The detail level affects both the quality of image analysis and the number of tokens
@@ -376,22 +342,6 @@ public sealed interface MessageContent {
      */
     public static PdfBytesMessageContent fromBytes(byte[] data) {
       return new PdfBytesMessageContent(data);
-    }
-
-    /**
-     * @deprecated Use {@link #fromUri(String)} instead.
-     */
-    @Deprecated(forRemoval = true, since = "3.6.0")
-    public static PdfUrlMessageContent fromUrl(String url) {
-      return fromUri(url);
-    }
-
-    /**
-     * @deprecated Use {@link #fromUri(URI)} instead.
-     */
-    @Deprecated(forRemoval = true, since = "3.6.0")
-    public static PdfUrlMessageContent fromUrl(URL url) {
-      return fromUri(URI.create(url.toString()));
     }
   }
 }
