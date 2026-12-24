@@ -15,9 +15,9 @@ import java.util.stream.Collectors;
  *
  * @param messageId set by the caller
  * @param contextId the context id of the conversation. The caller sets it to group the messages of
- *     a conversation. The runtime generates one for the first message, and sends it to the caller
- *     with an {@link A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link
- *     A2aTask#contextId()}.
+ *     a conversation. For a message with a task id, this is the context id of the task. The runtime
+ *     generates one for the first message, and sends it to the caller with an {@link
+ *     A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link A2aTask#contextId()}.
  * @param taskId the id of the task that the message continues, empty for a message that does not
  *     refer to a task
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those

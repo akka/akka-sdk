@@ -69,10 +69,10 @@ public interface A2aRequestContext {
   Optional<String> callerId();
 
   /**
-   * The context id of the conversation. This is the context id of the message. The runtime
-   * generates one for the first message of a conversation, and sends it to the caller with an
-   * {@link A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link
-   * A2aTask#contextId()}.
+   * The context id of the conversation. This is the context id of the message. For a message with a
+   * task id, this is the context id of the task. The runtime generates one for the first message of
+   * a conversation, and sends it to the caller with an {@link A2aAgentMessage}. With an {@link
+   * A2aTask}, the runtime sends {@link A2aTask#contextId()}.
    *
    * @throws IllegalStateException in {@link AbstractA2aEndpoint#getTask} and {@link
    *     AbstractA2aEndpoint#taskUpdates}

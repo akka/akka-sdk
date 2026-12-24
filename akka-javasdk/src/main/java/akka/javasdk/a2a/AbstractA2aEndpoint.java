@@ -76,6 +76,9 @@ public abstract class AbstractA2aEndpoint {
    * Read a task by its id. The returned task must have the given id. Empty when there is no task
    * with the id. Empty by default.
    *
+   * <p>The runtime also calls this method before {@link #onMessage}, for a message with a task id.
+   * An empty result rejects the message.
+   *
    * <p>Any caller that the ACL allows can ask for any task id. Throwing an exception gives the
    * caller an internal error without details.
    */

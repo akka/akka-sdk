@@ -35,12 +35,22 @@ public class A2aEndpointTest extends TestKitSupport {
     return parse(post(path, messageRequest("SendMessage", text, contextId), authorization));
   }
 
+  private JsonNode replyToTask(String path, String text, String taskId, String contextId) {
+    return parse(post(path, messageRequest("SendMessage", text, contextId, taskId), null));
+  }
+
   private JsonNode getTask(String path, String taskId) {
     return parse(post(path, taskRequest("GetTask", taskId), null));
   }
 
   private static String messageRequest(String method, String text, String contextId) {
+    return messageRequest(method, text, contextId, null);
+  }
+
+  private static String messageRequest(
+      String method, String text, String contextId, String taskId) {
     var contextField = contextId == null ? "" : ",\"contextId\":\"" + contextId + "\"";
+    var taskField = taskId == null ? "" : ",\"taskId\":\"" + taskId + "\"";
     return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\""
         + method
         + "\",\"params\":{\"message\":"
@@ -48,6 +58,7 @@ public class A2aEndpointTest extends TestKitSupport {
         + text
         + "\"}]"
         + contextField
+        + taskField
         + "}}}";
   }
 
@@ -217,6 +228,89 @@ public class A2aEndpointTest extends TestKitSupport {
   @Test
   public void answerUnknownTaskWithTaskNotFound() {
     var response = getTask("/a2a/test", "unknown");
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
+  }
+
+  /** The id of a new task in the state INPUT_REQUIRED. */
+  private String startQuestionTask(String contextId) {
+    var task = sendMessage("/a2a/test", "question task", contextId).get("result").get("task");
+    assertThat(task.get("contextId").asText()).isEqualTo(contextId);
+    assertThat(task.get("status").get("state").asText()).isEqualTo("TASK_STATE_INPUT_REQUIRED");
+    return task.get("id").asText();
+  }
+
+  private static void assertCompletedByReply(
+      JsonNode task, String taskId, String contextId, String reply) {
+    assertThat(task.get("id").asText()).isEqualTo(taskId);
+    assertThat(task.get("contextId").asText()).isEqualTo(contextId);
+    assertThat(task.get("status").get("state").asText()).isEqualTo("TASK_STATE_COMPLETED");
+
+    var text = task.get("artifacts").get(0).get("parts").get(0).get("text").asText();
+    assertThat(text)
+        .isEqualTo(
+            "reply=" + reply + "|message context=" + contextId + "|request context=" + contextId);
+  }
+
+  @Test
+  public void continueATaskWithOnlyTheTaskId() {
+    var taskId = startQuestionTask("ctx-1");
+
+    var task = replyToTask("/a2a/test", "blue", taskId, null).get("result").get("task");
+    assertCompletedByReply(task, taskId, "ctx-1", "blue");
+    assertCompletedByReply(getTask("/a2a/test", taskId).get("result"), taskId, "ctx-1", "blue");
+  }
+
+  @Test
+  public void continueATaskWithTheTaskIdAndItsContextId() {
+    var taskId = startQuestionTask("ctx-1");
+
+    var task = replyToTask("/a2a/test", "blue", taskId, "ctx-1").get("result").get("task");
+    assertCompletedByReply(task, taskId, "ctx-1", "blue");
+  }
+
+  @Test
+  public void continueATaskWithAStreamingMessage() {
+    var taskId = startQuestionTask("ctx-1");
+
+    var request = messageRequest("SendStreamingMessage", "blue", null, taskId);
+    var events = stream("/a2a/test", request);
+    assertThat(events).hasSize(1);
+    assertCompletedByReply(events.get(0).get("task"), taskId, "ctx-1", "blue");
+  }
+
+  @Test
+  public void rejectMessageWithAnotherContextIdThanTheTask() {
+    var taskId = startQuestionTask("ctx-1");
+
+    var response = replyToTask("/a2a/test", "blue", taskId, "ctx-2");
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32602);
+
+    var task = getTask("/a2a/test", taskId).get("result");
+    assertThat(task.get("contextId").asText()).isEqualTo("ctx-1");
+    assertThat(task.get("status").get("state").asText()).isEqualTo("TASK_STATE_INPUT_REQUIRED");
+    assertThat(statusTimestamp(task)).isEqualTo(TestA2aEndpoint.STARTED_AT);
+    assertThat(task.get("artifacts")).isEmpty();
+  }
+
+  @Test
+  public void rejectMessageForAnUnknownTask() {
+    var response = replyToTask("/a2a/test", "blue", "unknown", null);
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
+  }
+
+  @Test
+  public void rejectMessageForACompletedTask() {
+    var taskId = startQuestionTask("ctx-1");
+    replyToTask("/a2a/test", "blue", taskId, null);
+
+    var response = replyToTask("/a2a/test", "red", taskId, null);
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32004);
+    assertCompletedByReply(getTask("/a2a/test", taskId).get("result"), taskId, "ctx-1", "blue");
+  }
+
+  @Test
+  public void rejectMessageWithATaskIdWhenEndpointDoesNotReadTasks() {
+    var response = replyToTask("/", "blue", "t1", null);
     assertThat(response.get("error").get("code").asInt()).isEqualTo(-32001);
   }
 
