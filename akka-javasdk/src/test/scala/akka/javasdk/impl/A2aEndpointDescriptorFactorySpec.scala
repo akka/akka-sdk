@@ -17,9 +17,11 @@ import scala.jdk.OptionConverters._
 import akka.NotUsed
 import akka.actor.testkit.typed.scaladsl.LogCapturing
 import akka.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
+import akka.javasdk.a2a.A2aAgentMessage
 import akka.javasdk.a2a.A2aPart
 import akka.javasdk.a2a.A2aTask
 import akka.javasdk.a2a.A2aTaskUpdate
+import akka.javasdk.a2a.A2aUserMessage
 import akka.javasdk.a2a.AbstractA2aEndpoint
 import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
@@ -88,8 +90,8 @@ class A2aEndpointDescriptorFactorySpec
       override def spiffeContext: Option[SpiSpiffeContext] = None
     }
 
-  private def message(contextId: String, text: String = "hello") =
-    new A2aEndpointDescriptor.UserMessage("m1", contextId, None, Seq(new Part(new TextContent(text))), Map.empty)
+  private def message(contextId: String, text: String = "hello", taskId: Option[String] = None) =
+    new A2aEndpointDescriptor.UserMessage("m1", contextId, taskId, Seq(new Part(new TextContent(text))), Map.empty)
 
   private def textOf(parts: Seq[Part]): String =
     parts.head.content.asInstanceOf[TextContent].text
@@ -226,6 +228,27 @@ class A2aEndpointDescriptorFactorySpec
       val text = messageText(context(jwt), message("ctx-1"))
       text should include("context=ctx-1")
       text should include("text=hello")
+    }
+
+    "give the endpoint the task id of the message" in {
+      def taskIdInOnMessage(taskId: Option[String]): Optional[String] = {
+        var received: Option[A2aUserMessage] = None
+        val descriptor = A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.RootEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.RootEndpoint {
+              override def onMessage(message: A2aUserMessage): A2aAgentMessage = {
+                received = Some(message)
+                A2aAgentMessage.text("ok")
+              }
+            })
+
+        descriptor.instanceFactory(context()).sendMessage(message("ctx-1", taskId = taskId)).futureValue
+        received.get.taskId()
+      }
+
+      taskIdInOnMessage(Some("t1")) shouldBe Optional.of("t1")
+      taskIdInOnMessage(None) shouldBe Optional.empty()
     }
 
     "scope the session by caller and context id" in {
@@ -370,6 +393,7 @@ class A2aEndpointDescriptorFactorySpec
       val message = new akka.javasdk.a2a.A2aUserMessage(
         "m1",
         "ctx-1",
+        Optional.empty(),
         java.util.List.of(
           akka.javasdk.a2a.A2aPart.text("one"),
           akka.javasdk.a2a.A2aPart.data(java.util.Map.of("a", Integer.valueOf(1))),
@@ -378,6 +402,13 @@ class A2aEndpointDescriptorFactorySpec
           akka.javasdk.a2a.A2aPart.text("two")),
         java.util.Map.of())
       message.text() shouldBe "one\ntwo"
+    }
+
+    "reject a user message with a null task id" in {
+      val exception = intercept[NullPointerException] {
+        new A2aUserMessage("m1", "ctx-1", null, util.List.of(A2aPart.text("a")), util.Map.of())
+      }
+      exception.getMessage shouldBe "taskId"
     }
 
     "reject null in a part and in an agent message" in {

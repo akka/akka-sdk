@@ -264,6 +264,7 @@ object A2aEndpointDescriptorFactory {
     new A2aUserMessage(
       message.messageId,
       message.contextId,
+      message.taskId.toJava,
       message.parts.map(toSdkPart).asJava,
       toJavaMap(message.metadata))
 
