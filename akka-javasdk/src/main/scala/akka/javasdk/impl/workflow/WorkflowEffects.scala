@@ -410,7 +410,8 @@ object WorkflowEffects {
 
     final case class TimeoutErrorEffectImpl(description: String) extends WorkflowTimeoutEffectImpl
 
-    sealed class TransitionBuilderImpl[S](persistence: Persistence[S]) extends TimeoutEffect.TransitionBuilder {
+    private[WorkflowEffects] sealed class TransitionBuilderImpl[S](persistence: Persistence[S])
+        extends TimeoutEffect.TransitionBuilder {
 
       override def thenTransitionTo[W](methodRef: Function[W, StepEffect]): TimeoutEffect = {
         val method = MethodRefResolver.resolveMethodRef(methodRef)
@@ -461,7 +462,9 @@ object WorkflowEffects {
       }
     }
 
-    final class BuilderImpl[S] extends TransitionBuilderImpl[S](NoPersistence) with TimeoutEffect.Builder[S] {
+    private[WorkflowEffects] final class BuilderImpl[S]
+        extends TransitionBuilderImpl[S](NoPersistence)
+        with TimeoutEffect.Builder[S] {
 
       override def updateState(newState: S): TimeoutEffect.TransitionBuilder =
         new TransitionBuilderImpl(UpdateState(newState))
