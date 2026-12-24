@@ -11,7 +11,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The state of a task of an A2A endpoint. The caller reads the current state with the task id.
+ * The state of a task of an A2A endpoint. The caller reads the current state with the task id, or
+ * follows the updates of the task.
  *
  * @param taskId the id of the task, not blank
  * @param contextId the context id of the message that started the task, not empty. Another value

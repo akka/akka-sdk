@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,26 +32,51 @@ public class A2aEndpointTest extends TestKitSupport {
   }
 
   private JsonNode sendMessage(String path, String text, String contextId, String authorization) {
-    var contextField = contextId == null ? "" : ",\"contextId\":\"" + contextId + "\"";
-    var body =
-        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"SendMessage\",\"params\":{\"message\":"
-            + "{\"messageId\":\"m1\",\"role\":\"ROLE_USER\",\"parts\":[{\"text\":\""
-            + text
-            + "\"}]"
-            + contextField
-            + "}}}";
-    return post(path, body, authorization);
+    return parse(post(path, messageRequest("SendMessage", text, contextId), authorization));
   }
 
   private JsonNode getTask(String path, String taskId) {
-    var body =
-        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{\"id\":\""
-            + taskId
-            + "\"}}";
-    return post(path, body, null);
+    return parse(post(path, taskRequest("GetTask", taskId), null));
   }
 
-  private JsonNode post(String path, String body, String authorization) {
+  private static String messageRequest(String method, String text, String contextId) {
+    var contextField = contextId == null ? "" : ",\"contextId\":\"" + contextId + "\"";
+    return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\""
+        + method
+        + "\",\"params\":{\"message\":"
+        + "{\"messageId\":\"m1\",\"role\":\"ROLE_USER\",\"parts\":[{\"text\":\""
+        + text
+        + "\"}]"
+        + contextField
+        + "}}}";
+  }
+
+  private static String taskRequest(String method, String taskId) {
+    return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\""
+        + method
+        + "\",\"params\":{\"id\":\""
+        + taskId
+        + "\"}}";
+  }
+
+  /** The results of all server-sent events of the response, after the stream closed. */
+  private List<JsonNode> stream(String path, String body) {
+    return post(path, body, null)
+        .lines()
+        .filter(line -> line.startsWith("data:"))
+        .map(line -> parse(line.substring("data:".length())).get("result"))
+        .toList();
+  }
+
+  private static JsonNode parse(String json) {
+    try {
+      return mapper.readTree(json);
+    } catch (Exception e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  private String post(String path, String body, String authorization) {
     var request = httpClient.POST(path).addHeader("A2A-Version", "1.0");
     if (authorization != null) request = request.addHeader("Authorization", authorization);
     var response =
@@ -58,11 +84,7 @@ public class A2aEndpointTest extends TestKitSupport {
             .withRequestBody(ContentTypes.APPLICATION_JSON, body.getBytes(StandardCharsets.UTF_8))
             .invoke();
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
-    try {
-      return mapper.readTree(response.body().utf8String());
-    } catch (Exception e) {
-      throw new RuntimeException(e);
-    }
+    return response.body().utf8String();
   }
 
   private static String messageText(JsonNode response) {
@@ -90,6 +112,7 @@ public class A2aEndpointTest extends TestKitSupport {
     assertThat(iface.get("protocolBinding").asText()).isEqualTo("JSONRPC");
     assertThat(iface.get("protocolVersion").asText()).isEqualTo("1.0");
     assertThat(iface.get("url").asText()).endsWith("/a2a/test");
+    assertThat(card.get("capabilities").get("streaming").asBoolean()).isTrue();
   }
 
   @Test
@@ -99,6 +122,7 @@ public class A2aEndpointTest extends TestKitSupport {
     var card = mapper.readTree(response.body().utf8String());
     assertThat(card.get("name").asText()).isEqualTo("Root agent");
     assertThat(card.has("provider")).isFalse();
+    assertThat(card.get("capabilities").get("streaming").asBoolean()).isFalse();
   }
 
   @Test
@@ -145,6 +169,49 @@ public class A2aEndpointTest extends TestKitSupport {
     assertThat(statusTimestamp(completed)).isEqualTo(TestA2aEndpoint.COMPLETED_AT);
     var artifact = completed.get("artifacts").get(0);
     assertThat(artifact.get("parts").get(0).get("text").asText()).isEqualTo("the result");
+  }
+
+  private static void assertTaskAndUpdates(List<JsonNode> events) {
+    assertThat(events).hasSize(4);
+
+    var task = events.get(0).get("task");
+    assertThat(task.get("contextId").asText()).isEqualTo("ctx-1");
+    assertThat(task.get("status").get("state").asText()).isEqualTo("TASK_STATE_WORKING");
+    assertThat(statusTimestamp(task)).isEqualTo(TestA2aEndpoint.STARTED_AT);
+
+    var halfDone = events.get(1).get("statusUpdate");
+    assertThat(halfDone.get("taskId").asText()).isEqualTo(task.get("id").asText());
+    assertThat(halfDone.get("status").get("state").asText()).isEqualTo("TASK_STATE_WORKING");
+    assertThat(statusTimestamp(halfDone)).isEqualTo(TestA2aEndpoint.HALF_DONE_AT);
+
+    var artifact = events.get(2).get("artifactUpdate").get("artifact");
+    assertThat(artifact.get("parts").get(0).get("text").asText()).isEqualTo("the result");
+
+    var completed = events.get(3).get("statusUpdate");
+    assertThat(completed.get("status").get("state").asText()).isEqualTo("TASK_STATE_COMPLETED");
+    assertThat(statusTimestamp(completed)).isEqualTo(TestA2aEndpoint.COMPLETED_AT);
+  }
+
+  @Test
+  public void streamATaskToCompletion() {
+    var request = messageRequest("SendStreamingMessage", "streamed task", "ctx-1");
+    assertTaskAndUpdates(stream("/a2a/test", request));
+  }
+
+  @Test
+  public void subscribeToARunningTask() {
+    var started = sendMessage("/a2a/test", "streamed task", "ctx-1").get("result").get("task");
+    var taskId = started.get("id").asText();
+
+    var events = stream("/a2a/test", taskRequest("SubscribeToTask", taskId));
+    assertThat(events.get(0).get("task").get("id").asText()).isEqualTo(taskId);
+    assertTaskAndUpdates(events);
+  }
+
+  @Test
+  public void rejectSubscriptionWhenEndpointHasNoTaskUpdates() {
+    var response = parse(post("/", taskRequest("SubscribeToTask", "t1"), null));
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32004);
   }
 
   @Test

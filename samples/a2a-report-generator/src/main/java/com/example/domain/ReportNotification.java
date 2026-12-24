@@ -1,0 +1,18 @@
+package com.example.domain;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import java.time.Instant;
+
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
+@JsonSubTypes(
+  {
+    @JsonSubTypes.Type(value = ReportNotification.Progressed.class, name = "progressed"),
+    @JsonSubTypes.Type(value = ReportNotification.Completed.class, name = "completed"),
+  }
+)
+public sealed interface ReportNotification {
+  record Progressed(String progress, Instant at) implements ReportNotification {}
+
+  record Completed(String report, Instant at) implements ReportNotification {}
+}

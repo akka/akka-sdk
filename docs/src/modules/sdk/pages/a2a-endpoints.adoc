@@ -6,7 +6,7 @@ image:ROOT:endpoint.png[Endpoint,width=100,float=left] An A2A endpoint makes you
 
 An A2A endpoint is a class that you write. It receives the messages for the agent and translates between A2A messages and your components. Akka does not expose components to A2A callers directly.
 
-Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. The endpoint does not support streaming, push notifications, canceling a task, listing tasks, messages to an existing task, or task history. The endpoint handles a message with a task id as a new message. `A2aUserMessage` does not have the task id.
+Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. An endpoint can also stream the updates of a task. The endpoint does not support push notifications, canceling a task, listing tasks, messages to an existing task, or task history. The endpoint handles a message with a task id as a new message. `A2aUserMessage` does not have the task id.
 
 == A2A endpoint class
 
@@ -56,9 +56,9 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 ----
 <1> The endpoint can also answer a message with an `A2aAgentMessage`.
 <2> The caller reads the task with this id.
-<3> A working task without a status message.
+<3> A working task. Its status has the message "Started the report." The endpoint uses the same `toTask` method in `getTask`.
 
-The endpoint sends the task to the caller as you return it. It does not wait for the task to finish. The caller polls the task until it ends.
+The endpoint sends the task to the caller as you return it. It does not wait for the task to finish. The caller polls the task until it ends, or follows the updates of the task on a stream.
 
 `A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state, the parts of an optional message, and the time the task got the status. A caller cannot continue a task in the state `INPUT_REQUIRED` or `AUTH_REQUIRED` with a message. The endpoint handles the reply as a new message, so `onMessage` can start a second task. An artifact is an output of the task. It has an id, an optional name, and parts.
 
@@ -82,6 +82,52 @@ Any caller that the ACL allows can read a task by its id. Use task ids that are 
 
 An exception from `getTask` gives the caller an internal error without details.
 
+=== Streaming task updates
+
+A caller can follow a task on a stream of server-sent events (SSE) and does not have to poll it. To support streaming, override `taskUpdates` and return the updates of the task. The SDK then sets the `streaming` capability in the Agent Card. Override `getTask` too, because the SDK reads the current task from it.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=task-updates]
+----
+<1> The endpoint subscribes to the xref:sdk:workflows.adoc#_notification[notifications of the workflow].
+<2> A status update. It has the message and the time from the state of the workflow, so it is equal to the status from `getTask`.
+<3> An update with the complete report as an artifact.
+<4> The status `COMPLETED` is the last update.
+
+A caller opens a stream with one of these calls:
+
+* `SendStreamingMessage` sends a message to the agent. When `onMessage` returns a task, the stream has the task and then its updates. When `onMessage` returns a message, the stream has only the message.
+* `SubscribeToTask` follows a task that already exists. The stream has the current task from `getTask` and then the updates. A task in a terminal state gives the JSON-RPC error `UnsupportedOperationError`.
+
+Both calls give the error `UnsupportedOperationError` when the endpoint does not override `taskUpdates`.
+
+End the updates with a terminal status. The terminal states are `COMPLETED`, `FAILED`, `CANCELED`, and `REJECTED`. The stream closes after a terminal status, and also after a status with the state `INPUT_REQUIRED` or `AUTH_REQUIRED`. Without such a status, the stream stays open.
+
+IMPORTANT: In a deployed service, a stream ends after 60 seconds unless its route rule sets `allowStreaming: true`. See xref:operations:services/invoke-service.adoc#streaming[Routing streaming and long-running requests]. A caller of a longer task calls `SubscribeToTask` when the stream ends before the task.
+
+A workflow publishes no notification when you call `terminate()`, or when it reaches a xref:sdk:workflows.adoc#_timeouts[global workflow timeout] without a timeout handler. The caller then gets no terminal status.
+
+A task can change before its updates start. The SDK calls `getTask` again after the updates start and sends what changed to the caller. This requires that `getTask` can return a change before you publish it. `publish()` sends the notification immediately, but the workflow saves the state only after the step returns. Save the state in one step and publish in the next step.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[ReportWorkflow.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[tag=publish]
+----
+<1> This step saves the report and the time of the status.
+<2> The next step publishes the report from the saved state.
+<3> The endpoint uses this method to subscribe.
+
+A caller that loses its connection calls `SubscribeToTask` with the task id. It receives the current task and the updates that follow, but not the updates that it missed. Put the results of a task in artifacts and return them from `getTask`. The current task has all its artifacts, but only the latest status message. Return an ended task from `getTask` for some time, so that a caller that reconnects after the end can read the result with `GetTask`.
+
+`A2aTaskUpdate.artifact` creates an update with a complete artifact. To send an artifact in chunks, create an `A2aTaskUpdate.ArtifactUpdate` for each chunk. A caller that subscribes between two chunks can receive a chunk twice or miss it. Send a complete artifact when this matters.
+
+`taskUpdates` receives only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `taskUpdates`. Any caller that the ACL allows can subscribe to a task by its id.
+
+An exception from `taskUpdates` ends the stream with an internal error without details.
+
 == Access control
 
 Use `@Acl` and `@JWT` on the class. The endpoint does not support them on methods, and the build fails when a method has one. They apply to the Agent Card and to all calls, so a caller that needs a JWT for the calls also needs it to fetch the card. The card does not declare security schemes. Without an `@Acl`, the runtime denies requests from callers outside the service.
@@ -103,6 +149,8 @@ An A2A endpoint that is open to the internet without a `@JWT` only gets anonymou
 
 == Testing A2A endpoints
 
-There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage` and `GetTask` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
+There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage`, `GetTask`, `SendStreamingMessage`, and `SubscribeToTask` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
+
+The response to `SendStreamingMessage` and `SubscribeToTask` is a stream of server-sent events. Each event has a JSON-RPC response in its `data` field. The testkit HTTP client returns the response after the stream closes, so the task must end during the test.
 
 The testkit client sends no JWT. To test an endpoint with `@JWT`, add an `Authorization` header with a bearer token to the request.

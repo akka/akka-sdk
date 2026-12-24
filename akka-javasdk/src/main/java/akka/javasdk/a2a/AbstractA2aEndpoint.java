@@ -4,7 +4,9 @@
 
 package akka.javasdk.a2a;
 
+import akka.NotUsed;
 import akka.annotation.InternalApi;
+import akka.stream.javadsl.Source;
 import java.util.Optional;
 
 /**
@@ -51,8 +53,8 @@ public abstract class AbstractA2aEndpoint {
   }
 
   /**
-   * Always available from {@link #onMessage} and {@link #getTask}, not available from the
-   * constructor.
+   * Always available from {@link #onMessage}, {@link #getTask} and {@link #taskUpdates}, not
+   * available from the constructor.
    */
   protected final A2aRequestContext requestContext() {
     if (context == null) {
@@ -79,5 +81,27 @@ public abstract class AbstractA2aEndpoint {
    */
   public Optional<A2aTask> getTask(String taskId) {
     return Optional.empty();
+  }
+
+  /**
+   * The updates of a task, for a caller that follows the task. Override this method and {@link
+   * #getTask} to support streaming. The Agent Card then lists the streaming capability.
+   *
+   * <p>The caller first receives the task from {@link #getTask}, then the updates.
+   *
+   * <ul>
+   *   <li>Send an update only after {@link #getTask} can return it.
+   *   <li>End the updates with a terminal status. The stream stays open until then.
+   *   <li>Return an ended task from {@link #getTask} for some time. A caller that subscribes late
+   *       can then read the result.
+   *   <li>Send a complete artifact when a repeated or missing chunk matters. A caller that
+   *       subscribes between two chunks can receive a chunk twice or miss it.
+   * </ul>
+   *
+   * <p>Any caller that the ACL allows can subscribe to any task id. Throwing an exception ends the
+   * stream with an internal error without details.
+   */
+  public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
+    throw new UnsupportedOperationException("The endpoint does not stream the updates of a task.");
   }
 }
