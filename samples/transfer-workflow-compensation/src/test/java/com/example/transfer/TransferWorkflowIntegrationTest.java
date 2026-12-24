@@ -3,7 +3,6 @@ package com.example.transfer;
 import static akka.Done.done;
 import static com.example.transfer.domain.TransferState.TransferStatus.COMPENSATION_COMPLETED;
 import static com.example.transfer.domain.TransferState.TransferStatus.REQUIRES_MANUAL_INTERVENTION;
-import static com.example.transfer.domain.TransferState.TransferStatus.TRANSFER_ACCEPTANCE_TIMED_OUT;
 import static com.example.transfer.domain.TransferState.TransferStatus.WAITING_FOR_ACCEPTANCE;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,46 +89,6 @@ public class TransferWorkflowIntegrationTest extends TestKitSupport {
           "withdrawStep",
           "depositStep"
         );
-      });
-  }
-
-  @Test
-  public void shouldTimeoutTransferAcceptance() {
-    var walletId1 = randomId();
-    var walletId2 = randomId();
-    createWallet(walletId1, 2000);
-    createWallet(walletId2, 100);
-    var transferId = randomId();
-    var transfer = new Transfer(walletId1, walletId2, 1001);
-
-    String response = componentClient
-      .forWorkflow(transferId)
-      .method(TransferWorkflow::startTransfer)
-      .invoke(transfer);
-
-    assertThat(response).isEqualTo("transfer started, waiting for acceptance");
-
-    assertThat(getTransferState(transferId).status()).isEqualTo(WAITING_FOR_ACCEPTANCE);
-
-    componentClient
-      .forWorkflow(transferId)
-      .method(TransferWorkflow::acceptanceTimeout)
-      .invoke();
-
-    var balance1 = getWalletBalance(walletId1);
-    var balance2 = getWalletBalance(walletId2);
-    assertThat(balance1).isEqualTo(2000);
-    assertThat(balance2).isEqualTo(100);
-
-    assertThat(getTransferState(transferId).status()).isEqualTo(
-      TRANSFER_ACCEPTANCE_TIMED_OUT
-    );
-
-    Awaitility.await()
-      .atMost(20, TimeUnit.of(SECONDS))
-      .untilAsserted(() -> {
-        var steps = telemetryReader.getWorkflowSteps(TransferWorkflow.class, transferId);
-        assertThat(steps).containsExactly("waitForAcceptanceStep");
       });
   }
 

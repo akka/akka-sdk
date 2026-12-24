@@ -241,6 +241,7 @@ Boundary rules:
 - Command handlers accept 0 or 1 parameter and return `Effect<T>`
 - Step methods accept 0 or 1 parameter and return `StepEffect`
 - Steps use `@StepName`, `stepEffects()` in steps, `effects()` in commands
+- Pause with a timeout using `pauseSetting(duration).onTimeout(MyWorkflow::myHandler)`. The handler is public, accepts 0 or 1 parameter and returns `TimeoutEffect`, built with `timeoutEffects()`. Do not use the deprecated `timeoutHandler`
 - Compensation via `thenTransitionTo(compensationStep)` on failure
 - A running workflow can be stopped from outside with `componentClient.forWorkflow(id).terminate(MyWorkflow.class)`, or the overload taking a `reason`. It cannot be resumed afterwards, and calling `terminate` again is a safe no-op. The workflow passivates and stops consuming runtime resources
 
