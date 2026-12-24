@@ -74,6 +74,16 @@ class PauseEffectSpec extends AnyWordSpec with Matchers {
     }
   }
 
+  "The pause settings" should {
+
+    "reject a null reason" in {
+      val exception = the[NullPointerException] thrownBy
+        new Workflow.PauseSettings(null, settings.timeout(), settings.timeoutHandler())
+
+      exception.getMessage shouldBe "reason"
+    }
+  }
+
   "The step effect builder" should {
 
     "pause the workflow with a reason, a timeout and a handler" in {
