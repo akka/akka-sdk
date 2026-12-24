@@ -408,7 +408,7 @@ object WorkflowEffects {
     final case class TransitionEffectImpl[S](persistence: Persistence[S], transition: Transition)
         extends WorkflowTimeoutEffectImpl
 
-    final case class ErrorEffectImpl(description: String) extends WorkflowTimeoutEffectImpl
+    final case class TimeoutErrorEffectImpl(description: String) extends WorkflowTimeoutEffectImpl
 
     sealed class TransitionBuilderImpl[S](persistence: Persistence[S]) extends TimeoutEffect.TransitionBuilder {
 
@@ -467,7 +467,7 @@ object WorkflowEffects {
         new TransitionBuilderImpl(UpdateState(newState))
 
       override def error(message: String): TimeoutEffect =
-        ErrorEffectImpl(message)
+        TimeoutErrorEffectImpl(message)
     }
   }
 }

@@ -18,7 +18,7 @@ import akka.javasdk.impl.workflow.WorkflowEffects.NoPersistence
 import akka.javasdk.impl.workflow.WorkflowEffects.PauseTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.StepTransition
 import akka.javasdk.impl.workflow.WorkflowEffects.UpdateState
-import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowTimeoutEffectImpl.ErrorEffectImpl
+import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowTimeoutEffectImpl.TimeoutErrorEffectImpl
 import akka.javasdk.impl.workflow.WorkflowEffects.WorkflowTimeoutEffectImpl.TransitionEffectImpl
 import akka.javasdk.testmodels.workflow.PauseTimeoutWorkflow
 import akka.javasdk.workflow.Workflow.CommandHandler.NoArgTimeoutHandler
@@ -72,7 +72,7 @@ class TimeoutEffectSpec extends AnyWordSpec with Matchers {
     }
 
     "fail with an error" in {
-      effects.error("not now") shouldBe ErrorEffectImpl("not now")
+      effects.error("not now") shouldBe TimeoutErrorEffectImpl("not now")
     }
 
     "reject empty reasons" in {

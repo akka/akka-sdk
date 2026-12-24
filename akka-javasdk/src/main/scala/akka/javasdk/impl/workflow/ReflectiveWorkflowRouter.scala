@@ -258,7 +258,7 @@ class ReflectiveWorkflowRouter[S, W <: Workflow[S]](
           serializer.toBytes(Done.getInstance()),
           SpiMetadata.empty)
 
-      case WorkflowTimeoutEffectImpl.ErrorEffectImpl(description) =>
+      case WorkflowTimeoutEffectImpl.TimeoutErrorEffectImpl(description) =>
         val serializedException = serializer.toBytes(new CommandException(description))
         new SpiWorkflow.ErrorEffect(new SpiEntity.Error(description, Some(serializedException)))
     }
