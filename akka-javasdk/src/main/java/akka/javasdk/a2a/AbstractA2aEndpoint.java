@@ -74,13 +74,16 @@ public abstract class AbstractA2aEndpoint {
 
   /**
    * Read a task by its id. The returned task must have the given id. Empty when there is no task
-   * with the id. Empty by default.
+   * with the id, or when the task belongs to another caller. Empty by default.
    *
    * <p>The runtime also calls this method before {@link #onMessage}, for a message with a task id.
    * An empty result rejects the message.
    *
-   * <p>Any caller that the ACL allows can ask for any task id. Throwing an exception gives the
-   * caller an internal error without details.
+   * <p>Any caller that the ACL allows can ask for any task id. Compare {@code
+   * requestContext().callerId()} with the owner of the task, and return empty for another caller.
+   * This check also covers {@link #taskUpdates} and messages with a task id.
+   *
+   * <p>Throwing an exception gives the caller an internal error without details.
    */
   public Optional<A2aTask> getTask(String taskId) {
     return Optional.empty();
@@ -104,8 +107,9 @@ public abstract class AbstractA2aEndpoint {
    *       subscribes between two chunks can receive a chunk twice or miss it.
    * </ul>
    *
-   * <p>Any caller that the ACL allows can subscribe to any task id. Throwing an exception ends the
-   * stream with an internal error without details.
+   * <p>The SDK calls this method only after {@link #getTask} returned the task to the same caller.
+   *
+   * <p>Throwing an exception ends the stream with an internal error without details.
    */
   public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
     throw new UnsupportedOperationException("The endpoint does not stream the updates of a task.");

@@ -128,6 +128,9 @@
 :url-ext-reactive-manifesto: https://www.reactivemanifesto.org
 :url-ext-reactive-principles: https://www.reactiveprinciples.org
 
+// -- external / protocols --
+:url-ext-a2a-security-schemes: https://a2a-protocol.org/v1.0.0/specification/#45-security-objects
+
 // -- external / machine learning --
 :url-ext-embeddings-video: https://www.youtube.com/watch?v=xJ2Jcncu4bc
 :url-ext-kmeans-centroids: https://scikit-learn.org/stable/modules/clustering.html#k-means

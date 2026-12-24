@@ -16,7 +16,12 @@ import java.time.Instant;
 @Component(id = "report")
 public class ReportWorkflow extends Workflow<ReportState> {
 
-  public record StartReport(String topic, String contextId, Instant startedAt) {}
+  public record StartReport(
+    String owner,
+    String topic,
+    String contextId,
+    Instant startedAt
+  ) {}
 
   private static final int TOTAL_UPDATES = 10;
   private static final Duration UPDATE_DELAY = Duration.ofSeconds(1);
@@ -34,7 +39,12 @@ public class ReportWorkflow extends Workflow<ReportState> {
 
     return effects()
       .updateState(
-        ReportState.started(command.topic(), command.contextId(), command.startedAt())
+        ReportState.started(
+          command.owner(),
+          command.topic(),
+          command.contextId(),
+          command.startedAt()
+        )
       )
       .pause(untilNextUpdate())
       .thenReply(done());

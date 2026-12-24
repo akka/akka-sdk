@@ -30,16 +30,39 @@ To start your service locally, run:
 mvn compile exec:java
 ```
 
+### Create tokens
+
+All calls need a bearer token, also the call for the Agent Card. The token is a JWT with the issuer `my-issuer` and a `sub` claim. The `sub` claim identifies the caller. A caller can only read and follow its own tasks.
+
+A local service does not validate the signature of a token, so you can use unsigned tokens. Create a token for each of the callers `alice` and `bob`:
+
+```shell
+base64url() { base64 | tr -d '=\n' | tr '/+' '_-'; }
+
+token() {
+  header=$(printf '{"alg":"none"}' | base64url)
+  payload=$(printf '{"iss":"my-issuer","sub":"%s"}' "$1" | base64url)
+  echo "$header.$payload."
+}
+
+export A2A_TOKEN=$(token alice)
+export BOB_TOKEN=$(token bob)
+```
+
+### Call the agent
+
 The service has the agent at `/a2a/report`. Fetch the Agent Card:
 
 ```shell
-curl http://localhost:9000/a2a/report/.well-known/agent-card.json
+curl http://localhost:9000/a2a/report/.well-known/agent-card.json \
+  -H "Authorization: Bearer $A2A_TOKEN"
 ```
 
 Start a task and follow it with `SendStreamingMessage`:
 
 ```shell
 curl -N http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
   -H "Content-Type: application/json" \
   -H "A2A-Version: 1.0" \
   -d '{
@@ -60,9 +83,34 @@ The agent sends the task, a status update about every second, the report as an a
 
 A client that loses its connection calls `SubscribeToTask` with the task id. The agent sends the current task and the remaining updates.
 
+### Read a task as another caller
+
+`alice` started the task, so only `alice` can read it. Copy the id of the task from the output of the previous command:
+
+```shell
+TASK_ID=<task-id>
+```
+
+Read the task with the token of `bob`:
+
+```shell
+curl http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $BOB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "GetTask",
+    "params": { "id": "'"$TASK_ID"'" }
+  }'
+```
+
+The agent answers with the error `-32001`, as it does for a task that does not exist. Replace `$BOB_TOKEN` with `$A2A_TOKEN` to read the task as `alice`. `SubscribeToTask` has the same check.
+
 ## Run the Python clients
 
-Run both clients from the `adk-client` folder. Each client takes the topic of the report and the URL of the Agent Card.
+Run both clients from the `adk-client` folder. Each client takes the topic of the report and the URL of the Agent Card. It reads the bearer token from the environment variable `A2A_TOKEN`. See [Create tokens](#create-tokens).
 
 `protocol_client.py` uses only `a2a-sdk`. It sends the topic and prints the answer. When the answer is a task, it prints each status update and the report as the agent streams them. It polls the task when the agent does not stream, or when the stream ends before the task. When the answer is a message, for example for a blank topic, it also asks for a task that does not exist and prints the error.
 
@@ -106,3 +154,5 @@ akka service deploy a2a-report-generator a2a-report-generator:tag-name --push
 
 Refer to [Deploy and manage services](https://doc.akka.io/operations/services/deploy-service.html)
 for more information.
+
+A deployed service validates the signature of each token, so it does not accept the unsigned tokens for local use. Configure a JWT key for the issuer `my-issuer`, as documented in [JSON Web Tokens](https://doc.akka.io/reference/jwts.html). To use tokens of another issuer, change `bearerTokenIssuers` in `ReportA2aEndpoint`.

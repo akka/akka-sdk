@@ -10,6 +10,7 @@ import akka.javasdk.a2a.A2aTaskUpdate;
 import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
+import akka.javasdk.annotations.JWT;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
 import akka.javasdk.client.ComponentClient;
@@ -22,7 +23,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+// tag::identity[]
 @Acl(allow = @Acl.Matcher(principal = Acl.Principal.ALL))
+@JWT(
+  validate = JWT.JwtMethodMode.BEARER_TOKEN,
+  bearerTokenIssuers = "my-issuer", // <1>
+  staticClaims = @JWT.StaticClaim(claim = "sub", pattern = "\\S+") // <2>
+)
+// end::identity[]
 @A2aEndpoint(
   path = "/a2a/report",
   name = "Report Generator",
@@ -61,12 +69,16 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
 
     var taskId = UUID.randomUUID().toString(); // <3>
     var startedAt = Instant.now();
+    // tag::store-owner[]
+    var owner = requestContext().callerId().orElseThrow();
     componentClient
       .forWorkflow(taskId)
       .method(ReportWorkflow::start)
-      .invoke(new ReportWorkflow.StartReport(topic, message.contextId(), startedAt));
+      .invoke(new ReportWorkflow.StartReport(owner, topic, message.contextId(), startedAt));
+    // end::store-owner[]
 
-    return toTask(taskId, ReportState.started(topic, message.contextId(), startedAt)); // <4>
+    var state = ReportState.started(owner, topic, message.contextId(), startedAt);
+    return toTask(taskId, state); // <4>
   }
 
   // end::on-message[]
@@ -79,7 +91,13 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
     }
 
     try {
+      // tag::check-owner[]
       var state = componentClient.forWorkflow(taskId).method(ReportWorkflow::get).invoke();
+
+      if (!requestContext().callerId().equals(Optional.of(state.owner()))) {
+        return Optional.empty(); // <1>
+      }
+      // end::check-owner[]
 
       return Optional.of(toTask(taskId, state));
     } catch (CommandException e) {
@@ -131,10 +149,10 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
 
   // tag::task-updates[]
   @Override
-  public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
+  public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) { // <1>
     return componentClient
       .forWorkflow(taskId)
-      .notificationStream(ReportWorkflow::updates) // <1>
+      .notificationStream(ReportWorkflow::updates) // <2>
       .source()
       .mapConcat(ReportA2aEndpoint::toTaskUpdates);
   }
@@ -142,11 +160,11 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   private static List<A2aTaskUpdate> toTaskUpdates(ReportNotification notification) {
     return switch (notification) {
       case ReportNotification.Progressed progressed -> List.of(
-        A2aTaskUpdate.status(workingStatus(progressed.progress(), progressed.at())) // <2>
+        A2aTaskUpdate.status(workingStatus(progressed.progress(), progressed.at())) // <3>
       );
       case ReportNotification.Completed completed -> List.of(
-        A2aTaskUpdate.artifact(reportArtifact(completed.report())), // <3>
-        A2aTaskUpdate.status(completedStatus(completed.at())) // <4>
+        A2aTaskUpdate.artifact(reportArtifact(completed.report())), // <4>
+        A2aTaskUpdate.status(completedStatus(completed.at())) // <5>
       );
     };
   }
