@@ -25,6 +25,8 @@ The word _trace_ has two meanings here, so the documentation says which one they
 
 Traffic from agents that do not send their model calls through the gateway can still feed the loop. Their OpenTelemetry traces can be uploaded as sessions, and a curation turns sessions into a training dataset. See xref:concepts:model-training.adoc[].
 
+A recorded exchange can also become an item of an offline evaluation dataset. See xref:optimize:evaluate/offline-evaluation-datasets.adoc#exchange[Add a recorded exchange].
+
 == Use cases
 
 A use case is a kind of task that the agents send, such as checking an order's shipping status or writing a commit message. It is the unit that the loop works in: a use case is routed, graded, targeted, trained and priced as one.
