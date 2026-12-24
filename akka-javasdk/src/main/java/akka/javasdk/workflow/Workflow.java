@@ -602,8 +602,7 @@ public abstract class Workflow<S> {
   }
 
   /**
-   * The effect returned by a pause timeout handler. It either moves the workflow out of the pause
-   * that timed out, or fails with an error.
+   * The effect returned by a pause timeout handler. It contains a transition or an error.
    *
    * <p>The handler must be a public method. Only the pause timer calls it.
    *
