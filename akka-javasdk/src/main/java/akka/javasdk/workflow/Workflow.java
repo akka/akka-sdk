@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
@@ -737,7 +738,12 @@ public abstract class Workflow<S> {
   }
 
   public record PauseSettings(
-      Optional<String> reason, Duration timeout, CommandHandler timeoutHandler) {}
+      Optional<String> reason, Duration timeout, CommandHandler timeoutHandler) {
+
+    public PauseSettings {
+      Objects.requireNonNull(reason, "reason");
+    }
+  }
 
   public record PauseSettingsBuilder(Duration timeout, Optional<String> reason) {
 
