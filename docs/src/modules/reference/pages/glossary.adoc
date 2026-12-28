@@ -235,7 +235,7 @@ Each section of the documentation keeps its own words for the parts of evaluatio
 
 | gate
 | Offline evaluation
-| What decides the result of an experiment: a pass rate threshold, or an earlier experiment that the service compares item by item, over the items that both runs measured. Its result is held, regressed, or insufficient evidence. A shortfall within two standard errors is held.
+| What decides the result of an experiment: a pass rate threshold, or an earlier experiment that the service compares item by item, over the items that both runs measured. Its result is held, regressed, or insufficient evidence. A shortfall within two standard errors is held. Against a baseline, a shortfall over five moved items or fewer is insufficient evidence, not held.
 
 | pass rate
 | Testing
