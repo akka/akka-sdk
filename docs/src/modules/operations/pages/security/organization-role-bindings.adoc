@@ -128,7 +128,7 @@ You can use these options with `--custom-role` in place of `--role`.
 The `--role` value is the id of a built-in organization role, for example `superuser`.
 
 [#bind-a-custom-role]
-== Bind a custom role
+== Bind a custom role in an organization
 
 To grant a xref:operations:security/custom-roles.adoc[custom role], use `--custom-role` with the id of the role instead of `--role`. Specify exactly one of `--role` and `--custom-role`.
 
@@ -141,6 +141,8 @@ akka organizations role-bindings add --organization <organization name> \
 All the principal options above work with `--custom-role`.
 
 Changes to custom roles and their role bindings are eventually consistent, so a new binding can take some time to take effect.
+
+To grant a custom role in one project only, use a xref:operations:security/project-role-bindings.adoc#bind-a-custom-role[project role binding] instead.
 
 == Delete a role binding
 

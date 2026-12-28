@@ -1,14 +1,14 @@
 = Custom roles
-:page-summary: A custom role is a group of permissions that you define in an organization, optionally limited to selected projects and regions, and bind to principals with organization role bindings.
+:page-summary: A custom role is a group of permissions that you define in an organization, optionally limited to selected projects and regions, and bind to principals with organization role bindings or project role bindings.
 :page-when-to-use: When the built-in roles grant more or less than a principal needs, or when a principal needs different access to different projects.
-:page-related: operations:security/index.adoc, operations:security/organization-role-bindings.adoc, reference:rbac/permissions.adoc
+:page-related: operations:security/index.adoc, operations:security/organization-role-bindings.adoc, operations:security/project-role-bindings.adoc, reference:rbac/permissions.adoc
 :page-persona: operator-platform
 
 include::ROOT:partial$include.adoc[]
 
-A custom role is a group of permissions that you define in an organization. You create it from a YAML descriptor with the `akka organizations roles` commands, and you grant it with an xref:operations:security/organization-role-bindings.adoc[organization role binding].
+A custom role is a group of permissions that you define in an organization. You create it from a YAML descriptor with the `akka organizations roles` commands, and you grant it with an xref:operations:security/organization-role-bindings.adoc[organization role binding] or a xref:operations:security/project-role-bindings.adoc[project role binding].
 
-Custom roles belong to an organization. You can not create them in a project, and you can not bind them with a project role binding. A custom role can still apply to specific projects, because each rule in the role lists the resources that it applies to.
+Custom roles belong to an organization. You can not create them in a project. A project role binding can only reference a custom role of the organization that owns the project. A custom role can apply to specific projects, because each rule in the role lists the resources that it applies to. These resources still apply when you bind the role in a project. See <<custom-roles-in-project-role-bindings>>.
 
 == The role descriptor
 
@@ -108,6 +108,7 @@ For example:
 
 To grant permissions that are granted on different kinds of resource, use a separate rule for each kind. To grant permissions on the organization as a whole, use a rule without `resources`.
 
+[#example-different-access-to-different-projects]
 == Example with different access to different projects
 
 The following role gives a team deployment access to two projects and read-only access to all others.
@@ -125,6 +126,28 @@ rules:
     roles: ["roles/project/viewer"]
 ----
 
+[#custom-roles-in-project-role-bindings]
+== Custom roles in project role bindings
+
+A project role binding can grant a custom role in one project. The project must belong to an organization, and the custom role must belong to that same organization. A project role binding can not reference a custom role of another organization.
+
+A project role binding to a custom role grants less than an organization role binding to the same role. It only grants the permissions of the role that apply to the project of the binding:
+
+* *Resource scopes still apply.* Akka ignores each rule whose `resources` do not include the project of the binding. A rule includes the project if its `resources` list `projects/<project-id>` for that project, `+projects/*+` or `+*+`, or if the rule has no `resources`.
+* *Only project permissions apply.* Akka ignores the permissions that are not granted on projects, for example organization permissions such as `organization.roleBindings.list` and region permissions such as `organization.regions.assign`. The *Granted on* column of the xref:reference:rbac/permissions.adoc[Permissions] reference shows the kind of resource for each permission.
+
+[IMPORTANT]
+====
+A project role binding to a custom role has no effect if none of the rules of the role include the project. For example, if every rule of a custom role lists only `projects/<project-a-id>`, then a binding to that role in project B grants nothing in project B or in project A. The binding exists, but the principal gets no permissions from it.
+====
+
+For example, the `team-a-deployer` role from <<example-different-access-to-different-projects>> grants the following when you bind it in a project:
+
+* In one of the two team A projects, the binding grants the permissions of the `developer` role in that project only. It does not grant access to the other team A project.
+* In any other project of the organization, the binding grants the permissions of the `viewer` role in that project only.
+
+To grant a custom role in several projects with one role binding, or to grant organization or region permissions, use an xref:operations:security/organization-role-bindings.adoc#bind-a-custom-role[organization role binding].
+
 == Create a custom role
 
 Save the descriptor in a file and create the role.
@@ -136,7 +159,7 @@ akka organizations roles create --organization <organization name> -f team-a-dep
 
 If you omit `-f`, the command reads the descriptor from standard input.
 
-The role now exists, but it has no effect until you bind it to a principal. See xref:operations:security/organization-role-bindings.adoc#bind-a-custom-role[Bind a custom role].
+The role now exists, but it has no effect until you bind it to a principal. See xref:operations:security/organization-role-bindings.adoc#bind-a-custom-role[Bind a custom role in an organization] or xref:operations:security/project-role-bindings.adoc#bind-a-custom-role[Bind a custom role in a project].
 
 == List and view custom roles
 
@@ -186,7 +209,7 @@ To create a copy of a role, export it, change the `id` and run `akka organizatio
 akka organizations roles delete team-a-deployer --organization <organization name>
 ----
 
-The command fails if principals are still bound to the role, or if invitations for the role are outstanding. To delete the role together with its role bindings, and cancel those invitations, add `--cascade-role-bindings`.
+The command fails if principals are still bound to the role, in the organization or in any of its projects, or if invitations for the role are outstanding. To delete the role together with its organization and project role bindings, and cancel those invitations, add `--cascade-role-bindings`.
 
 [source,command window]
 ----
@@ -201,6 +224,7 @@ The organization permissions `organization.roles.create`, `organization.roles.li
 
 * xref:operations:security/index.adoc[]
 * xref:operations:security/organization-role-bindings.adoc[]
+* xref:operations:security/project-role-bindings.adoc[]
 * xref:reference:rbac/permissions.adoc[]
 * xref:reference:rbac/roles.adoc[]
 * xref:reference:cli/akka-cli/akka_organizations.adoc[`akka organizations` commands]

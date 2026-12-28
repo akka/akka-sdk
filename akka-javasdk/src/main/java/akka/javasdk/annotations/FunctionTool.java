@@ -37,7 +37,7 @@ import java.lang.annotation.Target;
  *   <li>Only Workflows, Event Sourced Entities, Key Value Entities, and Views can be used as tools
  *   <li>For Workflows, only public methods returning {@link Workflow.Effect} or {@link
  *       Workflow.ReadOnlyEffect} can be annotated with FunctionTool. Methods returning {@link
- *       Workflow.StepEffect} are not allowed.
+ *       Workflow.StepEffect} or {@link Workflow.TimeoutEffect} are not allowed.
  *   <li>For Event Sourced Entities, only public methods returning {@link EventSourcedEntity.Effect}
  *       or {@link EventSourcedEntity.ReadOnlyEffect} can be annotated with FunctionTool.
  *   <li>For Key Value Entities, only public methods returning {@link KeyValueEntity.Effect} or

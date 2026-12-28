@@ -62,6 +62,7 @@ class AutonomousAgentTaskOperationsSpec extends ScalaTestWithActorTestKit with A
       modelProvider = null,
       toolInstancesOrClasses = List.empty[AnyRef].asJava,
       mcpTools = List.empty.asJava,
+      a2aAgents = List.empty.asJava,
       requestGuardrailClassNames = List.empty[String].asJava,
       responseGuardrailClassNames = List.empty[String].asJava,
       capabilities = List.empty.asJava,

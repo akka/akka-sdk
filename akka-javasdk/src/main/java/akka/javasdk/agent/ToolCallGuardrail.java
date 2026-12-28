@@ -8,7 +8,9 @@ import akka.annotation.DoNotInherit;
 import akka.javasdk.Tracing;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -25,7 +27,14 @@ import java.util.concurrent.CompletionStage;
  */
 public non-sealed interface ToolCallGuardrail extends Guardrail {
 
-  /** Where the called tool runs: {@link FunctionTool}, {@link RemoteMcp} or {@link Unknown}. */
+  /**
+   * Where the called tool runs: {@link FunctionTool}, {@link RemoteMcp}, {@link RemoteA2a} or
+   * {@link Unknown}.
+   *
+   * <p>A later SDK version can add kinds. A {@code switch} over the origin needs a {@code default}
+   * case, as a guardrail compiled against an earlier version fails with a {@code MatchException} on
+   * a kind that it does not know.
+   */
   sealed interface ToolOrigin {
 
     /** A function tool of the agent. */
@@ -36,17 +45,29 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
      *
      * @param endpoint the URI of the MCP server. For {@link RemoteMcpTools#fromServer} it is the
      *     URI you pass. For {@link RemoteMcpTools#fromService} it is {@code
-     *     http://<service-name>/mcp}. {@link #toString} leaves out the user info, the query and the
-     *     fragment.
+     *     http://<service-name>/mcp}. For {@link RemoteMcpTools#named} it is the scheme, the host
+     *     and the port of the server only, as its URL can hold a key. {@link #toString} leaves out
+     *     the user info, the query and the fragment.
+     * @param serverName the name of the server in the configuration, for {@link
+     *     RemoteMcpTools#named}. Empty otherwise.
      */
-    record RemoteMcp(String endpoint) implements ToolOrigin {
+    record RemoteMcp(String endpoint, Optional<String> serverName) implements ToolOrigin {
       public RemoteMcp {
         Objects.requireNonNull(endpoint, "endpoint");
+        Objects.requireNonNull(serverName, "serverName");
+      }
+
+      /** A server that is not a server of the configuration. */
+      public RemoteMcp(String endpoint) {
+        this(endpoint, Optional.empty());
       }
 
       @Override
       public String toString() {
-        return "RemoteMcp[endpoint=" + withoutCredentials(endpoint) + "]";
+        return "RemoteMcp[endpoint="
+            + withoutCredentials(endpoint)
+            + serverName.map(name -> ", serverName=" + name).orElse("")
+            + "]";
       }
 
       private static String withoutCredentials(String endpoint) {
@@ -78,6 +99,20 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
       }
     }
 
+    /**
+     * A skill of a remote A2A agent.
+     *
+     * @param agentName the logical name of the remote agent, as you pass it to {@link
+     *     RemoteA2aAgent#named}
+     * @param skillId the id of the skill in the agent card of the remote agent
+     */
+    record RemoteA2a(String agentName, String skillId) implements ToolOrigin {
+      public RemoteA2a {
+        Objects.requireNonNull(agentName, "agentName");
+        Objects.requireNonNull(skillId, "skillId");
+      }
+    }
+
     /** An origin that this version of the SDK does not know. */
     record Unknown() implements ToolOrigin {}
   }
@@ -96,7 +131,10 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
     /** The id of the agent performing the tool call. */
     String agentId();
 
-    /** The name of the tool about to be called. For an MCP tool, the name on the MCP server. */
+    /**
+     * The name of the tool about to be called. For an MCP tool, the name on the MCP server. For a
+     * skill of a remote A2A agent, the skill id.
+     */
     String toolName();
 
     /**
@@ -117,6 +155,13 @@ public non-sealed interface ToolCallGuardrail extends Guardrail {
 
     /** Where the called tool runs. */
     ToolOrigin origin();
+
+    /**
+     * The decisions of earlier evaluation points of the same interaction, oldest first. It never
+     * holds decisions of this tool call, or of other tool calls of the same model response. The
+     * list is unmodifiable.
+     */
+    List<PriorDecision> priorDecisions();
 
     /**
      * Provides access to tracing for custom application-specific tracing.

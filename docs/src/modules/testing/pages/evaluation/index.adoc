@@ -8,7 +8,7 @@
 include::ROOT:partial$include.adoc[]
 
 Evaluation runs an agent through a set of eval cases and judges each interaction with the evaluator components bound to the agent.
-This section covers evaluation in tests. xref:concepts:evaluation.adoc[] explains how it relates to evaluation on recorded and live traffic.
+This section covers evaluation in tests. An xref:optimize:evaluate/offline-evaluations.adoc[offline evaluation] is not an evaluation in tests. The evaluation service of Akka Optimize runs a dataset against a model and uses no TestKit. xref:concepts:evaluation.adoc[] explains how evaluation in tests relates to offline evaluation and to evaluation on live traffic.
 
 == Overview
 
@@ -96,5 +96,6 @@ The API documentation is at link:{attachmentsdir}/testkit/akka/javasdk/testkit/e
 
 * xref:testing:evaluation/getting-started.adoc[]
 * xref:testing:evaluation/adversarial.adoc[]
+* xref:optimize:evaluate/offline-evaluations.adoc[]
 * xref:sdk:evaluators.adoc[]
 * xref:sdk:agents/testing.adoc[]

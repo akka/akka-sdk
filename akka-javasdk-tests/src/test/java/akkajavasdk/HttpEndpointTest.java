@@ -216,13 +216,12 @@ public class HttpEndpointTest extends TestKitSupport {
     // depends on custom sanitizer config, see test application.conf
     var response = httpClient.GET("/sanitized").responseBodyAs(String.class).invoke();
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
-    assertThat(response.body()).isEqualTo("Here's a string to sanitize: ************************");
+    assertThat(response.body()).isEqualTo("Here's a string to sanitize: [sanitized]");
 
     var directUsageResult =
         getSanitizerClient()
             .sanitize("sanitized", "Here's a string to sanitize: sanitizesanitizesanitize");
-    assertThat(directUsageResult)
-        .isEqualTo("Here's a string to sanitize: ************************");
+    assertThat(directUsageResult).isEqualTo("Here's a string to sanitize: [sanitized]");
   }
 
   @Test

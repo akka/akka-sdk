@@ -7,6 +7,7 @@ package akka.javasdk.impl
 import akka.annotation.InternalApi
 import akka.javasdk.eventsourcedentity.EventSourcedEntity
 import akka.javasdk.impl.reflection.Reflect.isCommandHandlerCandidate
+import akka.javasdk.impl.reflection.Reflect.isWorkflowCommandHandlerCandidate
 import akka.javasdk.impl.serialization.Serializer
 import akka.javasdk.keyvalueentity.KeyValueEntity
 import akka.javasdk.workflow.Workflow
@@ -32,7 +33,7 @@ private[impl] object EntityDescriptorFactory extends ComponentDescriptorFactory 
       }
     } else if (classOf[Workflow[_]].isAssignableFrom(component)) {
       component.getMethods.collect {
-        case method if isCommandHandlerCandidate[Workflow.Effect[_]](method) =>
+        case method if isWorkflowCommandHandlerCandidate(method) =>
           method.getName.capitalize -> MethodInvoker(method)
       }
     } else {

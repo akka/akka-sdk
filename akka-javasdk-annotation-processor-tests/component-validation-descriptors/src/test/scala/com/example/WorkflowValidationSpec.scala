@@ -44,6 +44,16 @@ abstract class AbstractWorkflowValidationSpec(val validationMode: ValidationMode
       assertInvalid("invalid/WorkflowStepTwoArgs.java", "WorkflowStepTwoArgs", "zero or one argument")
     }
 
+    "accept Workflow with 1-arg timeout handler and a private method with 2 arguments returning TimeoutEffect" in {
+      assertValid("valid/ValidWorkflowTimeoutHandler.java")
+    }
+
+    "reject Workflow with timeout handler with 2 arguments" in {
+      assertInvalid(
+        "invalid/WorkflowTimeoutHandlerTwoArgs.java",
+        "Method [onPauseTimeout] must have zero or one argument")
+    }
+
     "reject Workflow with ReadOnlyEffect method with 2 arguments" in {
       assertInvalid("invalid/WorkflowReadOnlyTwoArgs.java", "WorkflowReadOnlyTwoArgs", "zero or one argument")
     }
@@ -70,6 +80,13 @@ abstract class AbstractWorkflowValidationSpec(val validationMode: ValidationMode
       assertInvalid(
         "invalid/WorkflowWithFunctionToolOnStepEffect.java",
         "Workflow methods annotated with @FunctionTool cannot return StepEffect.",
+        "Only methods returning Effect or ReadOnlyEffect can be annotated with @FunctionTool.")
+    }
+
+    "reject Workflow with @FunctionTool on TimeoutEffect" in {
+      assertInvalid(
+        "invalid/WorkflowWithFunctionToolOnTimeoutEffect.java",
+        "Workflow methods annotated with @FunctionTool cannot return TimeoutEffect.",
         "Only methods returning Effect or ReadOnlyEffect can be annotated with @FunctionTool.")
     }
 

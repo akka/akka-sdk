@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
@@ -165,6 +166,11 @@ public abstract class Workflow<S> {
 
   protected final StepEffect.Builder<S> stepEffects() {
     return WorkflowEffects.createStepEffectBuilder();
+  }
+
+  /** Returns the builder for the effect of a pause timeout handler. */
+  protected final TimeoutEffect.Builder<S> timeoutEffects() {
+    return WorkflowEffects.createTimeoutEffectBuilder();
   }
 
   /**
@@ -417,6 +423,16 @@ public abstract class Workflow<S> {
        * with a configurable delay to allow downstream consumers to observe that fact.
        */
       Transitional delete(String reason);
+
+      /**
+       * Keep the workflow where it is, with its current pause timeout and timeout handler.
+       *
+       * <p>Only a command handler on a paused workflow may return this transition. Any other
+       * workflow rejects it with an error. A pause timeout handler must return another transition.
+       *
+       * @return A transitional effect
+       */
+      Transitional noTransition();
     }
   }
 
@@ -587,6 +603,106 @@ public abstract class Workflow<S> {
   }
 
   /**
+   * The effect returned by a pause timeout handler. It contains a transition or an error.
+   *
+   * <p>The handler must be a public method. Only the pause timer calls it.
+   *
+   * @see PauseSettingsBuilder#onTimeout(akka.japi.function.Function)
+   */
+  public interface TimeoutEffect {
+
+    /**
+     * Construct the effect that is returned by a pause timeout handler.
+     *
+     * @param <S> The type of the state for this workflow.
+     */
+    interface Builder<S> extends TransitionBuilder {
+
+      TransitionBuilder updateState(S newState);
+
+      /**
+       * Fail the timeout handler. The workflow stays paused and the runtime calls the handler again
+       * later, until it returns a transition.
+       *
+       * @param message The error message.
+       */
+      TimeoutEffect error(String message);
+    }
+
+    interface TransitionBuilder {
+
+      /** Pause the workflow execution and wait for an external input, e.g. via command handler. */
+      TimeoutEffect thenPause();
+
+      /**
+       * Pause the workflow execution with a reason description and wait for an external input, e.g.
+       * via command handler.
+       */
+      TimeoutEffect thenPause(String reason);
+
+      /**
+       * Pause the workflow execution again, with a new timeout and timeout handler.
+       *
+       * <p>Use the {@link Workflow#pauseSetting(Duration)} method to start building the {@link
+       * PauseSettings}.
+       *
+       * @param pauseSettings Configuration for the pause including timeout duration and handler
+       */
+      TimeoutEffect thenPause(PauseSettings pauseSettings);
+
+      /**
+       * Defines the next step to which the workflow should transition to.
+       *
+       * <p>The step is identified by a method reference that accepts no input parameters.
+       *
+       * @param methodRef Reference to the step method
+       * @param <W> The workflow type containing the step method
+       * @return A timeout effect
+       */
+      <W> TimeoutEffect thenTransitionTo(akka.japi.function.Function<W, StepEffect> methodRef);
+
+      /**
+       * Defines the next step to which the workflow should transition to.
+       *
+       * <p>The step is identified by a method reference that accepts an input parameter.
+       *
+       * @param methodRef Reference to the step method
+       * @param <W> The workflow type containing the step method
+       * @param <I> The input parameter type for the step
+       * @return A builder to provide the input parameter
+       */
+      <W, I> WithInput<I, TimeoutEffect> thenTransitionTo(
+          akka.japi.function.Function2<W, I, StepEffect> methodRef);
+
+      /**
+       * Finish the workflow execution. After transition to {@code end}, no more transitions are
+       * allowed.
+       */
+      TimeoutEffect thenEnd();
+
+      /**
+       * Finish the workflow execution with a reason description. After transition to {@code end},
+       * no more transitions are allowed.
+       */
+      TimeoutEffect thenEnd(String reason);
+
+      /**
+       * Finish and delete the workflow execution. After transition to {@code delete}, no more
+       * transitions are allowed. The actual workflow state deletion is done with a configurable
+       * delay to allow downstream consumers to observe that fact.
+       */
+      TimeoutEffect thenDelete();
+
+      /**
+       * Finish and delete the workflow execution with a reason description. After transition to
+       * {@code delete}, no more transitions are allowed. The actual workflow state deletion is done
+       * with a configurable delay to allow downstream consumers to observe that fact.
+       */
+      TimeoutEffect thenDelete(String reason);
+    }
+  }
+
+  /**
    * Represents an operation that accepts an input of type I and produces a result of type R. This
    * is used by internal builders accepting {@link akka.japi.function.Function2}
    */
@@ -604,6 +720,13 @@ public abstract class Workflow<S> {
     record OneArgCommandHandler(
         akka.japi.function.Function2<?, ?, Effect<Done>> handler, Object input)
         implements CommandHandler {}
+
+    record NoArgTimeoutHandler(akka.japi.function.Function<?, TimeoutEffect> handler)
+        implements CommandHandler {}
+
+    record OneArgTimeoutHandler(
+        akka.japi.function.Function2<?, ?, TimeoutEffect> handler, Object input)
+        implements CommandHandler {}
   }
 
   public sealed interface StepHandler {
@@ -615,7 +738,12 @@ public abstract class Workflow<S> {
   }
 
   public record PauseSettings(
-      Optional<String> reason, Duration timeout, CommandHandler timeoutHandler) {}
+      Optional<String> reason, Duration timeout, CommandHandler timeoutHandler) {
+
+    public PauseSettings {
+      Objects.requireNonNull(reason, "reason");
+    }
+  }
 
   public record PauseSettingsBuilder(Duration timeout, Optional<String> reason) {
 
@@ -643,7 +771,11 @@ public abstract class Workflow<S> {
      *
      * <p>The handler function should be specified as a Java method reference, e.g.
      * MyWorkflow::pauseTimeoutHandler
+     *
+     * @deprecated Use {@link #onTimeout(akka.japi.function.Function)} with a handler that returns a
+     *     {@link TimeoutEffect}.
      */
+    @Deprecated(since = "3.8.0", forRemoval = true)
     public <W> PauseSettings timeoutHandler(
         akka.japi.function.Function<W, Effect<Done>> timeoutHandler) {
       return new PauseSettings(
@@ -661,11 +793,41 @@ public abstract class Workflow<S> {
      *
      * <p>This overload allows you to pass additional input to the timeout handler, when additional
      * context or data that should be captured at the time of pause configuration.
+     *
+     * @deprecated Use {@link #onTimeout(akka.japi.function.Function2, Object)} with a handler that
+     *     returns a {@link TimeoutEffect}.
      */
+    @Deprecated(since = "3.8.0", forRemoval = true)
     public <W, I> PauseSettings timeoutHandler(
         akka.japi.function.Function2<W, I, Effect<Done>> timeoutHandler, I input) {
       return new PauseSettings(
           reason, timeout, new CommandHandler.OneArgCommandHandler(timeoutHandler, input));
+    }
+
+    /**
+     * Configures the handler that the runtime calls when the pause timeout expires.
+     *
+     * <p>The handler returns a {@link TimeoutEffect}, built with {@link Workflow#timeoutEffects()}.
+     *
+     * @param handler Reference to the handler method, e.g. {@code MyWorkflow::onPauseTimeout}
+     */
+    public <W> PauseSettings onTimeout(akka.japi.function.Function<W, TimeoutEffect> handler) {
+      return new PauseSettings(reason, timeout, new CommandHandler.NoArgTimeoutHandler(handler));
+    }
+
+    /**
+     * Configures the handler that the runtime calls with the given input when the pause timeout
+     * expires.
+     *
+     * <p>The handler returns a {@link TimeoutEffect}, built with {@link Workflow#timeoutEffects()}.
+     *
+     * @param handler Reference to the handler method, e.g. {@code MyWorkflow::onPauseTimeout}
+     * @param input The input to pass to the handler
+     */
+    public <W, I> PauseSettings onTimeout(
+        akka.japi.function.Function2<W, I, TimeoutEffect> handler, I input) {
+      return new PauseSettings(
+          reason, timeout, new CommandHandler.OneArgTimeoutHandler(handler, input));
     }
   }
 

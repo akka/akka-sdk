@@ -9,6 +9,7 @@ import static akka.javasdk.testkit.TestModelProvider.AutonomousAgentTools.comple
 import static akka.javasdk.testkit.TestModelProvider.AutonomousAgentTools.delegateTo;
 import static akka.javasdk.testkit.TestModelProvider.AutonomousAgentTools.failTask;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import akka.javasdk.agent.SessionMemoryEntity;
 import akka.javasdk.agent.SessionMessage;
@@ -182,6 +183,52 @@ public class TaskIntegrationTest extends TestKitSupport {
               assertThat(snapshot.status().name()).isEqualTo("FAILED");
               assertThat(snapshot.failureReason()).contains("Cannot answer this question.");
             });
+  }
+
+  @Test
+  public void shouldAcceptTaskThatTheTaskStoreAssignedToTheAgent() {
+    testAgentModel.fixedResponse(completeTask(new TestTasks.TestResult("claimed", 7)));
+
+    var agentId = UUID.randomUUID().toString();
+    var taskId =
+        componentClient
+            .forTask(UUID.randomUUID().toString())
+            .create(TestTasks.TEST_TASK.instructions("Do something."));
+    // Simulate a restart between the claim and the acceptance: the task store holds the claim of
+    // the agent, and the agent has not accepted the task.
+    componentClient.forTask(taskId).assign(agentId);
+
+    componentClient.forAutonomousAgent(TestAutonomousAgent.class, agentId).assignTasks(taskId);
+
+    Awaitility.await()
+        .ignoreExceptions()
+        .atMost(10, TimeUnit.SECONDS)
+        .untilAsserted(
+            () -> {
+              var snapshot = componentClient.forTask(taskId).get(TestTasks.TEST_TASK);
+              assertThat(snapshot.status().name()).isEqualTo("COMPLETED");
+              assertThat(snapshot.result()).contains(new TestTasks.TestResult("claimed", 7));
+            });
+  }
+
+  @Test
+  public void shouldRejectTaskThatTheTaskStoreAssignedToAnotherOwner() {
+    testAgentModel.fixedResponse(completeTask(new TestTasks.TestResult("claimed", 7)));
+
+    var agentId = UUID.randomUUID().toString();
+    var taskId =
+        componentClient
+            .forTask(UUID.randomUUID().toString())
+            .create(TestTasks.TEST_TASK.instructions("Do something."));
+    componentClient.forTask(taskId).assign("reviewer");
+
+    var agentClient = componentClient.forAutonomousAgent(TestAutonomousAgent.class, agentId);
+    assertThatThrownBy(() -> agentClient.assignTasks(taskId))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("already assigned");
+
+    var snapshot = componentClient.forTask(taskId).get(TestTasks.TEST_TASK);
+    assertThat(snapshot.status().name()).isEqualTo("ASSIGNED");
   }
 
   @Test

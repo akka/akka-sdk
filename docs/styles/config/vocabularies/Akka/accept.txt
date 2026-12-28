@@ -570,6 +570,7 @@ URIs
 url
 URLs
 userid
+UUIDs
 Vale
 validator
 valueFrom

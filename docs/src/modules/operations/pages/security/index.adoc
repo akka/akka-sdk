@@ -36,7 +36,7 @@ The xref:reference:rbac/roles.adoc[Roles] reference shows the project permission
 You create role bindings at two levels:
 
 * An xref:operations:security/organization-role-bindings.adoc[organization role binding] grants an organization role, or a custom role, in the whole organization.
-* A xref:operations:security/project-role-bindings.adoc[project role binding] grants a project role in one project.
+* A xref:operations:security/project-role-bindings.adoc[project role binding] grants a project role, or a custom role, in one project.
 
 A project role binding only grants access to its project. Organization membership does not grant access to any project.
 
@@ -44,7 +44,9 @@ A project role binding only grants access to its project. Organization membershi
 
 The built-in roles may grant more or less than you want. A xref:operations:security/custom-roles.adoc[custom role] defines your own group of permissions.
 
-Custom roles are always defined in an organization, and you bind them with organization role bindings. You can not bind a custom role at the project level. A custom role limits where its permissions apply by naming the projects in its rules. For example, one custom role can grant deployment permissions on two projects and read-only access to all the others.
+Custom roles are always defined in an organization. A custom role limits where its permissions apply by naming the projects in its rules. For example, one custom role can grant deployment permissions on two projects and read-only access to all the others.
+
+You can bind a custom role in an organization role binding or in a project role binding. A project role binding can only reference a custom role of the organization that owns the project. It only grants the permissions of the role that are granted on projects, and only from the rules whose resources include the project of the binding. The resource scopes of the rules still apply, so a project role binding to a custom role whose rules only list other projects has no effect. See xref:operations:security/custom-roles.adoc#custom-roles-in-project-role-bindings[Custom roles in project role bindings].
 
 The following table helps you choose.
 
@@ -63,6 +65,10 @@ The following table helps you choose.
 | Give a user specific permissions, or different access to different projects
 | A xref:operations:security/custom-roles.adoc[custom role]
 | xref:operations:security/organization-role-bindings.adoc[Organization role binding]
+
+| Give a user specific permissions in one project
+| A xref:operations:security/custom-roles.adoc[custom role] whose rules include the project
+| xref:operations:security/project-role-bindings.adoc#bind-a-custom-role[Project role binding]
 |===
 
 == Single sign-on
