@@ -26,7 +26,7 @@ The SDK no longer has the APIs that SDK 3.6.x deprecated. Replace them as follow
 | `Metadata.getAll`
 |===
 
-`fromUri` takes a `String` or a `java.net.URI`. Convert a `java.net.URL` with `URL.toURI()`.
+`fromUri` takes a `String` or a `java.net.URI`. Convert a `java.net.URL` with `URI.create(url.toString())`.
 
 [#sanitizer-masks]
 === Sanitizer masks
