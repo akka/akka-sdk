@@ -31,7 +31,7 @@ object Dependencies {
   val LogbackVersion = "1.6.8"
   val LogbackContribVersion = "0.1.5"
   val JUnitJupiterVersion = "6.1.3"
-  val OpenTelemetryVersion = "1.68.0"
+  val OpenTelemetryVersion = "1.69.1"
   val OpenTelemetrySemConv = "1.45.0"
 
   val CommonsIoVersion = "2.11.0"
