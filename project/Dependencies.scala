@@ -8,7 +8,7 @@ object Dependencies {
     val ProtocolVersionMinor = 1
   }
 
-  val AkkaRuntimeVersion = sys.props.getOrElse("akka-runtime.version", "1.8.0-M3")
+  val AkkaRuntimeVersion = sys.props.getOrElse("akka-runtime.version", "1.8.0-M4")
 
   // NOTE: embedded SDK should have the AkkaVersion aligned, when updating RuntimeVersion, make sure to check
   // if AkkaVersion and AkkaHttpVersion are aligned
@@ -28,10 +28,10 @@ object Dependencies {
   val JacksonDatabindVersion = JacksonVersion
   val JacksonAnnotationsVersion = "2.22"
   val Langchain4jVersion = "1.25.0"
-  val LogbackVersion = "1.6.8"
+  val LogbackVersion = "1.6.10"
   val LogbackContribVersion = "0.1.5"
   val JUnitJupiterVersion = "6.1.3"
-  val OpenTelemetryVersion = "1.68.0"
+  val OpenTelemetryVersion = "1.69.1"
   val OpenTelemetrySemConv = "1.45.0"
 
   val CommonsIoVersion = "2.11.0"
