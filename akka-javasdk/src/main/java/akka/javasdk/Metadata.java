@@ -6,7 +6,6 @@ package akka.javasdk;
 
 import akka.javasdk.impl.MetadataImpl;
 import java.net.URI;
-import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,31 +57,6 @@ public interface Metadata extends Iterable<Metadata.MetadataEntry> {
    * @return A list of all the values for the given key.
    */
   List<String> getAll(String key);
-
-  /**
-   * Get the binary value for the given key, if found.
-   *
-   * <p>The key lookup is case insensitive. If multiple entries with the same key are present, the
-   * first binary entry will be returned.
-   *
-   * @param key The key to lookup.
-   * @return The value, if found.
-   * @deprecated binary not supported, always returns empty. Use {@link #get(String)}.
-   */
-  @Deprecated(since = "3.6.0", forRemoval = true)
-  Optional<ByteBuffer> getBinary(String key);
-
-  /**
-   * Get all the binary values for a given key.
-   *
-   * <p>The key lookup is case insensitive.
-   *
-   * @param key The key to lookup.
-   * @return A list of all the binary values for the given key.
-   * @deprecated binary not supported, always returns empty. Use {@link #getAll(String)}.
-   */
-  @Deprecated(since = "3.6.0", forRemoval = true)
-  List<ByteBuffer> getBinaryAll(String key);
 
   /**
    * Check whether this metadata has a entry for the given key.
