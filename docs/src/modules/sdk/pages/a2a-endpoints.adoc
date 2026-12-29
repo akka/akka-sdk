@@ -27,7 +27,7 @@ The constructor accepts the same types as the constructor of an xref:sdk:mcp-end
 
 === Agent Card and paths
 
-The runtime serves the Agent Card at `<path>/.well-known/agent-card.json`. The endpoint at the root path also serves the card at `/.well-known/agent-card.json`. The card has the name, description, version, provider, and skills from the annotation.
+The runtime serves the Agent Card at `<path>/.well-known/agent-card.json`. The endpoint at the root path also serves the card at `/.well-known/agent-card.json`. The card has the name, description, version, provider, and skills from the annotation. For its security fields, see xref:#_access_control[Access control].
 
 A service can have several A2A endpoints. Each endpoint has its own path, and at most one endpoint is at the root path. Callers of an endpoint that is not at the root need the full URL of its card. The build fails when two A2A endpoints use the same path. The check covers only A2A endpoints and ignores `disabledComponents`, so set `akka.javasdk.allow-duplicate-component-ids = true` to skip it when you disable one of the endpoints per environment. The deployment of a service fails when another endpoint uses the same path and HTTP method as an A2A endpoint. The JSON-RPC interface uses POST, and the card uses GET.
 
@@ -149,7 +149,9 @@ An exception from `taskUpdates` ends the stream with an internal error without d
 
 == Access control
 
-Use `@Acl` and `@JWT` on the class. The endpoint does not support them on methods, and the build fails when a method has one. They apply to the Agent Card and to all calls, so a caller that needs a JWT for the calls also needs it to fetch the card. The card does not declare security schemes. Without an `@Acl`, the runtime denies requests from callers outside the service.
+Use `@Acl` and `@JWT` on the class. The endpoint does not support them on methods, and the build fails when a method has one. They apply to the Agent Card and to all calls, so a caller that needs a JWT for the calls also needs it to fetch the card. Without an `@Acl`, the runtime denies requests from callers outside the service.
+
+With `@JWT(validate = JWT.JwtMethodMode.BEARER_TOKEN)`, the Agent Card declares in `securitySchemes` and `securityRequirements` that a caller sends a JWT as a bearer token. The requirement applies to all skills. The card does not say where a caller gets the token, and it does not list the accepted issuers or the required claims. You configure each caller so that it can get such a token.
 
 == Conversations and sessions
 

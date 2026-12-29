@@ -22,7 +22,8 @@ import java.lang.annotation.*;
  *
  * <p>Access is controlled with {@link akka.javasdk.annotations.Acl} and {@link
  * akka.javasdk.annotations.JWT} on the class. They apply to the card and to all calls. They are not
- * supported on methods.
+ * supported on methods. The card of an endpoint with a {@code @JWT} that validates the bearer token
+ * declares that a caller sends a JWT as a bearer token.
  *
  * <p><strong>Constructor Injection:</strong> Annotated classes can accept the same types as an
  * {@link akka.javasdk.annotations.mcp.McpEndpoint}, except {@link
