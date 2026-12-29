@@ -66,15 +66,28 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
-  public void answerMessageForARunningTaskWithAMessage() throws Exception {
+  public void answerMessageForARunningTaskWithTheTask() throws Exception {
     var started = sendMessage("solar").get("result").get("task");
     var taskId = started.get("id").asText();
 
     for (var text : List.of("wind", " ")) {
-      var response = replyToTask(taskId, text);
+      var task = post(replyRequest("SendMessage", taskId, text)).get("result").get("task");
 
-      assertThat(messageText(response)).isEqualTo("The report is already running.");
+      assertThat(task.get("id").asText()).isEqualTo(taskId);
+      assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
     }
+  }
+
+  @Test
+  public void streamARunningTaskAfterAMessage() throws Exception {
+    var taskId = startTaskAs("alice");
+
+    var events = stream(replyRequest("SendStreamingMessage", taskId, "wind"));
+
+    assertThat(events.getFirst().get("task").get("id").asText()).isEqualTo(taskId);
+    assertThat(taskState(events.getLast().get("statusUpdate"))).isEqualTo(
+      "TASK_STATE_COMPLETED"
+    );
   }
 
   @Test
@@ -263,24 +276,22 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     return post(messageRequest("SendMessage", text));
   }
 
-  private JsonNode replyToTask(String taskId, String text) throws Exception {
-    return post(
-      """
-      {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "SendMessage",
-        "params": {
-          "message": {
-            "messageId": "m2",
-            "taskId": "%s",
-            "role": "ROLE_USER",
-            "parts": [{ "text": "%s" }]
-          }
+  private static String replyRequest(String method, String taskId, String text) {
+    return """
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "%s",
+      "params": {
+        "message": {
+          "messageId": "m2",
+          "taskId": "%s",
+          "role": "ROLE_USER",
+          "parts": [{ "text": "%s" }]
         }
       }
-      """.formatted(taskId, text)
-    );
+    }
+    """.formatted(method, taskId, text);
   }
 
   private JsonNode getTask(String taskId) throws Exception {

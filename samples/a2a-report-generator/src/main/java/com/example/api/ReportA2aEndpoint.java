@@ -58,7 +58,7 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   @Override
   public A2aResponse onMessage(A2aUserMessage message) {
     if (message.taskId().isPresent()) {
-      return A2aAgentMessage.text("The report is already running."); // <1>
+      return getTask(message.taskId().get()).orElseThrow(); // <1>
     }
 
     var topic = message.text();
