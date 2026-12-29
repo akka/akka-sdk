@@ -40,22 +40,21 @@ public class ReportWorkflow extends Workflow<ReportState> {
       .thenReply(done());
   }
 
-  public Effect<Done> resume() {
+  public TimeoutEffect resume() {
     if (currentState() == null) {
-      return effects().error("report not started");
+      return timeoutEffects().error("report not started");
     }
 
     if (currentState().updateCount() >= TOTAL_UPDATES) {
-      return effects().error("report has all its updates");
+      return timeoutEffects().error("report has all its updates");
     }
 
     var part = currentState().updateCount() + 1;
     var progress = "Finished part " + part + " of " + TOTAL_UPDATES + ".";
 
-    return effects()
+    return timeoutEffects()
       .updateState(currentState().withProgress(progress, Instant.now()))
-      .transitionTo(ReportWorkflow::publishProgressStep)
-      .thenReply(done());
+      .thenTransitionTo(ReportWorkflow::publishProgressStep);
   }
 
   public ReadOnlyEffect<ReportState> get() {
@@ -109,6 +108,6 @@ public class ReportWorkflow extends Workflow<ReportState> {
   // end::publish[]
 
   private PauseSettings untilNextUpdate() {
-    return pauseSetting(UPDATE_DELAY).timeoutHandler(ReportWorkflow::resume);
+    return pauseSetting(UPDATE_DELAY).onTimeout(ReportWorkflow::resume);
   }
 }
