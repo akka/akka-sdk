@@ -29,7 +29,7 @@ akka specify ship <review|release> [directory] [flags]
       --dir string           project directory (default: current directory or positional arg)
       --execute              actually run the ship steps (default: dry run)
   -h, --help                 help for ship
-      --idea string          with release, the idea the release ships (default: the one a branch named for it is on)
+      --idea string          the idea the ship carries: a release ships it, and either target waits on its review gates (default: the one a branch named for it is on)
       --policy string        path to an org governance policy-as-code file (policy.yaml)
       --service-url string   base URL of the running service for the live-service conditions (default: the service the local runtime runs from the project directory)
 ----

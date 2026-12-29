@@ -9,8 +9,9 @@ the CLI assigns its Q-id.
 --run names an open Implement or Converge run;
 --task is a T-id and --agent is agent-+++<positive number="">+++.
 A console command may touch only its own run.
-Held, handed-over and already claimed tasks are refused.
-Raise takes single-line question and option text without table separators.+++</positive>+++
+Give --tasks T001,T002 to start or tick a whole work package in one call (at most 50, in order, none repeated): start lets a task depend on an earlier one in the same call, every task is checked before any is recorded (if a write fails part way, some tasks may be recorded until the call is retried, and a retry is safe), and an agent with running tasks outside the call must list them in it.
+Held, handed-over and already claimed tasks are refused with what to do next.
+Raise takes exactly one --task, and single-line question and option text without table separators.+++</positive>+++
 
 [source,shell]
 ----
@@ -29,7 +30,7 @@ akka specify run task raise [flags]
       --owner string         role or person who decides
       --recommended string   recommended option's label
       --run string           open run id (default: AKKA_RUN_ID)
-      --task string          task id, such as T001
+      --task stringArray     task id, such as T001
       --text string          question for a person
 ----
 

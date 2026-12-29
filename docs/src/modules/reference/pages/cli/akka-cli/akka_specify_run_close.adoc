@@ -12,6 +12,8 @@ failed or stopped, with --error saying why;
 or waiting, with --question asking a person what the command needs before it runs again, and --experience-question naming the question of the idea's experience.yaml it asks, if it is one: an open question, whose text --question gives or quotes whole.
 Each --option is one choice the question offers, a JSON object: {"key", "text", "effect"}, where effect is send-back, with "to" (an earlier station) and "reason", or go-on;
 the answer that chooses it takes effect at once.
+--questions-file, in place of --question, names a JSON file of the several questions the run asks in one wait: [{"id", "text", "options"}], each id the command's own key for the item;
+the answers are in idea show --json under questions, one entry per item.
 --outcome is required, except in the console run AKKA_RUN_ID names, where it defaults to ok.
 The idea then waits on its owner;
 the answer is in idea show --json under questions.
@@ -40,6 +42,7 @@ akka specify run close [flags]
       --outcome string               how the run ended: ok, failed, stopped or waiting; required but in the console run AKKA_RUN_ID names
       --policy string                path to an org governance policy-as-code file (policy.yaml)
       --question string              with --outcome waiting, what the run asks a person
+      --questions-file string        with --outcome waiting and in place of --question, a JSON file of the items the run asks in one wait: [{"id","text","options"}]; at most 25
       --run string                   the run's id
       --task stringArray             a task the run worked on; repeat for each
 ----

@@ -8,8 +8,9 @@ Tick the task claimed by this agent and record its completion.
 --run names an open Implement or Converge run;
 --task is a T-id and --agent is agent-+++<positive number="">+++.
 A console command may touch only its own run.
-Held, handed-over and already claimed tasks are refused.
-Raise takes single-line question and option text without table separators.+++</positive>+++
+Give --tasks T001,T002 to start or tick a whole work package in one call (at most 50, in order, none repeated): start lets a task depend on an earlier one in the same call, every task is checked before any is recorded (if a write fails part way, some tasks may be recorded until the call is retried, and a retry is safe), and an agent with running tasks outside the call must list them in it.
+Held, handed-over and already claimed tasks are refused with what to do next.
+Raise takes exactly one --task, and single-line question and option text without table separators.+++</positive>+++
 
 [source,shell]
 ----
@@ -20,12 +21,13 @@ akka specify run task tick [flags]
 
 [source,text]
 ----
-      --agent string   agent id, such as agent-1
-      --dir string     project directory (default: current)
-  -h, --help           help for tick
-      --json           print JSON (task actions always print JSON)
-      --run string     open run id (default: AKKA_RUN_ID)
-      --task string    task id, such as T001
+      --agent string       agent id, such as agent-1
+      --dir string         project directory (default: current)
+  -h, --help               help for tick
+      --json               print JSON (task actions always print JSON)
+      --run string         open run id (default: AKKA_RUN_ID)
+      --task stringArray   task id, such as T001
+      --tasks strings      task ids in order, such as T001,T002, to start or tick a work package in one call
 ----
 
 == Options inherited from parent commands

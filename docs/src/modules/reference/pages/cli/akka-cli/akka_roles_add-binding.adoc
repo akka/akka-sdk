@@ -6,6 +6,10 @@ Add a role binding.
 
 The command `akka roles add-binding` grants a user access to a project.
 
+The role is either a built in project role, specified with --role, or a custom role of the organization that owns the project, specified with --custom-role.
+Only the permissions of a custom role that apply to this project are granted.
+To list the custom roles of the organization, run `akka organizations roles list`.
+
 The user may be referenced by either their user ID, username, or email.
 If using username or email, the user must already be a member either of the project or the project's owning organization, otherwise the user may be invited by their email address.
 
@@ -13,20 +17,21 @@ For more details, see https://doc.akka.io/operations/security/project-role-bindi
 
 [source,shell]
 ----
-akka roles add-binding [flags]
+akka roles add-binding (--role ROLE | --custom-role CUSTOM_ROLE_ID) [flags]
 ----
 
 == Options
 
 [source,text]
 ----
+      --custom-role string                 The id of the custom role of the project's organization to grant.
       --email string                       The email. Use to grant a role to a user identified by the given email address.
       --group string                       The group. Use to grant a role to a group in the specified organization with this name.
       --group-org string                   The name or id of the organization that owns the group, if not the project that owns the group.
   -h, --help                               help for add-binding
       --identity-provider string           The id of the workload identity provider that --workload-identity-subject or --workload-identity-claim refers to.
       --identity-provider-org string       The name or id of the organization that owns the workload identity provider, if not the organization that owns this role binding (or the project it belongs to).
-      --role string                        The role to grant. For a list of available roles, run akka roles list.
+      --role string                        The built in role to grant. For a list of available roles, run akka roles list.
       --service string                     The Akka service name. Use to grant a role to an Akka service.
       --service-project string             The name or id of the project that the service specified by --service belongs to.
       --service-project-owner string       The owner of the project specified by --service-project, needed if you have two projects with the same name from different owners.
