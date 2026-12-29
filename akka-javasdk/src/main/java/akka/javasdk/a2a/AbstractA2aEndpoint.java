@@ -122,7 +122,8 @@ public abstract class AbstractA2aEndpoint {
    * canceling.
    *
    * <p>The SDK calls this method only after {@link #getTask} returned the task to the same caller,
-   * and only for a task that is not in a terminal state.
+   * and only for a task that is not in a terminal state. The task can end after that read. Return
+   * empty in that case.
    *
    * <p>Throwing an exception gives the caller an internal error without details.
    */
