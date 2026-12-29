@@ -38,16 +38,27 @@ import java.util.UUID;
   version = "1.0.0",
   skills = {
     @A2aSkill(
-      id = "generate-report",
-      name = "Generate a report",
-      description = "Generates a report about the topic in the message",
+      id = "short-report",
+      name = "Generate a short report",
+      description = "Generates a short report about the topic in the message",
       tags = { "report" },
       examples = { "Solar energy" }
+    ),
+    @A2aSkill(
+      id = "long-report",
+      name = "Generate a long report",
+      description = "Generates a long report. The agent asks a question during the report.",
+      tags = { "report" },
+      examples = { "Long report: solar energy" }
     ),
   }
 )
 public class ReportA2aEndpoint extends AbstractA2aEndpoint {
 
+  // tag::on-message[]
+  private static final String LONG_REPORT = "long report:";
+
+  // end::on-message[]
   private final ComponentClient componentClient;
 
   public ReportA2aEndpoint(ComponentClient componentClient) {
@@ -58,30 +69,55 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   @Override
   public A2aResponse onMessage(A2aUserMessage message) {
     if (message.taskId().isPresent()) {
-      return getTask(message.taskId().get()).orElseThrow(); // <1>
+      return continueTask(message.taskId().get(), message.text()); // <1>
     }
 
-    var topic = message.text();
+    var text = message.text();
+    var isLong = text.toLowerCase().startsWith(LONG_REPORT); // <2>
+    var type = isLong ? ReportState.Type.LONG : ReportState.Type.SHORT;
+    var topic = isLong ? text.substring(LONG_REPORT.length()).strip() : text;
 
     if (topic.isBlank()) {
-      return A2aAgentMessage.text("Send the topic of the report."); // <2>
+      return A2aAgentMessage.text("Send the topic of the report."); // <3>
     }
 
-    var taskId = UUID.randomUUID().toString(); // <3>
+    var taskId = UUID.randomUUID().toString(); // <4>
     var startedAt = Instant.now();
     // tag::store-owner[]
     var owner = requestContext().callerId().orElseThrow();
     componentClient
       .forWorkflow(taskId)
       .method(ReportWorkflow::start)
-      .invoke(new ReportWorkflow.StartReport(owner, topic, message.contextId(), startedAt));
+      .invoke(
+        new ReportWorkflow.StartReport(owner, type, topic, message.contextId(), startedAt)
+      );
     // end::store-owner[]
 
-    var state = ReportState.started(owner, topic, message.contextId(), startedAt);
-    return toTask(taskId, state); // <4>
+    var state = ReportState.started(owner, type, topic, message.contextId(), startedAt);
+    return toTask(taskId, state); // <5>
   }
 
   // end::on-message[]
+
+  // tag::continue-task[]
+  private A2aTask continueTask(String taskId, String input) {
+    if (input.isBlank()) {
+      return getTask(taskId).orElseThrow(); // <1>
+    }
+
+    try {
+      var state = componentClient
+        .forWorkflow(taskId)
+        .method(ReportWorkflow::provideInput) // <2>
+        .invoke(input);
+
+      return toTask(taskId, state); // <3>
+    } catch (CommandException e) {
+      return getTask(taskId).orElseThrow(); // <4>
+    }
+  }
+
+  // end::continue-task[]
 
   // tag::get-task[]
   @Override
@@ -120,10 +156,18 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
         var status = workingStatus(state.progress(), state.progressedAt());
         yield A2aTask.of(taskId, state.contextId(), status);
       }
+      case WAITING_FOR_INPUT -> {
+        var status = inputRequiredStatus(state.progress(), state.progressedAt());
+        yield A2aTask.of(taskId, state.contextId(), status);
+      }
       case COMPLETED -> {
         var status = completedStatus(state.progressedAt());
         var artifact = reportArtifact(state.report().orElseThrow());
         yield A2aTask.of(taskId, state.contextId(), status).withArtifacts(List.of(artifact));
+      }
+      case FAILED -> {
+        var status = failedStatus(state.progress(), state.progressedAt());
+        yield A2aTask.of(taskId, state.contextId(), status);
       }
       case CANCELED -> {
         var status = canceledStatus(state.progressedAt());
@@ -140,8 +184,20 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
     );
   }
 
+  private static A2aTask.Status inputRequiredStatus(String question, Instant at) {
+    return new A2aTask.Status(
+      A2aTask.State.INPUT_REQUIRED,
+      List.of(A2aPart.text(question)),
+      at
+    );
+  }
+
   private static A2aTask.Status completedStatus(Instant at) {
     return new A2aTask.Status(A2aTask.State.COMPLETED, List.of(), at);
+  }
+
+  private static A2aTask.Status failedStatus(String reason, Instant at) {
+    return new A2aTask.Status(A2aTask.State.FAILED, List.of(A2aPart.text(reason)), at);
   }
 
   private static A2aTask.Status canceledStatus(Instant at) {
@@ -187,9 +243,15 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
       case ReportNotification.Progressed progressed -> List.of(
         A2aTaskUpdate.status(workingStatus(progressed.progress(), progressed.at())) // <3>
       );
+      case ReportNotification.InputRequired required -> List.of(
+        A2aTaskUpdate.status(inputRequiredStatus(required.question(), required.at()))
+      );
       case ReportNotification.Completed completed -> List.of(
         A2aTaskUpdate.artifact(reportArtifact(completed.report())), // <4>
         A2aTaskUpdate.status(completedStatus(completed.at())) // <5>
+      );
+      case ReportNotification.Failed failed -> List.of(
+        A2aTaskUpdate.status(failedStatus(failed.reason(), failed.at()))
       );
       case ReportNotification.Canceled canceled -> List.of(
         A2aTaskUpdate.status(canceledStatus(canceled.at()))
