@@ -144,11 +144,7 @@ If the task has already ended, the agent answers with the error `-32004`. Call `
 
 ### Read a task as another caller
 
-`alice` started the task, so only `alice` can read it. Copy the id of the task from the output of the previous command:
-
-```shell
-TASK_ID=<task-id>
-```
+`alice` started the task, so only `alice` can read it. `TASK_ID` comes from the section [Reconnect to a task](#reconnect-to-a-task).
 
 Read the task with the token of `bob`:
 
