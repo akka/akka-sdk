@@ -27,7 +27,7 @@ akka services jwks generate [SERVICE] [flags]
 
 [source,text]
 ----
-      --algorithm string                 The algorithm for the generated key (HMD5, HS224, HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, ES512, EdDSA).
+      --algorithm string                 The algorithm for the generated key (HMD5, HS224, HS256, HS384, HS512, RS256, RS384, RS512, ES256, ES384, ES512, EdDSA, ML-DSA-44, ML-DSA-65, ML-DSA-87).
       --allowed-algorithms stringArray   List of algorithms to allow for this keyset.
       --force-global                     force an existing regional resource to be configured as a global resource
       --force-regional                   force an existing global resource to be configured as a regional resource

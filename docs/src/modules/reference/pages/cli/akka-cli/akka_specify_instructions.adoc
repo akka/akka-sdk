@@ -10,6 +10,16 @@ The text comes from the first of these that exists: .akka/commands/+++<name>+++.
 The files are regenerated on every run and the folder is git-ignored.
 Templates and assets the text refers to are written beside them.+++</name>+++
 
+Paragraphs a command marks with
+// console-run
+and
+// /console-run
+apply only in a console run.
+Outside one they are left out.
+In a console run (AKKA_RUN_ID naming an open run the console started) they are kept, and the text is written to +++<name>+++.console.md instead, so the two copies never overwrite each other.+++</name>+++
+
+In a console run that names no run (AKKA_CONSOLE_STARTED set, AKKA_RUN_ID not), such as one the console's Skills page starts, the console copy's text is printed instead of a path and nothing is written.
+
 [source,shell]
 ----
 akka specify instructions <name> [flags]

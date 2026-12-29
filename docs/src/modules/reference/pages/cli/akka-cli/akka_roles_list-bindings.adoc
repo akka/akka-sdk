@@ -5,6 +5,7 @@ List project role bindings.
 == Synopsis
 
 The command `akka roles list-bindings` will display the _bindings_ of each role in the project to each user with access to this project - that is, which user can fulfill which role(s).
+Role bindings to custom roles of the organization that owns the project are shown with "(custom)" after the role.
 
 [source,shell]
 ----
