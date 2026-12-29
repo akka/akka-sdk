@@ -115,14 +115,21 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   }
 
   private static A2aTask toTask(String taskId, ReportState state) {
-    if (state.report().isEmpty()) {
-      var status = workingStatus(state.progress(), state.progressedAt());
-      return A2aTask.of(taskId, state.contextId(), status);
-    }
-
-    var status = completedStatus(state.progressedAt());
-    var artifact = reportArtifact(state.report().get());
-    return A2aTask.of(taskId, state.contextId(), status).withArtifacts(List.of(artifact));
+    return switch (state.status()) {
+      case WORKING -> {
+        var status = workingStatus(state.progress(), state.progressedAt());
+        yield A2aTask.of(taskId, state.contextId(), status);
+      }
+      case COMPLETED -> {
+        var status = completedStatus(state.progressedAt());
+        var artifact = reportArtifact(state.report().orElseThrow());
+        yield A2aTask.of(taskId, state.contextId(), status).withArtifacts(List.of(artifact));
+      }
+      case CANCELED -> {
+        var status = canceledStatus(state.progressedAt());
+        yield A2aTask.of(taskId, state.contextId(), status);
+      }
+    };
   }
 
   private static A2aTask.Status workingStatus(String progress, Instant at) {
@@ -137,6 +144,10 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
     return new A2aTask.Status(A2aTask.State.COMPLETED, List.of(), at);
   }
 
+  private static A2aTask.Status canceledStatus(Instant at) {
+    return new A2aTask.Status(A2aTask.State.CANCELED, List.of(), at);
+  }
+
   private static A2aTask.Artifact reportArtifact(String report) {
     return new A2aTask.Artifact( // <4>
       "report",
@@ -146,6 +157,20 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   }
 
   // end::get-task[]
+
+  // tag::cancel-task[]
+  @Override
+  public Optional<A2aTask> cancelTask(String taskId) { // <1>
+    try {
+      var state = componentClient.forWorkflow(taskId).method(ReportWorkflow::cancel).invoke();
+
+      return Optional.of(toTask(taskId, state)); // <2>
+    } catch (CommandException e) {
+      return Optional.empty(); // <3>
+    }
+  }
+
+  // end::cancel-task[]
 
   // tag::task-updates[]
   @Override
@@ -165,6 +190,9 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
       case ReportNotification.Completed completed -> List.of(
         A2aTaskUpdate.artifact(reportArtifact(completed.report())), // <4>
         A2aTaskUpdate.status(completedStatus(completed.at())) // <5>
+      );
+      case ReportNotification.Canceled canceled -> List.of(
+        A2aTaskUpdate.status(canceledStatus(canceled.at()))
       );
     };
   }

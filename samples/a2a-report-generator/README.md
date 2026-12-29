@@ -38,7 +38,7 @@ mvn compile exec:java -Dreport.total-updates=10 -Dreport.update-delay=1s
 
 ### Create tokens
 
-All calls need a bearer token, also the call for the Agent Card. The token is a JWT with the issuer `my-issuer` and a `sub` claim. The `sub` claim identifies the caller. A caller can only read and follow its own tasks.
+All calls need a bearer token, also the call for the Agent Card. The token is a JWT with the issuer `my-issuer` and a `sub` claim. The `sub` claim identifies the caller. A caller can only read, follow, and cancel its own tasks.
 
 A local service does not validate the signature of a token, so you can use unsigned tokens. Create a token for each of the callers `alice` and `bob`:
 
@@ -142,6 +142,54 @@ The field in `result` shows the kind of each event. The agent sends these events
 
 If the task has already ended, the agent answers with the error `-32004`. Call `GetTask` to read the report.
 
+### Cancel a task
+
+Start a task and keep its stream open. `tee` prints the stream and saves it to a file:
+
+```shell
+curl -sN http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "SendStreamingMessage",
+    "params": {
+      "message": {
+        "messageId": "m3",
+        "role": "ROLE_USER",
+        "parts": [{ "text": "wave energy" }]
+      }
+    }
+  }' | tee /tmp/a2a-stream.txt
+```
+
+Open a second terminal. Run the commands in [Create tokens](#create-tokens) again to set `A2A_TOKEN`. Then read the task id from the first event of the stream:
+
+```shell
+TASK_ID=$(grep -o '"task":{"id":"[^"]*"' /tmp/a2a-stream.txt | cut -d '"' -f 6)
+```
+
+Cancel the task:
+
+```shell
+curl http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "CancelTask",
+    "params": { "id": "'"$TASK_ID"'" }
+  }'
+```
+
+The agent answers with the task. Its status is `TASK_STATE_CANCELED`. The stream in the first terminal gets a `statusUpdate` with the same status and then closes.
+
+Send `CancelTask` again. The agent answers with the error `-32002`, because the task has already ended. Only the owner can cancel a task. Another caller gets the error `-32001`.
+
 ### Read a task as another caller
 
 `alice` started the task, so only `alice` can read it. `TASK_ID` comes from the section [Reconnect to a task](#reconnect-to-a-task).
@@ -161,7 +209,7 @@ curl http://localhost:9000/a2a/report \
   }'
 ```
 
-The agent answers with the error `-32001`, as it does for a task that does not exist. Replace `$BOB_TOKEN` with `$A2A_TOKEN` to read the task as `alice`. `SubscribeToTask` has the same check.
+The agent answers with the error `-32001`, as it does for a task that does not exist. Replace `$BOB_TOKEN` with `$A2A_TOKEN` to read the task as `alice`. `SubscribeToTask` and `CancelTask` have the same check.
 
 ## Run the Python clients
 

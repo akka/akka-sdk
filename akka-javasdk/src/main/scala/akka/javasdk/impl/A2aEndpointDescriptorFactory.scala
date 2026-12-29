@@ -6,6 +6,7 @@ package akka.javasdk.impl
 
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.util.Optional
 import java.util.UUID
 
 import scala.concurrent.ExecutionContext
@@ -35,6 +36,8 @@ import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Artifact
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.CancelTaskRequest
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.CancelTaskResponse
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Card
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.CurrentTask
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
@@ -149,10 +152,16 @@ object A2aEndpointDescriptorFactory {
     def overrides(methodName: String): Boolean =
       endpointClass.getMethod(methodName, classOf[String]).getDeclaringClass != classOf[AbstractA2aEndpoint]
 
-    val streaming = overrides("taskUpdates")
-    if (streaming && !overrides("getTask"))
-      throw ValidationException(
-        s"A2A endpoint [${endpointClass.getName}] overrides taskUpdates but not getTask, it must override getTask too")
+    def overridesWithGetTask(methodName: String): Boolean = {
+      val overridden = overrides(methodName)
+      if (overridden && !overrides("getTask"))
+        throw ValidationException(
+          s"A2A endpoint [${endpointClass.getName}] overrides $methodName but not getTask, it must override getTask too")
+      overridden
+    }
+
+    val streaming = overridesWithGetTask("taskUpdates")
+    val canceling = overridesWithGetTask("cancelTask")
 
     def run[R](context: A2aEndpointConstructionContext)(userCode: => R): Future[R] =
       Future(Telemetry.withCurrentContext(Option(context.telemetryContext))(userCode))
@@ -160,19 +169,21 @@ object A2aEndpointDescriptorFactory {
     def taskEndpoint(context: A2aEndpointConstructionContext): T =
       instanceFactory(context, callContext(context, None))
 
-    def readTask(endpoint: T, taskId: String): Option[A2aTask] = {
-      val task = endpoint.getTask(taskId)
+    def checkedTask(methodName: String, taskId: String, task: Optional[A2aTask]): Option[A2aTask] = {
       if (task == null)
         throw new IllegalStateException(
-          s"A2A endpoint [${endpointClass.getName}] returned null from getTask, it must return an Optional")
+          s"A2A endpoint [${endpointClass.getName}] returned null from $methodName, it must return an Optional")
 
       task.toScala.map { found =>
         if (found.taskId() != taskId)
           throw new IllegalStateException(
-            s"A2A endpoint [${endpointClass.getName}] returned a task with id [${found.taskId()}] from getTask, it must return the task with the requested id [$taskId]")
+            s"A2A endpoint [${endpointClass.getName}] returned a task with id [${found.taskId()}] from $methodName, it must return the task with the requested id [$taskId]")
         found
       }
     }
+
+    def readTask(endpoint: T, taskId: String): Option[A2aTask] =
+      checkedTask("getTask", taskId, endpoint.getTask(taskId))
 
     def taskUpdates(endpoint: T, taskId: String): Source[A2aTaskUpdate, NotUsed] = {
       val updates = endpoint.taskUpdates(taskId)
@@ -199,6 +210,23 @@ object A2aEndpointDescriptorFactory {
         }
       }
 
+    def cancel(context: A2aEndpointConstructionContext, taskId: String): Future[CancelTaskResponse] =
+      run(context) {
+        val endpoint = taskEndpoint(context)
+
+        readTask(endpoint, taskId) match {
+          case None =>
+            CancelTaskResponse.NotFound
+          case Some(task) if isTerminal(task.status().state()) =>
+            CancelTaskResponse.NotCancelable
+          case Some(_) =>
+            checkedTask("cancelTask", taskId, endpoint.cancelTask(taskId)) match {
+              case None       => CancelTaskResponse.NotCancelable
+              case Some(task) => new CancelTaskResponse.Canceled(toSpiTask(task))
+            }
+        }
+      }
+
     new A2aEndpointDescriptor(
       endpointPath = annotation.path(),
       implementationName = endpointClass.getName,
@@ -216,6 +244,10 @@ object A2aEndpointDescriptorFactory {
           override def subscribeToTask(taskId: String): Future[SubscribeToTaskResponse] =
             if (streaming) subscribe(context, taskId)
             else Future.successful(SubscribeToTaskResponse.NotSupported)
+
+          override def cancelTask(request: CancelTaskRequest): Future[CancelTaskResponse] =
+            if (canceling) cancel(context, request.taskId)
+            else Future.successful(CancelTaskResponse.NotSupported)
         },
       provided = false)
   }

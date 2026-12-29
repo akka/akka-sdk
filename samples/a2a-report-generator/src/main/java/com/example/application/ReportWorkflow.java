@@ -122,6 +122,35 @@ public class ReportWorkflow extends Workflow<ReportState> {
 
   // end::publish[]
 
+  // tag::cancel[]
+  public Effect<ReportState> cancel() {
+    if (currentState() == null) {
+      return effects().error("report not started");
+    }
+
+    if (currentState().status() != ReportState.Status.WORKING) {
+      return effects().error("report already ended"); // <1>
+    }
+
+    var canceled = currentState().canceled(Instant.now());
+
+    return effects()
+      .updateState(canceled) // <2>
+      .transitionTo(ReportWorkflow::publishCanceledStep)
+      .thenReply(canceled);
+  }
+
+  @StepName("publish-canceled")
+  private StepEffect publishCanceledStep() {
+    notificationPublisher.publish( // <3>
+      new ReportNotification.Canceled(currentState().progressedAt())
+    );
+
+    return stepEffects().thenEnd();
+  }
+
+  // end::cancel[]
+
   private PauseSettings untilNextUpdate() {
     return pauseSetting(updateDelay).onTimeout(ReportWorkflow::resume);
   }
