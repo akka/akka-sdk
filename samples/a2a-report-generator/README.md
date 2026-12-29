@@ -1,6 +1,6 @@
 # A2A report generator
 
-This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task for about 10 seconds and publishes its progress. The caller follows the updates of the task on a stream, or polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
+This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task for about 5 minutes and publishes its progress. The caller follows the updates of the task on a stream, or polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
 
 To understand the Akka concepts behind this example, see [Development Process](https://doc.akka.io/concepts/development-process.html) in the documentation.
 
@@ -28,6 +28,12 @@ To start your service locally, run:
 
 ```shell
 mvn compile exec:java
+```
+
+A report has 100 progress updates with 3 seconds between them. `src/main/resources/application.conf` has both values. To run a shorter report, override them:
+
+```shell
+mvn compile exec:java -Dreport.total-updates=10 -Dreport.update-delay=1s
 ```
 
 ### Create tokens
@@ -79,9 +85,62 @@ curl -N http://localhost:9000/a2a/report \
   }'
 ```
 
-The agent sends the task, a status update about every second, the report as an artifact, and the status `TASK_STATE_COMPLETED`. Then the stream closes.
+The agent sends the task, a status update about every 3 seconds, the report as an artifact, and the status `TASK_STATE_COMPLETED`. Then the stream closes.
 
-A client that loses its connection calls `SubscribeToTask` with the task id. The agent sends the current task and the remaining updates.
+### Reconnect to a task
+
+A task continues when the client closes the stream. The client calls `SubscribeToTask` with the task id to follow the task again.
+
+Start a task and close the stream after 10 seconds. `tee` prints the stream and saves it to a file:
+
+```shell
+curl -sN --max-time 10 http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "SendStreamingMessage",
+    "params": {
+      "message": {
+        "messageId": "m2",
+        "role": "ROLE_USER",
+        "parts": [{ "text": "wind energy" }]
+      }
+    }
+  }' | tee /tmp/a2a-stream.txt
+```
+
+Read the task id from the first event of the stream:
+
+```shell
+TASK_ID=$(grep -o '"task":{"id":"[^"]*"' /tmp/a2a-stream.txt | cut -d '"' -f 6)
+```
+
+Reconnect before the task ends:
+
+```shell
+curl -N http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "SubscribeToTask",
+    "params": { "id": "'"$TASK_ID"'" }
+  }'
+```
+
+The field in `result` shows the kind of each event. The agent sends these events:
+
+1. `task`: the complete task in its current state. Its status has only the latest progress, for example `Finished part 5 of 100.` The agent does not send the earlier updates again. `artifacts` is empty until the report is ready.
+2. `statusUpdate`: one event for each new progress update.
+3. `artifactUpdate`: the report.
+4. `statusUpdate`: the status `TASK_STATE_COMPLETED`. Then the stream closes.
+
+If the task has already ended, the agent answers with the error `-32004`. Call `GetTask` to read the report.
 
 ### Read a task as another caller
 
