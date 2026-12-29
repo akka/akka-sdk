@@ -91,7 +91,14 @@ class A2aEndpointDescriptorFactorySpec
     }
 
   private def message(contextId: String, text: String = "hello", taskId: Option[String] = None) =
-    new A2aEndpointDescriptor.UserMessage("m1", contextId, taskId, Seq(new Part(new TextContent(text))), Map.empty)
+    new A2aEndpointDescriptor.UserMessage(
+      "m1",
+      contextId,
+      taskId,
+      Seq(new Part(new TextContent(text))),
+      Map.empty,
+      Seq.empty,
+      Seq.empty)
 
   private def textOf(parts: Seq[Part]): String =
     parts.head.content.asInstanceOf[TextContent].text
@@ -350,7 +357,9 @@ class A2aEndpointDescriptorFactorySpec
           new Part(new TextContent("a"), None, None, Map("k" -> "v", "nested" -> Map("list" -> Vector(1)))),
           new Part(new DataContent(Vector(1, 2))),
           new Part(new UrlContent("https://x/f.txt"), Some("text/plain"), Some("f.txt"), Map.empty)),
-        Map("skillId" -> "status", "route" -> Map("skill" -> "status")))
+        Map("skillId" -> "status", "route" -> Map("skill" -> "status")),
+        Seq.empty,
+        Seq.empty)
       val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue.asInstanceOf[AgentMessage]
       response.parts.head.content.asInstanceOf[DataContent].value shouldBe Map("answer" -> Vector(42))
       val file = response.parts(1)
@@ -406,7 +415,14 @@ class A2aEndpointDescriptorFactorySpec
             }
           })
       val input =
-        new A2aEndpointDescriptor.UserMessage("m1", "ctx-1", None, Seq(new Part(new RawContent("aGVsbG8="))), Map.empty)
+        new A2aEndpointDescriptor.UserMessage(
+          "m1",
+          "ctx-1",
+          None,
+          Seq(new Part(new RawContent("aGVsbG8="))),
+          Map.empty,
+          Seq.empty,
+          Seq.empty)
       val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue.asInstanceOf[AgentMessage]
       response.parts.head.content.asInstanceOf[RawContent].base64 shouldBe "d29ybGQ="
       response.parts.head.filename shouldBe Some("w.txt")
