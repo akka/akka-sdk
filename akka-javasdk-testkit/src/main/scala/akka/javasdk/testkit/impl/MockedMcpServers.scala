@@ -98,9 +98,9 @@ final class MockedMcpServers private (mocks: Seq[MockMcpServer]) extends LocalMo
   private def resultText(tool: MockMcpServer.Tool, arguments: String): String =
     (tool.handler.apply(arguments): Any) match {
       case null => throw new IllegalStateException(s"The handler of the tool [${tool.name}] returned null")
-      case _: CompletionStage[_] =>
+      case _: CompletionStage[_] | _: java.util.concurrent.Future[_] | _: scala.concurrent.Future[_] =>
         throw new IllegalStateException(
-          s"The handler of the tool [${tool.name}] returned a CompletionStage, return the result itself")
+          s"The handler of the tool [${tool.name}] returned a future, return the result itself")
       case text: String => text
       case other        => JsonSupport.encodeToString(other)
     }

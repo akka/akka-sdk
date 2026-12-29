@@ -16,6 +16,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.FutureTask;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,14 @@ public class MockedMcpServersTest {
                         "later",
                         "Returns a future",
                         arguments -> CompletableFuture.completedFuture("late"))
+                    .withTool(
+                        "task",
+                        "Returns a Java future",
+                        arguments -> new FutureTask<>(() -> "late"))
+                    .withTool(
+                        "scalaLater",
+                        "Returns a Scala future",
+                        arguments -> scala.concurrent.Future$.MODULE$.successful("late"))
                     .withTool(
                         "failing",
                         "Fails without a message",
@@ -81,7 +91,12 @@ public class MockedMcpServersTest {
 
   @Test
   public void shouldListTheInputSchemaOfATool() throws Exception {
-    var tool = request("tools/list", "{}").path("result").path("tools").get(4);
+    var tools = request("tools/list", "{}").path("result").path("tools");
+    var tool =
+        StreamSupport.stream(tools.spliterator(), false)
+            .filter(t -> t.path("name").asText().equals("forecast"))
+            .findFirst()
+            .orElseThrow();
 
     assertThat(tool.path("inputSchema"))
         .isEqualTo(JsonSupport.getObjectMapper().readTree(CITY_SCHEMA));
@@ -110,7 +125,9 @@ public class MockedMcpServersTest {
   @Test
   public void shouldReturnAnErrorResultForAResultThatIsNotAllowed() throws Exception {
     assertError("nothing", "returned null");
-    assertError("later", "returned a CompletionStage");
+    assertError("later", "returned a future");
+    assertError("task", "returned a future");
+    assertError("scalaLater", "returned a future");
     assertError("failing", "UnsupportedOperationException");
   }
 

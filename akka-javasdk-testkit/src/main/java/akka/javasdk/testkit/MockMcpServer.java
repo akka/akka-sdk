@@ -27,13 +27,16 @@ import java.util.function.Function;
  * {@code RemoteMcpTools.fromServer} or {@code RemoteMcpTools.fromService}.
  *
  * <p>A tool handler receives the arguments of the call as a JSON object and returns the result. A
- * {@code String} is the text of the result, any other object is serialized to JSON, with the
- * serialization of {@link akka.javasdk.JsonSupport}. When the handler throws, the mock returns an
- * error result with the message of the exception. A handler that returns {@code null} or a {@code
- * CompletionStage} also gives an error result. An assertion that fails in a handler does not fail
- * the test, so assert on the arguments in the test method. The mock does not check the arguments
- * against the input schema of the tool. Handlers can run concurrently, so state that they share
- * with the test must be thread-safe.
+ * {@code String} is the text of the result. Any other object, such as a record, is serialized to
+ * JSON with {@link akka.javasdk.JsonSupport}. The mock returns an error result when the handler
+ * throws, returns {@code null}, returns a {@code CompletionStage} or a {@code Future}, or returns
+ * an object that {@code JsonSupport} cannot serialize, such as a protobuf message.
+ *
+ * <p>The order of the fields and the format of numbers in the arguments can differ from what the
+ * model sent. Parse the arguments before you compare them. An assertion that fails in a handler
+ * does not fail the test, so assert on the arguments in the test method. The mock does not check
+ * the arguments against the input schema of the tool. Handlers can run concurrently, so state that
+ * they share with the test must be thread-safe.
  */
 public final class MockMcpServer {
 
