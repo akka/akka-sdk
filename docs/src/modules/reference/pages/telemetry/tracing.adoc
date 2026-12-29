@@ -13,6 +13,7 @@ This reference covers span attributes. A span also carries the resource attribut
 === HTTP server span
 
 This span represents an inbound HTTP request.
+
 Span kind:: server
 Akka span kind:: `endpoint.request`
 
@@ -42,6 +43,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -134,7 +140,7 @@ OpenTelemetry semantic convention attributes::
 | `http.route`
 | string
 | Conditionally required: If and only if it is available
-| The matched route template, e.g. `/pets/id`.
+| The matched route template, e.g. `/pets/\{id}`.
 
 | `server.address`
 | string
@@ -160,6 +166,7 @@ OpenTelemetry semantic convention attributes::
 === gRPC server span
 
 This span represents an incoming gRPC server call.
+
 Span kind:: server
 Akka span kind:: `endpoint.request`
 
@@ -189,6 +196,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -312,6 +324,7 @@ OpenTelemetry semantic convention attributes::
 === MCP server span
 
 This span represents an incoming MCP server operation.
+
 Span kind:: server
 Akka span kind:: `endpoint.request`
 
@@ -341,6 +354,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -431,12 +449,114 @@ OpenTelemetry semantic convention attributes::
 |===
 
 
+== A2A Endpoints
+
+
+=== A2A server span
+
+This span represents an incoming A2A server operation.
+
+Span kind:: server
+Akka span kind:: `endpoint.request`
+
+
+
+A2a Endpoint attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.a2a.method.name`
+| string
+| Yes
+| Name of the A2A JSON-RPC method being invoked.
+
+|===
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Debug attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.debug.auto`
+| boolean
+| Conditionally required: when debug tracing is enabled
+| Whether debug mode was automatically enabled.
+
+| `akka.debug.id`
+| string
+| Conditionally required: when debug tracing is enabled
+| Debug identifier for correlating traces.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `error.type`
+| string
+| Conditionally required: if and only if an error has occurred.
+| The string representation of the JSON-RPC error code.
+
+| `jsonrpc.request.id`
+| string
+| Recommended
+| A string representation of the `id` property of the request and its corresponding response.
+
+| `rpc.response.status_code`
+| string
+| Conditionally required: if available.
+| The JSON-RPC error code.
+
+|===
+
+
 == Agents
 
 
 === Agent command span
 
 This span represents an agent command invocation.
+
 Span kind:: server
 Akka span kind:: `agent.command`
 
@@ -467,10 +587,39 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
 | The type of Akka component.
+
+|===
+
+Evaluation Instance attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.id`
+| string
+| Conditionally required: if the agent is called during an evaluation
+| The evaluation id, also the id of the evaluation record in the ledger.
+
+|===
+
+External attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.external.id`
+| string
+| Conditionally required: if the caller set an external id
+| The external id that the caller of the run set.
 
 |===
 
@@ -491,12 +640,12 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.conversation.id`
 | string
-| Conditionally required: when available
+| Recommended
 | The unique identifier for a conversation (session, thread), used to store and correlate messages within this conversation.
 
 | `gen_ai.operation.name`
 | enum
-| Yes
+| Recommended
 | The name of the operation being performed.
 
 |===
@@ -505,6 +654,7 @@ OpenTelemetry semantic convention attributes::
 === Agent content loading span
 
 This span represents content loading within an agent invocation.
+
 Span kind:: internal
 Akka span kind:: `agent.content.loading`
 
@@ -562,6 +712,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -573,6 +728,7 @@ Component attributes::
 === Agent guardrail span
 
 This span represents a guardrail evaluation within an agent invocation.
+
 Span kind:: internal
 Akka span kind:: `agent.guardrail`
 
@@ -625,6 +781,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -636,6 +797,7 @@ Component attributes::
 === Agent model call span
 
 This span represents an LLM model call within an agent invocation.
+
 Span kind:: client
 Akka span kind:: `agent.model.call`
 
@@ -666,6 +828,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -680,32 +847,32 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.conversation.id`
 | string
-| Conditionally required: when available
+| Recommended
 | The unique identifier for a conversation (session, thread), used to store and correlate messages within this conversation.
 
 | `gen_ai.input.messages`
 | any
-| Opt-in
+| Conditionally required: when debug tracing is enabled
 | The chat history provided to the model as an input.
 
 | `gen_ai.operation.name`
 | enum
-| Yes
+| Recommended
 | The name of the operation being performed.
 
 | `gen_ai.output.messages`
 | any
-| Opt-in
+| Conditionally required: when debug tracing is enabled
 | Messages returned by the model where each message represents a specific model response (choice, candidate).
 
 | `gen_ai.output.type`
 | enum
-| Conditionally required: when applicable and if the request includes an output format.
+| Recommended
 | Represents the content type requested by the client.
 
 | `gen_ai.provider.name`
 | enum
-| Yes
+| Recommended
 | The Generative AI provider as identified by the client or server instrumentation.
 
 | `gen_ai.request.max_tokens`
@@ -715,7 +882,7 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.request.model`
 | string
-| Conditionally required: If available.
+| Recommended
 | The name of the GenAI model a request is being made to.
 
 | `gen_ai.request.temperature`
@@ -764,6 +931,7 @@ OpenTelemetry semantic convention attributes::
 === Agent tool call span
 
 This span represents a tool execution within an agent invocation.
+
 Span kind:: internal
 Akka span kind:: `agent.tool.call`
 
@@ -794,6 +962,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -820,13 +993,23 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.operation.name`
 | enum
-| Yes
+| Recommended
 | The name of the operation being performed.
+
+| `gen_ai.tool.call.arguments`
+| any
+| Conditionally required: when debug tracing is enabled
+| Parameters passed to the tool call.
 
 | `gen_ai.tool.call.id`
 | string
 | Recommended
 | The tool call identifier.
+
+| `gen_ai.tool.call.result`
+| any
+| Conditionally required: when debug tracing is enabled
+| The result returned by the tool call (if any and if execution was successful).
 
 | `gen_ai.tool.description`
 | string
@@ -835,7 +1018,7 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.tool.name`
 | string
-| Conditionally required: When operation is related to a specific tool.
+| Recommended
 | Name of the tool utilized by the agent.
 
 | `gen_ai.tool.type`
@@ -848,7 +1031,8 @@ OpenTelemetry semantic convention attributes::
 
 === Agent tool discovery span
 
-This span represents MCP tool discovery within an agent invocation.
+This span represents MCP or remote A2A agent tool discovery within an agent invocation.
+
 Span kind:: internal
 Akka span kind:: `agent.tool.discovery`
 
@@ -879,10 +1063,27 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
 | The type of Akka component.
+
+|===
+
+Agent A2a attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.agent.a2a.agent.name`
+| string
+| Conditionally required: when the tools are from a remote A2A agent
+| The logical name of the remote A2A agent from which the tools were discovered.
 
 |===
 
@@ -905,6 +1106,7 @@ Agent Mcp attributes::
 === Agent command span (OpenInference)
 
 This span represents an agent command invocation with OpenInference attributes.
+
 Span kind:: server
 Akka span kind:: `agent.command`
 
@@ -934,6 +1136,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -971,6 +1178,30 @@ Open Inference Agent attributes::
 
 |===
 
+Evaluation Instance attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.id`
+| string
+| Conditionally required: if the agent is called during an evaluation
+| The evaluation id, also the id of the evaluation record in the ledger.
+
+|===
+
+External attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.external.id`
+| string
+| Conditionally required: if the caller set an external id
+| The external id that the caller of the run set.
+
+|===
+
 OpenTelemetry semantic convention attributes::
 +
 |===
@@ -988,12 +1219,12 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.conversation.id`
 | string
-| Conditionally required: when available
+| Recommended
 | The unique identifier for a conversation (session, thread), used to store and correlate messages within this conversation.
 
 | `gen_ai.operation.name`
 | enum
-| Yes
+| Recommended
 | The name of the operation being performed.
 
 |===
@@ -1002,6 +1233,7 @@ OpenTelemetry semantic convention attributes::
 === Agent guardrail span (OpenInference)
 
 This span represents a guardrail evaluation with OpenInference attributes.
+
 Span kind:: internal
 Akka span kind:: `agent.guardrail`
 
@@ -1054,6 +1286,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -1099,6 +1336,7 @@ Open Inference Agent Guardrail attributes::
 === Agent model call span (OpenInference)
 
 This span represents an LLM model call with OpenInference attributes.
+
 Span kind:: client
 Akka span kind:: `agent.model.call`
 
@@ -1128,6 +1366,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -1244,32 +1487,32 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.conversation.id`
 | string
-| Conditionally required: when available
+| Recommended
 | The unique identifier for a conversation (session, thread), used to store and correlate messages within this conversation.
 
 | `gen_ai.input.messages`
 | any
-| Opt-in
+| Conditionally required: when debug tracing is enabled
 | The chat history provided to the model as an input.
 
 | `gen_ai.operation.name`
 | enum
-| Yes
+| Recommended
 | The name of the operation being performed.
 
 | `gen_ai.output.messages`
 | any
-| Opt-in
+| Conditionally required: when debug tracing is enabled
 | Messages returned by the model where each message represents a specific model response (choice, candidate).
 
 | `gen_ai.output.type`
 | enum
-| Conditionally required: when applicable and if the request includes an output format.
+| Recommended
 | Represents the content type requested by the client.
 
 | `gen_ai.provider.name`
 | enum
-| Yes
+| Recommended
 | The Generative AI provider as identified by the client or server instrumentation.
 
 | `gen_ai.request.max_tokens`
@@ -1279,7 +1522,7 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.request.model`
 | string
-| Conditionally required: If available.
+| Recommended
 | The name of the GenAI model a request is being made to.
 
 | `gen_ai.request.temperature`
@@ -1328,6 +1571,7 @@ OpenTelemetry semantic convention attributes::
 === Agent tool call span (OpenInference)
 
 This span represents a tool execution with OpenInference attributes.
+
 Span kind:: internal
 Akka span kind:: `agent.tool.call`
 
@@ -1358,6 +1602,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -1379,6 +1628,33 @@ Open Inference attributes::
 | enum
 | Yes
 | The kind of span in OpenInference semantic conventions.
+
+|===
+
+Open Inference Io attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `open_inference.input.mime_type`
+| string
+| Recommended: if available
+| The MIME type of the input.
+
+| `open_inference.input.value`
+| string
+| Recommended: if available
+| The input value.
+
+| `open_inference.output.mime_type`
+| string
+| Recommended: if available
+| The MIME type of the output.
+
+| `open_inference.output.value`
+| string
+| Recommended: if available
+| The output value.
 
 |===
 
@@ -1423,13 +1699,23 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.operation.name`
 | enum
-| Yes
+| Recommended
 | The name of the operation being performed.
+
+| `gen_ai.tool.call.arguments`
+| any
+| Conditionally required: when debug tracing is enabled
+| Parameters passed to the tool call.
 
 | `gen_ai.tool.call.id`
 | string
 | Recommended
 | The tool call identifier.
+
+| `gen_ai.tool.call.result`
+| any
+| Conditionally required: when debug tracing is enabled
+| The result returned by the tool call (if any and if execution was successful).
 
 | `gen_ai.tool.description`
 | string
@@ -1438,7 +1724,7 @@ OpenTelemetry semantic convention attributes::
 
 | `gen_ai.tool.name`
 | string
-| Conditionally required: When operation is related to a specific tool.
+| Recommended
 | Name of the tool utilized by the agent.
 
 | `gen_ai.tool.type`
@@ -1451,7 +1737,8 @@ OpenTelemetry semantic convention attributes::
 
 === Agent tool discovery span (OpenInference)
 
-This span represents MCP tool discovery with OpenInference attributes.
+This span represents MCP or remote A2A agent tool discovery with OpenInference attributes.
+
 Span kind:: internal
 Akka span kind:: `agent.tool.discovery`
 
@@ -1482,6 +1769,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -1506,6 +1798,18 @@ Open Inference attributes::
 
 |===
 
+Agent A2a attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.agent.a2a.agent.name`
+| string
+| Conditionally required: when the tools are from a remote A2A agent
+| The logical name of the remote A2A agent from which the tools were discovered.
+
+|===
+
 Agent Mcp attributes::
 +
 |===
@@ -1519,12 +1823,927 @@ Agent Mcp attributes::
 |===
 
 
+== Autonomous Agents
+
+
+=== Autonomous agent capability command span
+
+This span represents a capability command invocation on an autonomous agent.
+
+Span kind:: server
+Akka span kind:: `autonomous_agent.capability.command`
+
+
+
+Autonomous Agent Capability attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability`
+| enum
+| Yes
+| The autonomous agent capability handling a scope.
+
+|===
+
+Autonomous Agent Capability Command attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability.command.name`
+| string
+| Yes
+| The class name of a capability command delivered to the autonomous agent.
+
+| `akka.autonomous_agent.capability.command.origin`
+| enum
+| Yes
+| The origin of a capability command delivered to the autonomous agent.
+
+|===
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Flow attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.flow.id`
+| string
+| Yes
+| The id of a multi-component flow. It is a random UUID, generated when the flow starts and propagated in baggage. Set on the lifecycle command and capability command spans of autonomous agents, so all traces of a flow can be queried by this single attribute.
+
+|===
+
+Autonomous Agent Debug attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability.command.content`
+| string
+| Conditionally required: when debug tracing is enabled
+| The capability command payload serialized as JSON.
+
+|===
+
+External attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.external.id`
+| string
+| Conditionally required: if the caller set an external id
+| The external id that the caller of the run set.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.agent.id`
+| string
+| Recommended
+| The unique identifier of the GenAI agent.
+
+| `gen_ai.agent.name`
+| string
+| Recommended
+| Human-readable name of the GenAI agent provided by the application.
+
+|===
+
+
+=== Autonomous agent capability dispatch span
+
+This span represents an in-process dispatch of a command from one capability to another within the same autonomous agent.
+
+Span kind:: internal
+Akka span kind:: `autonomous_agent.capability.dispatch`
+
+
+
+Autonomous Agent Capability attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability`
+| enum
+| Yes
+| The autonomous agent capability handling a scope.
+
+|===
+
+Autonomous Agent Capability Dispatch attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability.dispatch.command.name`
+| string
+| Yes
+| The class name of an internally dispatched capability command.
+
+| `akka.autonomous_agent.capability.dispatch.target`
+| string
+| Yes
+| The target capability of an internal dispatch within an autonomous agent.
+
+|===
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Autonomous Agent Debug attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability.dispatch.command.content`
+| string
+| Conditionally required: when debug tracing is enabled
+| The dispatched capability command payload serialized as JSON.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.agent.id`
+| string
+| Recommended
+| The unique identifier of the GenAI agent.
+
+| `gen_ai.agent.name`
+| string
+| Recommended
+| Human-readable name of the GenAI agent provided by the application.
+
+|===
+
+
+=== Autonomous agent capability tool span
+
+This span represents one capability's handling of a tool call dispatched by the model.
+
+Span kind:: internal
+Akka span kind:: `autonomous_agent.capability.tool`
+
+
+
+Autonomous Agent Capability attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.capability`
+| enum
+| Yes
+| The autonomous agent capability handling a scope.
+
+|===
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Autonomous Agent Suspension attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.suspended`
+| boolean
+| Conditionally required: when true
+| Whether the scope was closed because the agent was passivated mid-flight rather than completing normally.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.agent.id`
+| string
+| Recommended
+| The unique identifier of the GenAI agent.
+
+| `gen_ai.agent.name`
+| string
+| Recommended
+| Human-readable name of the GenAI agent provided by the application.
+
+| `gen_ai.operation.name`
+| enum
+| Recommended
+| The name of the operation being performed.
+
+| `gen_ai.tool.call.arguments`
+| any
+| Conditionally required: when debug tracing is enabled
+| Parameters passed to the tool call.
+
+| `gen_ai.tool.call.id`
+| string
+| Recommended
+| The tool call identifier.
+
+| `gen_ai.tool.call.result`
+| any
+| Conditionally required: when debug tracing is enabled
+| The result returned by the tool call (if any and if execution was successful).
+
+| `gen_ai.tool.description`
+| string
+| Recommended
+| The tool description.
+
+| `gen_ai.tool.name`
+| string
+| Recommended
+| Name of the tool utilized by the agent.
+
+| `gen_ai.tool.type`
+| string
+| Recommended
+| Type of the tool utilized by the agent
+
+|===
+
+
+=== Autonomous agent lifecycle command span
+
+This span represents a lifecycle command (stop, suspend, resume) on an autonomous agent.
+
+Span kind:: server
+Akka span kind:: `autonomous_agent.lifecycle.command`
+
+
+
+Autonomous Agent Lifecycle attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.lifecycle.command.name`
+| string
+| Yes
+| The name of a lifecycle command delivered to the autonomous agent.
+
+|===
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Flow attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.flow.id`
+| string
+| Yes
+| The id of a multi-component flow. It is a random UUID, generated when the flow starts and propagated in baggage. Set on the lifecycle command and capability command spans of autonomous agents, so all traces of a flow can be queried by this single attribute.
+
+|===
+
+External attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.external.id`
+| string
+| Conditionally required: if the caller set an external id
+| The external id that the caller of the run set.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.agent.id`
+| string
+| Recommended
+| The unique identifier of the GenAI agent.
+
+| `gen_ai.agent.name`
+| string
+| Recommended
+| Human-readable name of the GenAI agent provided by the application.
+
+|===
+
+
+=== Autonomous agent lifetime span
+
+This span anchors the lifetime trace of an autonomous agent; it is ended immediately and only establishes a trace id under which subsequent activations and iterations are linked.
+
+Span kind:: internal
+Akka span kind:: `autonomous_agent.lifetime`
+
+
+
+Autonomous Agent Lifetime attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.autonomous_agent.lifetime.end`
+| enum
+| Recommended: if available
+| How the autonomous agent lifetime span ended.
+
+| `akka.autonomous_agent.lifetime.start`
+| enum
+| Yes
+| How the autonomous agent lifetime span was initiated.
+
+|===
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.agent.id`
+| string
+| Recommended
+| The unique identifier of the GenAI agent.
+
+| `gen_ai.agent.name`
+| string
+| Recommended
+| Human-readable name of the GenAI agent provided by the application.
+
+|===
+
+
+== Evaluations
+
+
+=== Evaluation span
+
+This span represents an evaluation. For a simple evaluator it covers the evaluation and the recording of its result. For a durable evaluator it covers the start of the evaluation workflow, the workflow spans are its children, and the result is on the evaluation result span.
+
+Span kind:: internal
+Akka span kind:: `evaluation`
+
+
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Evaluation attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.evaluator.kind`
+| enum
+| Yes
+| The kind of evaluator that runs the evaluation.
+
+| `akka.evaluation.subject.component.id`
+| string
+| Yes
+| The id of the component that produced the evaluated subject.
+
+| `akka.evaluation.trigger`
+| enum
+| Yes
+| What started the evaluation.
+
+|===
+
+Evaluation Instance attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.id`
+| string
+| Yes
+| The evaluation id, also the id of the evaluation record in the ledger.
+
+|===
+
+Evaluation Result attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.outcome`
+| enum
+| Conditionally required: if the evaluation produced a result within the span
+| The outcome of an evaluation.
+
+|===
+
+Open Inference attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `open_inference.span.kind`
+| enum
+| Conditionally required: if OpenInference semantic conventions are configured
+| The kind of span in OpenInference semantic conventions.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.evaluation.name`
+| string
+| Yes
+| The evaluator component id.
+
+| `gen_ai.evaluation.score.label`
+| string
+| Conditionally required: if the evaluator returned a label within the span
+| Human readable label for evaluation.
+
+| `gen_ai.evaluation.score.value`
+| double
+| Conditionally required: if the evaluator returned a score within the span
+| The evaluation score returned by the evaluator.
+
+|===
+
+
+=== Evaluation result span
+
+This span represents the recording of the result of a durable evaluation, within the workflow step that records it.
+
+Span kind:: internal
+Akka span kind:: `evaluation.result`
+
+
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Evaluation attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.evaluator.kind`
+| enum
+| Yes
+| The kind of evaluator that runs the evaluation.
+
+| `akka.evaluation.subject.component.id`
+| string
+| Yes
+| The id of the component that produced the evaluated subject.
+
+| `akka.evaluation.trigger`
+| enum
+| Yes
+| What started the evaluation.
+
+|===
+
+Evaluation Instance attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.id`
+| string
+| Yes
+| The evaluation id, also the id of the evaluation record in the ledger.
+
+|===
+
+Evaluation Result attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.evaluation.outcome`
+| enum
+| Yes
+| The outcome of an evaluation.
+
+|===
+
+Open Inference attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `open_inference.span.kind`
+| enum
+| Conditionally required: if OpenInference semantic conventions are configured
+| The kind of span in OpenInference semantic conventions.
+
+|===
+
+OpenTelemetry semantic convention attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `gen_ai.evaluation.name`
+| string
+| Yes
+| The evaluator component id.
+
+| `gen_ai.evaluation.score.label`
+| string
+| Conditionally required: if the evaluator returned a label
+| Human readable label for evaluation.
+
+| `gen_ai.evaluation.score.value`
+| double
+| Conditionally required: if the evaluator returned a score
+| The evaluation score returned by the evaluator.
+
+|===
+
+
+== Entities
+
+
+=== Entity command span
+
+This span represents an entity command invocation.
+
+Span kind:: server
+Akka span kind:: `entity.command`
+
+
+
+Component attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.component.description`
+| string
+| Recommended: if available
+| User-defined description of the component.
+
+| `akka.component.id`
+| string
+| Yes
+| Unique identifier for the component instance.
+
+| `akka.component.implementation.name`
+| string
+| Recommended: if available
+| Fully qualified class name of the component implementation.
+
+| `akka.component.name`
+| string
+| Recommended: if available
+| User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
+| `akka.component.type`
+| enum
+| Yes
+| The type of Akka component.
+
+|===
+
+Entity Command attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.entity.command.name`
+| string
+| Yes
+| The name of the entity command.
+
+|===
+
+Entity Span attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.entity.id`
+| string
+| Yes
+| The entity ID.
+
+|===
+
+Entity Debug attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.entity.command.content`
+| string
+| Conditionally required: when debug tracing is enabled
+| The JSON content of the entity command payload.
+
+| `akka.entity.command.type`
+| string
+| Conditionally required: when debug tracing is enabled
+| The protobuf type name of the entity command payload.
+
+| `akka.entity.events`
+| string[]
+| Conditionally required: when debug tracing is enabled and events were persisted
+| The list of persisted events as JSON objects with type and content.
+
+| `akka.entity.reply.content`
+| string
+| Conditionally required: when debug tracing is enabled
+| The JSON content of the entity reply payload.
+
+| `akka.entity.reply.type`
+| string
+| Conditionally required: when debug tracing is enabled
+| The protobuf type name of the entity reply payload.
+
+| `akka.entity.state.content`
+| string
+| Conditionally required: when debug tracing is enabled
+| The JSON content of the entity state.
+
+| `akka.entity.state.type`
+| string
+| Conditionally required: when debug tracing is enabled
+| The protobuf type name of the entity state.
+
+|===
+
+
 == Workflows
 
 
 === Workflow command span
 
 This span represents a workflow command invocation.
+
 Span kind:: server
 Akka span kind:: `workflow.command`
 
@@ -1554,6 +2773,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -1617,6 +2841,7 @@ Workflow Debug attributes::
 === Workflow step span
 
 This span represents a workflow step execution.
+
 Span kind:: server
 Akka span kind:: `workflow.step`
 
@@ -1646,6 +2871,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -1712,6 +2942,7 @@ Workflow Debug attributes::
 === View query span
 
 This span represents a view query execution.
+
 Span kind:: internal
 Akka span kind:: `view.query`
 
@@ -1742,6 +2973,11 @@ Component attributes::
 | Recommended: if available
 | User-defined name of the component.
 
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
+
 | `akka.component.type`
 | enum
 | Yes
@@ -1765,6 +3001,7 @@ View Debug attributes::
 === View update span
 
 This span represents a view update processing invocation.
+
 Span kind:: internal
 Akka span kind:: `view.update`
 
@@ -1794,6 +3031,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -1882,6 +3124,7 @@ Consumer Span attributes::
 === Consumer message span
 
 This span represents a consumer message processing invocation.
+
 Span kind:: server
 Akka span kind:: `consumer.message`
 
@@ -1911,6 +3154,11 @@ Component attributes::
 | string
 | Recommended: if available
 | User-defined name of the component.
+
+| `akka.component.spiffe_id`
+| string
+| Recommended: if available
+| The SPIFFE ID assigned to the component, when it is available.
 
 | `akka.component.type`
 | enum
@@ -1982,6 +3230,53 @@ Consumer Span attributes::
 | string
 | Conditionally required: when the message has a subject
 | The subject of the consumer message.
+
+|===
+
+
+== Object Storage
+
+
+=== Object storage operation span
+
+This span represents an object storage operation.
+
+Span kind:: client
+Akka span kind:: `object_storage.operation`
+
+
+
+Object Storage attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.object_storage.bucket`
+| string
+| Yes
+| The name of the object storage bucket.
+
+| `akka.object_storage.operation`
+| enum
+| Yes
+| The type of object storage operation.
+
+|===
+
+Object Storage Span attributes::
++
+|===
+| Attribute | Type | Required | Description
+
+| `akka.object_storage.operation.key`
+| string
+| Conditionally required: when available
+| Key of the object storage operation payload.
+
+| `akka.object_storage.payload.size`
+| int
+| Conditionally required: when the operation involves a payload
+| Size in bytes of the object storage operation payload.
 
 |===
 
