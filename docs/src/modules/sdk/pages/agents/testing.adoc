@@ -79,7 +79,7 @@ Create the mock for the way the agent refers to the server:
 | `MockMcpServer.forServer("https://weather.example.com/mcp")`
 |===
 
-For `forService` and `forServer`, the whole URL must match, but the case of letters does not matter. A mocked service does not check the xref:sdk:access-control.adoc[access control] of the real service. A guardrail, and an error from a tool call, see the URL of the mock as the endpoint of the server.
+For `forService` and `forServer`, the whole URL must match, but the case of letters does not matter. A mocked service does not check the xref:sdk:access-control.adoc[access control] of the real service. A guardrail, and an error from a tool call, see the URL of the mock as the endpoint of the server. To test a guardrail rule on the endpoint, pass the real URL to the guardrail with xref:sdk:agents/guardrails.adoc#_testing_a_guardrail_in_isolation[`GuardrailTestKit`].
 
 A test class that does not register a mock for a named server uses the configuration of the service. If its `url` comes from an environment variable that is not set, an autonomous agent that uses the server stops the testkit from starting, also in a test of another component. Register a mock for the server, or set the variable in the test configuration.
 
