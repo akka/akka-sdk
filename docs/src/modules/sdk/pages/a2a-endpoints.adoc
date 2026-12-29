@@ -6,7 +6,7 @@ image:ROOT:endpoint.png[Endpoint,width=100,float=left] An A2A endpoint makes you
 
 An A2A endpoint is a class that you write. It receives the messages for the agent and translates between A2A messages and your components. Akka does not expose components to A2A callers directly.
 
-Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. An endpoint can also stream the updates of a task. The endpoint does not support push notifications, canceling a task, listing tasks, or task history.
+Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. An endpoint can also stream the updates of a task and let a caller cancel a task. The endpoint does not support push notifications, listing tasks, or task history.
 
 == A2A endpoint class
 
@@ -138,6 +138,8 @@ The check in `getTask` also applies to subscriptions. The SDK calls `taskUpdates
 
 The check also applies to messages with a task id. The runtime calls `getTask` before `onMessage`, so another caller gets the error `TaskNotFoundError` and `onMessage` does not receive the message. See xref:#_continuing_a_task[Continuing a task].
 
+The check also covers cancel. The SDK calls `getTask` before `cancelTask`, so another caller gets the error `TaskNotFoundError` and the task continues. See xref:#_canceling_a_task[Canceling a task].
+
 The caller id has the issuer and the subject of the JWT. To share a task between callers, store another owner id with the task, for example the id of a team, and compare that id in `getTask`.
 
 A2A also describes link:{url-ext-a2a-security-schemes}[other authentication methods, window="new"], for example API keys, OAuth2, and mutual TLS. `callerId()` uses only a JWT or the identity of a calling Akka service. To use another credential, such as an API key, read it with `requestContext().requestHeader(headerName)`. Verify the credential in your endpoint and derive a stable owner id from it. Then store and compare that owner id in the same way. The endpoint cannot read the client certificate of a mutual TLS connection. A caller that connects with mutual TLS also needs another credential, such as a JWT.
@@ -155,7 +157,7 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 <2> The endpoint subscribes to the xref:sdk:workflows.adoc#_notification[notifications of the workflow].
 <3> A status update. It has the message and the time from the state of the workflow.
 <4> An update with the complete report as an artifact.
-<5> The status `COMPLETED` is the last update.
+<5> The status `COMPLETED` is the last update of a completed report. The last update of a canceled report is the status `CANCELED`.
 
 A caller opens a stream with one of these calls:
 
@@ -168,7 +170,7 @@ End the updates with a terminal status. The terminal states are `COMPLETED`, `FA
 
 IMPORTANT: In a deployed service, a stream ends after 60 seconds unless its route rule sets `allowStreaming: true`. See xref:operations:services/invoke-service.adoc#streaming[Routing streaming and long-running requests]. A caller of a longer task calls `SubscribeToTask` when the stream ends before the task.
 
-A workflow publishes no notification when you call `terminate()`, or when it reaches a xref:sdk:workflows.adoc#_timeouts[global workflow timeout] without a timeout handler. The caller then gets no terminal status.
+A workflow publishes no notification when you call `terminate()`, or when it reaches a xref:sdk:workflows.adoc#_timeouts[global workflow timeout] without a timeout handler. The caller then gets no terminal status. To send a terminal status when a caller cancels a task, see xref:#_canceling_a_task[Canceling a task].
 
 The SDK starts the updates and then reads the current task with `getTask`. A change between the two can reach the caller twice: in the current task and as an update. The first updates can also be older than the current task, so the status can go back for a short time. An older update with the state `INPUT_REQUIRED` or `AUTH_REQUIRED` closes the stream although the task still runs. The caller then calls `SubscribeToTask` again.
 
@@ -193,6 +195,63 @@ A caller that loses its connection calls `SubscribeToTask` with the task id. It 
 
 An exception from `taskUpdates` ends the stream with an internal error without details.
 
+=== Canceling a task
+
+A caller cancels a task with `CancelTask`. To support this call, override `cancelTask`. Cancel the work of the task and return the task after the cancel. Override `getTask` too, because the SDK reads the current task from it. The service fails to start if you override only `cancelTask`.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=cancel-task]
+----
+<1> The SDK calls `cancelTask` only after `getTask` returned the task to the same caller, so the endpoint does not check the owner of the task here.
+<2> The workflow has saved the status `CANCELED`, so `getTask` returns the canceled task.
+<3> The workflow rejects the command when the report ended after the SDK called `getTask`. An empty result means that the task cannot be canceled.
+
+The workflow handles the cancel in a command handler. It saves the new status in the command handler and publishes it in the next step.
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[ReportWorkflow.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[tag=cancel]
+----
+<1> The workflow does not cancel a report that has already ended.
+<2> The command handler saves the status `CANCELED` and the time of the status.
+<3> The step publishes the cancel from the saved state. An open stream gets the status `CANCELED` and closes.
+
+The SDK calls `getTask` first. It calls `cancelTask` only for a task that is not in a terminal state. The caller gets a JSON-RPC error in these cases:
+
+* The endpoint does not override `cancelTask`. The error is `UnsupportedOperationError` (`-32004`).
+* `getTask` returns an empty result. The error is `TaskNotFoundError` (`-32001`).
+* The task is in a terminal state, or `cancelTask` returns an empty result. The error is `TaskNotCancelableError` (`-32002`). A second cancel of a canceled task gets this error.
+
+You can cancel a workflow with a command handler, as `ReportWorkflow` does, or with xref:sdk:workflows.adoc#_terminating_workflow[`terminate()`] of the component client. The two ways have different results:
+
+[cols="1,2,2", options="header"]
+|===
+| | Command handler `cancel` | `terminate()` of the component client
+
+| During a step
+| Waits until no step is active. The call can time out when steps are long.
+| Stops at once and ignores the result of the step.
+
+| State
+| Stores `CANCELED`.
+| Keeps the last state, so `getTask` still returns `WORKING`.
+
+| Open streams
+| Get the update `CANCELED`.
+| Get no update and stay open.
+|===
+
+The runtime queues a command that changes the workflow while a step is active. It handles the command when the workflow has no active step, for example when the workflow pauses. The command also waits when a step transitions directly to the next step. A cancel of a workflow with long steps therefore waits, and the call can time out. A workflow that does not pause handles the command only after it ends, which is too late to cancel. `ReportWorkflow` has short steps and pauses between them, so a cancel takes effect quickly.
+
+Neither way undoes work that a step already started in another system. Add compensation steps to the workflow to undo that work. See xref:sdk:workflows.adoc#_compensation[Compensation].
+
+`cancelTask` receives only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `cancelTask`.
+
+An exception from `cancelTask` gives the caller an internal error without details.
+
 == Access control
 
 Use `@Acl` and `@JWT` on the class. The endpoint does not support them on methods, and the build fails when a method has one. They apply to the Agent Card and to all calls, so a caller that needs a JWT for the calls also needs it to fetch the card. The card does not declare security schemes. Without an `@Acl`, the runtime denies requests from callers outside the service.
@@ -214,7 +273,7 @@ An A2A endpoint that is open to the internet without a `@JWT` only gets anonymou
 
 == Testing A2A endpoints
 
-There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage`, `GetTask`, `SendStreamingMessage`, and `SubscribeToTask` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
+There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage`, `GetTask`, `CancelTask`, `SendStreamingMessage`, and `SubscribeToTask` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
 
 The response to `SendStreamingMessage` and `SubscribeToTask` is a stream of server-sent events. Each event has a JSON-RPC response in its `data` field. The testkit HTTP client returns the response after the stream closes, so the task must end during the test.
 
