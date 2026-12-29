@@ -81,7 +81,8 @@ public abstract class AbstractA2aEndpoint {
    *
    * <p>Any caller that the ACL allows can ask for any task id. Compare {@code
    * requestContext().callerId()} with the owner of the task, and return empty for another caller.
-   * This check also covers {@link #taskUpdates} and messages with a task id.
+   * An empty {@code callerId()} must never match an owner. This check also covers {@link
+   * #taskUpdates} and messages with a task id.
    *
    * <p>Throwing an exception gives the caller an internal error without details.
    */
