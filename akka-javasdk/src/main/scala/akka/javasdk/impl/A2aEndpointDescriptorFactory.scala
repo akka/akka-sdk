@@ -267,9 +267,8 @@ object A2aEndpointDescriptorFactory {
       message.taskId.toJava,
       message.parts.map(toSdkPart).asJava,
       toJavaMap(message.metadata),
-      // FIXME map referenceTaskIds and extensions from the SPI message
-      java.util.List.of(),
-      java.util.List.of())
+      message.referenceTaskIds.asJava,
+      message.extensions.asJava)
 
   private def toSdkPart(part: A2aEndpointDescriptor.Part): A2aPart = {
     val content = part.content match {

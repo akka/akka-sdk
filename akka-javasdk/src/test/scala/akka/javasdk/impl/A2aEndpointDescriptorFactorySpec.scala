@@ -112,6 +112,23 @@ class A2aEndpointDescriptorFactorySpec
   private def messageText(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
     textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue.asInstanceOf[AgentMessage].parts)
 
+  /** The message that onMessage gets for a message from the runtime. */
+  private def messageInOnMessage(message: A2aEndpointDescriptor.UserMessage): A2aUserMessage = {
+    var received: Option[A2aUserMessage] = None
+    val descriptor = A2aEndpointDescriptorFactory(
+      classOf[TestA2aEndpoints.RootEndpoint],
+      (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+        new TestA2aEndpoints.RootEndpoint {
+          override def onMessage(message: A2aUserMessage): A2aAgentMessage = {
+            received = Some(message)
+            A2aAgentMessage.text("ok")
+          }
+        })
+
+    descriptor.instanceFactory(context()).sendMessage(message).futureValue
+    received.get
+  }
+
   private def workingTask(taskId: String, contextId: String): A2aTask = {
     val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
     A2aTask.of(taskId, contextId, status)
@@ -231,24 +248,30 @@ class A2aEndpointDescriptorFactorySpec
     }
 
     "give the endpoint the task id of the message" in {
-      def taskIdInOnMessage(taskId: Option[String]): Optional[String] = {
-        var received: Option[A2aUserMessage] = None
-        val descriptor = A2aEndpointDescriptorFactory(
-          classOf[TestA2aEndpoints.RootEndpoint],
-          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
-            new TestA2aEndpoints.RootEndpoint {
-              override def onMessage(message: A2aUserMessage): A2aAgentMessage = {
-                received = Some(message)
-                A2aAgentMessage.text("ok")
-              }
-            })
+      messageInOnMessage(message("ctx-1", taskId = Some("t1"))).taskId() shouldBe Optional.of("t1")
+      messageInOnMessage(message("ctx-1", taskId = None)).taskId() shouldBe Optional.empty()
+    }
 
-        descriptor.instanceFactory(context()).sendMessage(message("ctx-1", taskId = taskId)).futureValue
-        received.get.taskId()
-      }
+    "give the endpoint the reference task ids and the extensions of the message in order" in {
+      val received = messageInOnMessage(
+        new A2aEndpointDescriptor.UserMessage(
+          "m1",
+          "ctx-1",
+          None,
+          Seq(new Part(new TextContent("hello"))),
+          Map.empty,
+          Seq("t2", "t1"),
+          Seq("https://example.com/ext/b", "https://example.com/ext/a")))
 
-      taskIdInOnMessage(Some("t1")) shouldBe Optional.of("t1")
-      taskIdInOnMessage(None) shouldBe Optional.empty()
+      received.referenceTaskIds() shouldBe util.List.of("t2", "t1")
+      received.extensions() shouldBe util.List.of("https://example.com/ext/b", "https://example.com/ext/a")
+    }
+
+    "give the endpoint empty lists for a message without reference task ids and extensions" in {
+      val received = messageInOnMessage(message("ctx-1"))
+
+      received.referenceTaskIds() shouldBe empty
+      received.extensions() shouldBe empty
     }
 
     "scope the session by caller and context id" in {

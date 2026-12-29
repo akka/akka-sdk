@@ -78,6 +78,14 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
       return task;
     }
 
+    if (message.text().equals("references and extensions")) {
+      return A2aAgentMessage.text(
+          "referenceTaskIds="
+              + String.join(",", message.referenceTaskIds())
+              + "|extensions="
+              + String.join(",", message.extensions()));
+    }
+
     return A2aAgentMessage.text(
         "echo: "
             + message.text()
