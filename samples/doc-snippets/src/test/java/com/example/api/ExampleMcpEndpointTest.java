@@ -16,8 +16,9 @@ public class ExampleMcpEndpointTest extends TestKitSupport {
     var result = mcp.callTool("divide", Map.of("dividend", 7, "divisor", 2)); // <2>
 
     assertThat(result.isError()).isFalse();
-    assertThat(result.as(ExampleMcpEndpoint.DivisionResult.class)) // <3>
-      .isEqualTo(new ExampleMcpEndpoint.DivisionResult(3, 1));
+    assertThat(result.as(ExampleMcpEndpoint.DivisionResult.class)).isEqualTo( // <3>
+      new ExampleMcpEndpoint.DivisionResult(3, 1)
+    );
   }
 
   @Test
