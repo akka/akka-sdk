@@ -253,6 +253,13 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     assertThat(response.status()).isEqualTo(StatusCodes.FORBIDDEN);
   }
 
+  @Test
+  public void rejectATokenWithAnEmptySubject() throws Exception {
+    var response = call(messageRequest("SendMessage", "solar"), bearerTokenOf(""));
+
+    assertThat(response.status()).isEqualTo(StatusCodes.FORBIDDEN);
+  }
+
   private static String bearerTokenOf(String subject) throws Exception {
     return bearerTokenWith(Map.of("iss", "my-issuer", "sub", subject));
   }
