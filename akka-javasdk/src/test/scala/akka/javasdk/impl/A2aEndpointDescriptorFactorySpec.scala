@@ -160,6 +160,17 @@ class A2aEndpointDescriptorFactorySpec
   private def eventsOf(reads: Option[A2aTask]*)(updates: => JavaSource[A2aTaskUpdate, NotUsed]): Seq[String] =
     subscribeToRunningTask(reads: _*)(updates).events.runWith(Sink.seq).futureValue.map(summary)
 
+  /** The events of a running task before the stream fails, and the failure. */
+  private def failedEventsOf(updates: => JavaSource[A2aTaskUpdate, NotUsed]): (Seq[String], Throwable) = {
+    val working = task(status(A2aTask.State.WORKING, "started"))
+    val events = new ConcurrentLinkedQueue[String]()
+    val failure = subscribeToRunningTask(Some(working), Some(working))(updates).events
+      .runForeach(event => events.add(summary(event)))
+      .failed
+      .futureValue
+    (events.asScala.toSeq, failure)
+  }
+
   private def summary(event: TaskEvent): String = event match {
     case current: CurrentTask =>
       val artifacts = current.task.artifacts.map(artifact => s", artifact ${artifact.id}").mkString
@@ -402,6 +413,17 @@ class A2aEndpointDescriptorFactorySpec
           (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
             new TestA2aEndpoints.HalfProviderEndpoint)
       }.getMessage should include("providerUrl")
+    }
+
+    "fail for an endpoint that overrides taskUpdates but not getTask" in {
+      val exception = intercept[ValidationException] {
+        A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.UpdatesWithoutGetTaskEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.UpdatesWithoutGetTaskEndpoint)
+      }
+      exception.getMessage should include(classOf[TestA2aEndpoints.UpdatesWithoutGetTaskEndpoint].getName)
+      exception.getMessage should include("must override getTask")
     }
 
     "fail when the endpoint returns a message with content of an unknown kind" in {
@@ -708,6 +730,13 @@ class A2aEndpointDescriptorFactorySpec
       }
     }
 
+    "stream a submitted task" in {
+      val submitted = task(status(A2aTask.State.SUBMITTED, "queued"))
+
+      eventsOf(Some(submitted), Some(submitted))(updatesOf(statusUpdate(A2aTask.State.WORKING, "next", 1))) shouldBe
+      Seq("task Submitted: queued", "Working: next")
+    }
+
     "stream a task that waits for the caller" in {
       val waitingStates = Map(
         A2aTask.State.INPUT_REQUIRED -> TaskState.InputRequired,
@@ -772,21 +801,21 @@ class A2aEndpointDescriptorFactorySpec
     }
 
     "fail the events when taskUpdates returns null" in {
-      val working = task(status(A2aTask.State.WORKING, "started"))
-      val failure =
-        subscribeToRunningTask(Some(working), Some(working))(null).events.runWith(Sink.ignore).failed.futureValue
+      val (events, failure) = failedEventsOf(null)
 
+      events shouldBe Seq("task Working: started")
       failure shouldBe an[IllegalStateException]
       failure.getMessage should include(classOf[TestA2aEndpoints.StreamingEndpoint].getName)
     }
 
     "fail the events when taskUpdates or its source fails" in {
-      val working = task(status(A2aTask.State.WORKING, "started"))
-      def failure(updates: => JavaSource[A2aTaskUpdate, NotUsed]): Throwable =
-        subscribeToRunningTask(Some(working), Some(working))(updates).events.runWith(Sink.ignore).failed.futureValue
+      val (eventsWhenThrown, thrown) = failedEventsOf(throw new IllegalArgumentException("thrown"))
+      eventsWhenThrown shouldBe Seq("task Working: started")
+      thrown.getMessage shouldBe "thrown"
 
-      failure(throw new IllegalArgumentException("thrown")).getMessage shouldBe "thrown"
-      failure(JavaSource.failed(new IllegalArgumentException("failed"))).getMessage shouldBe "failed"
+      val (eventsWhenFailed, failed) = failedEventsOf(JavaSource.failed(new IllegalArgumentException("failed")))
+      eventsWhenFailed shouldBe Seq("task Working: started")
+      failed.getMessage shouldBe "failed"
     }
 
     "have a caller but no context id and no session id in taskUpdates" in {
@@ -815,6 +844,30 @@ class A2aEndpointDescriptorFactorySpec
 
       stream.events.runWith(Sink.seq).futureValue.map(summary) shouldBe
       Seq("task Working: started", "Completed: done")
+    }
+
+    "run getTask and taskUpdates with the telemetry context of the request" in {
+      val requestContext = Context.root().`with`(ContextKey.named[String]("request"), "r1")
+      val contexts = new ConcurrentLinkedQueue[(String, Context)]()
+      val descriptor = streamingDescriptor(
+        () => {
+          contexts.add("getTask" -> Context.current())
+          Optional.of(task(status(A2aTask.State.WORKING, "started")))
+        },
+        () => {
+          contexts.add("taskUpdates" -> Context.current())
+          updatesOf()
+        })
+
+      val stream = descriptor
+        .instanceFactory(context(otelContext = requestContext))
+        .subscribeToTask("t1")
+        .futureValue
+        .asInstanceOf[TaskStream]
+      stream.events.runWith(Sink.seq).futureValue.map(summary) shouldBe Seq("task Working: started")
+
+      contexts.asScala.toSeq shouldBe
+      Seq("getTask" -> requestContext, "taskUpdates" -> requestContext, "getTask" -> requestContext)
     }
 
     "reject null in an update" in {

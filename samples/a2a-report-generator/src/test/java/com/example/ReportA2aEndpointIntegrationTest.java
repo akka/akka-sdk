@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 
@@ -111,7 +112,6 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   @Test
   public void streamTheTaskToCompletion() throws Exception {
     var events = stream(messageRequest("SendStreamingMessage", "solar"));
-    assertThat(events).hasSizeGreaterThan(3);
 
     var task = events.getFirst().get("task");
     assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
@@ -125,8 +125,13 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
       assertThat(update.get("taskId")).isEqualTo(task.get("id"));
       assertThat(taskState(update)).isEqualTo("TASK_STATE_WORKING");
     });
-    assertThat(progress.stream().map(update -> statusText(update))).doesNotHaveDuplicates();
-    assertThat(statusText(progress.getLast())).isEqualTo("Finished part 10 of 10.");
+
+    var allTexts = IntStream.rangeClosed(1, 10)
+      .mapToObj(part -> "Finished part " + part + " of 10.")
+      .toList();
+    var progressTexts = progress.stream().map(update -> statusText(update)).toList();
+    assertThat(progressTexts).hasSizeGreaterThanOrEqualTo(5);
+    assertThat(allTexts).endsWith(progressTexts.toArray(String[]::new));
 
     var artifact = events.get(events.size() - 2).get("artifactUpdate").get("artifact");
     assertThat(partText(artifact)).startsWith("Report: solar");

@@ -96,7 +96,7 @@ An endpoint that does not override `getTask` rejects all messages with a task id
 
 === Streaming task updates
 
-A caller can follow a task on a stream of server-sent events (SSE) and does not have to poll it. To support streaming, override `taskUpdates` and return the updates of the task. The SDK then sets the `streaming` capability in the Agent Card. Override `getTask` too, because the SDK reads the current task from it.
+A caller can follow a task on a stream of server-sent events (SSE) and does not have to poll it. To support streaming, override `taskUpdates` and return the updates of the task. The SDK then sets the `streaming` capability in the Agent Card. Override `getTask` too, because the SDK reads the current task from it. The service fails to start if you override only `taskUpdates`.
 
 [source,java,indent=0]
 .{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
@@ -110,7 +110,7 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 
 A caller opens a stream with one of these calls:
 
-* `SendStreamingMessage` sends a message to the agent. When `onMessage` returns a task, the stream has the current task from `getTask` and then the updates. When the task has already ended, the stream has only the task. When `onMessage` returns a message, the stream has only the message.
+* `SendStreamingMessage` sends a message to the agent. When `onMessage` returns a task, the stream has the current task from `getTask` and then the updates. When the task has already ended, or is in the state `INPUT_REQUIRED` or `AUTH_REQUIRED`, the stream has only the task. When `onMessage` returns a message, the stream has only the message.
 * `SubscribeToTask` follows a task that already exists. The stream has the current task from `getTask` and then the updates. A task in a terminal state gives the JSON-RPC error `UnsupportedOperationError`.
 
 Both calls give the error `UnsupportedOperationError` when the endpoint does not override `taskUpdates`.

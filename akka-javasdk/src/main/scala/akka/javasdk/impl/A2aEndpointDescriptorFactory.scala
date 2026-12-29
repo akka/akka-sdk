@@ -13,6 +13,8 @@ import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters._
+import scala.util.Failure
+import scala.util.Success
 
 import akka.NotUsed
 import akka.annotation.InternalApi
@@ -144,8 +146,13 @@ object A2aEndpointDescriptorFactory {
         }
       }
 
-    val streaming =
-      endpointClass.getMethod("taskUpdates", classOf[String]).getDeclaringClass != classOf[AbstractA2aEndpoint]
+    def overrides(methodName: String): Boolean =
+      endpointClass.getMethod(methodName, classOf[String]).getDeclaringClass != classOf[AbstractA2aEndpoint]
+
+    val streaming = overrides("taskUpdates")
+    if (streaming && !overrides("getTask"))
+      throw ValidationException(
+        s"A2A endpoint [${endpointClass.getName}] overrides taskUpdates but not getTask, it must override getTask too")
 
     def run[R](context: A2aEndpointConstructionContext)(userCode: => R): Future[R] =
       Future(Telemetry.withCurrentContext(Option(context.telemetryContext))(userCode))
@@ -214,7 +221,8 @@ object A2aEndpointDescriptorFactory {
   }
 
   /**
-   * The current task, then all its updates. Starts the updates before it reads the task. Empty when there is no task.
+   * The current task, then all its updates. Starts the updates before it reads the task. Empty when there is no task. A
+   * failure of the updates comes after the current task.
    */
   private def currentTaskAndUpdates(
       readTask: () => Future[Option[A2aTask]],
@@ -230,15 +238,17 @@ object A2aEndpointDescriptorFactory {
             updatesStarted.completeWith(materialized)
             NotUsed
           }
-          .map(update => Some(toSpiTaskEvent(update)))
+          .map(update => Success(Some(toSpiTaskEvent(update))))
+          .recover { case failure => Failure(failure) }
 
         val currentTask = Source
-          .future(updatesStarted.future.flatMap(_ => readTask()))
-          .map(_.map(task => new CurrentTask(toSpiTask(task))))
+          .future(updatesStarted.future.transformWith(_ => readTask()))
+          .map(found => Success(found.map(task => new CurrentTask(toSpiTask(task)))))
 
         // concat starts the updates while it waits for the current task
         currentTask
           .concat(updates)
+          .map(_.get)
           .takeWhile(_.isDefined)
           .collect { case Some(event) => event }
       }

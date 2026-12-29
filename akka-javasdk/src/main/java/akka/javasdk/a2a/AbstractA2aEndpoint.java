@@ -92,8 +92,9 @@ public abstract class AbstractA2aEndpoint {
    *
    * <ul>
    *   <li>Send an update only after {@link #getTask} can return it.
-   *   <li>End the updates with a terminal status. Without one, the stream stays open until the
-   *       source completes.
+   *   <li>End the updates with a terminal status. An update with the state {@code INPUT_REQUIRED}
+   *       or {@code AUTH_REQUIRED} also closes the stream. Without such a status, the stream stays
+   *       open until the source completes.
    *   <li>Return an ended task from {@link #getTask} for some time. A caller that subscribes late
    *       can then read the result.
    *   <li>Send a complete artifact when a repeated or missing chunk matters. A caller that

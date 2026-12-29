@@ -96,6 +96,11 @@ public class TestA2aEndpoints {
     }
 
     @Override
+    public Optional<A2aTask> getTask(String taskId) {
+      return Optional.empty();
+    }
+
+    @Override
     public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
       return Source.empty();
     }
@@ -106,6 +111,22 @@ public class TestA2aEndpoints {
       description = "Inherits the task updates of its superclass",
       version = "1.0.0")
   public static class InheritedStreamingEndpoint extends StreamingEndpoint {}
+
+  @A2aEndpoint(
+      name = "Updates without getTask",
+      description = "Overrides taskUpdates but not getTask",
+      version = "1.0.0")
+  public static class UpdatesWithoutGetTaskEndpoint extends AbstractA2aEndpoint {
+    @Override
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
+    }
+
+    @Override
+    public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
+      return Source.empty();
+    }
+  }
 
   @A2aEndpoint(
       name = "Duplicate skills",
