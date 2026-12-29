@@ -91,7 +91,14 @@ class A2aEndpointDescriptorFactorySpec
     }
 
   private def message(contextId: String, text: String = "hello", taskId: Option[String] = None) =
-    new A2aEndpointDescriptor.UserMessage("m1", contextId, taskId, Seq(new Part(new TextContent(text))), Map.empty)
+    new A2aEndpointDescriptor.UserMessage(
+      "m1",
+      contextId,
+      taskId,
+      Seq(new Part(new TextContent(text))),
+      Map.empty,
+      Seq.empty,
+      Seq.empty)
 
   private def textOf(parts: Seq[Part]): String =
     parts.head.content.asInstanceOf[TextContent].text
@@ -111,6 +118,23 @@ class A2aEndpointDescriptorFactorySpec
 
   private def messageText(context: A2aEndpointConstructionContext, message: A2aEndpointDescriptor.UserMessage): String =
     textOf(claimsDescriptor.instanceFactory(context).sendMessage(message).futureValue.asInstanceOf[AgentMessage].parts)
+
+  /** The message that onMessage gets for a message from the runtime. */
+  private def messageInOnMessage(message: A2aEndpointDescriptor.UserMessage): A2aUserMessage = {
+    var received: Option[A2aUserMessage] = None
+    val descriptor = A2aEndpointDescriptorFactory(
+      classOf[TestA2aEndpoints.RootEndpoint],
+      (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+        new TestA2aEndpoints.RootEndpoint {
+          override def onMessage(message: A2aUserMessage): A2aAgentMessage = {
+            received = Some(message)
+            A2aAgentMessage.text("ok")
+          }
+        })
+
+    descriptor.instanceFactory(context()).sendMessage(message).futureValue
+    received.get
+  }
 
   private def workingTask(taskId: String, contextId: String): A2aTask = {
     val status = new A2aTask.Status(A2aTask.State.WORKING, util.List.of(), Instant.EPOCH)
@@ -231,24 +255,30 @@ class A2aEndpointDescriptorFactorySpec
     }
 
     "give the endpoint the task id of the message" in {
-      def taskIdInOnMessage(taskId: Option[String]): Optional[String] = {
-        var received: Option[A2aUserMessage] = None
-        val descriptor = A2aEndpointDescriptorFactory(
-          classOf[TestA2aEndpoints.RootEndpoint],
-          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
-            new TestA2aEndpoints.RootEndpoint {
-              override def onMessage(message: A2aUserMessage): A2aAgentMessage = {
-                received = Some(message)
-                A2aAgentMessage.text("ok")
-              }
-            })
+      messageInOnMessage(message("ctx-1", taskId = Some("t1"))).taskId() shouldBe Optional.of("t1")
+      messageInOnMessage(message("ctx-1", taskId = None)).taskId() shouldBe Optional.empty()
+    }
 
-        descriptor.instanceFactory(context()).sendMessage(message("ctx-1", taskId = taskId)).futureValue
-        received.get.taskId()
-      }
+    "give the endpoint the reference task ids and the extensions of the message in order" in {
+      val received = messageInOnMessage(
+        new A2aEndpointDescriptor.UserMessage(
+          "m1",
+          "ctx-1",
+          None,
+          Seq(new Part(new TextContent("hello"))),
+          Map.empty,
+          Seq("t2", "t1"),
+          Seq("https://example.com/ext/b", "https://example.com/ext/a")))
 
-      taskIdInOnMessage(Some("t1")) shouldBe Optional.of("t1")
-      taskIdInOnMessage(None) shouldBe Optional.empty()
+      received.referenceTaskIds() shouldBe util.List.of("t2", "t1")
+      received.extensions() shouldBe util.List.of("https://example.com/ext/b", "https://example.com/ext/a")
+    }
+
+    "give the endpoint empty lists for a message without reference task ids and extensions" in {
+      val received = messageInOnMessage(message("ctx-1"))
+
+      received.referenceTaskIds() shouldBe empty
+      received.extensions() shouldBe empty
     }
 
     "scope the session by caller and context id" in {
@@ -327,7 +357,9 @@ class A2aEndpointDescriptorFactorySpec
           new Part(new TextContent("a"), None, None, Map("k" -> "v", "nested" -> Map("list" -> Vector(1)))),
           new Part(new DataContent(Vector(1, 2))),
           new Part(new UrlContent("https://x/f.txt"), Some("text/plain"), Some("f.txt"), Map.empty)),
-        Map("skillId" -> "status", "route" -> Map("skill" -> "status")))
+        Map("skillId" -> "status", "route" -> Map("skill" -> "status")),
+        Seq.empty,
+        Seq.empty)
       val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue.asInstanceOf[AgentMessage]
       response.parts.head.content.asInstanceOf[DataContent].value shouldBe Map("answer" -> Vector(42))
       val file = response.parts(1)
@@ -383,7 +415,14 @@ class A2aEndpointDescriptorFactorySpec
             }
           })
       val input =
-        new A2aEndpointDescriptor.UserMessage("m1", "ctx-1", None, Seq(new Part(new RawContent("aGVsbG8="))), Map.empty)
+        new A2aEndpointDescriptor.UserMessage(
+          "m1",
+          "ctx-1",
+          None,
+          Seq(new Part(new RawContent("aGVsbG8="))),
+          Map.empty,
+          Seq.empty,
+          Seq.empty)
       val response = descriptor.instanceFactory(context()).sendMessage(input).futureValue.asInstanceOf[AgentMessage]
       response.parts.head.content.asInstanceOf[RawContent].base64 shouldBe "d29ybGQ="
       response.parts.head.filename shouldBe Some("w.txt")
@@ -400,15 +439,31 @@ class A2aEndpointDescriptorFactorySpec
           akka.javasdk.a2a.A2aPart.url("https://x/f.txt"),
           akka.javasdk.a2a.A2aPart.raw("aGVsbG8="),
           akka.javasdk.a2a.A2aPart.text("two")),
-        java.util.Map.of())
+        java.util.Map.of(),
+        java.util.List.of(),
+        java.util.List.of())
       message.text() shouldBe "one\ntwo"
     }
 
-    "reject a user message with a null task id" in {
-      val exception = intercept[NullPointerException] {
-        new A2aUserMessage("m1", "ctx-1", null, util.List.of(A2aPart.text("a")), util.Map.of())
-      }
-      exception.getMessage shouldBe "taskId"
+    "reject null in a user message" in {
+      def nullField(
+          taskId: Optional[String] = Optional.empty(),
+          referenceTaskIds: util.List[String] = util.List.of(),
+          extensions: util.List[String] = util.List.of()): String =
+        intercept[NullPointerException] {
+          new A2aUserMessage(
+            "m1",
+            "ctx-1",
+            taskId,
+            util.List.of(A2aPart.text("a")),
+            util.Map.of(),
+            referenceTaskIds,
+            extensions)
+        }.getMessage
+
+      nullField(taskId = null) shouldBe "taskId"
+      nullField(referenceTaskIds = null) shouldBe "referenceTaskIds"
+      nullField(extensions = null) shouldBe "extensions"
     }
 
     "reject null in a part and in an agent message" in {

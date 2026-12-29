@@ -266,7 +266,9 @@ object A2aEndpointDescriptorFactory {
       message.contextId,
       message.taskId.toJava,
       message.parts.map(toSdkPart).asJava,
-      toJavaMap(message.metadata))
+      toJavaMap(message.metadata),
+      message.referenceTaskIds.asJava,
+      message.extensions.asJava)
 
   private def toSdkPart(part: A2aEndpointDescriptor.Part): A2aPart = {
     val content = part.content match {

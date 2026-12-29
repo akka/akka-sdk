@@ -151,6 +151,33 @@ public class A2aEndpointTest extends TestKitSupport {
   }
 
   @Test
+  public void giveEndpointTheReferenceTaskIdsAndExtensions() {
+    var body =
+        """
+        {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "SendMessage",
+          "params": {
+            "message": {
+              "messageId": "m1",
+              "role": "ROLE_USER",
+              "parts": [{"text": "references and extensions"}],
+              "referenceTaskIds": ["t2", "t1"],
+              "extensions": ["https://example.com/ext/b", "https://example.com/ext/a"]
+            }
+          }
+        }
+        """;
+
+    var response = parse(post("/a2a/test", body, null));
+    assertThat(messageText(response))
+        .isEqualTo(
+            "referenceTaskIds=t2,t1"
+                + "|extensions=https://example.com/ext/b,https://example.com/ext/a");
+  }
+
+  @Test
   public void generateContextIdForFirstMessage() {
     var response = sendMessage("/a2a/test", "hello", null);
     var contextId = response.get("result").get("message").get("contextId").asText();
