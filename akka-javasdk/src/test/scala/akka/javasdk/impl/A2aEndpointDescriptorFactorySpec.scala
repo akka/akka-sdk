@@ -901,6 +901,41 @@ class A2aEndpointDescriptorFactorySpec
       Seq("getTask" -> requestContext, "taskUpdates" -> requestContext, "getTask" -> requestContext)
     }
 
+    "be guarded by the check of the owner in getTask" in {
+      val updatesCalled = new AtomicBoolean()
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.StreamingEndpoint],
+        (_: A2aEndpointConstructionContext, call: A2aEndpointDescriptorFactory.CallContext) => {
+          val endpoint = new TestA2aEndpoints.StreamingEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] =
+              if (requestContext().callerId() == Optional.of("jwt:my-issuer:alice"))
+                Optional.of(task(status(A2aTask.State.WORKING, "started")))
+              else Optional.empty()
+
+            override def taskUpdates(taskId: String): JavaSource[A2aTaskUpdate, NotUsed] = {
+              updatesCalled.set(true)
+              updatesOf(statusUpdate(A2aTask.State.COMPLETED, "done", 1))
+            }
+          }
+          endpoint._internalSetRequestContext(new TestRequestContext(call))
+          endpoint
+        })
+      def handlerFor(subject: String) =
+        descriptor.instanceFactory(context(Some(claims(Map("iss" -> "my-issuer", "sub" -> subject)))))
+
+      val other = handlerFor("bob")
+      other.getTask("t1").futureValue shouldBe None
+      other.subscribeToTask("t1").futureValue shouldBe SubscribeToTaskResponse.NotFound
+      updatesCalled.get() shouldBe false
+
+      val owner = handlerFor("alice")
+      owner.getTask("t1").futureValue.map(_.id) shouldBe Some("t1")
+      val stream = owner.subscribeToTask("t1").futureValue.asInstanceOf[TaskStream]
+      stream.events.runWith(Sink.seq).futureValue.map(summary) shouldBe
+      Seq("task Working: started", "Completed: done")
+      updatesCalled.get() shouldBe true
+    }
+
     "reject null in an update" in {
       val working = status(A2aTask.State.WORKING, "started")
       def nullField(create: => Any): String = intercept[NullPointerException](create).getMessage

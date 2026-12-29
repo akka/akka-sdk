@@ -1,6 +1,9 @@
 import asyncio
+import os
 import sys
 
+import httpx
+from a2a.client import ClientConfig, ClientFactory
 from google.adk.agents.remote_a2a_agent import RemoteA2aAgent
 from google.adk.events import Event
 from google.adk.runners import Runner
@@ -17,8 +20,15 @@ def event_text(event: Event) -> str:
     return "".join(part.text or "" for part in event.content.parts)
 
 
-async def run(topic: str, card_url: str) -> int:
-    agent = RemoteA2aAgent(name="report_generator", agent_card=card_url)
+async def run(topic: str, card_url: str, token: str) -> int:
+    http_client = httpx.AsyncClient(
+        headers={"Authorization": f"Bearer {token}"}, timeout=600
+    )
+    agent = RemoteA2aAgent(
+        name="report_generator",
+        agent_card=card_url,
+        a2a_client_factory=ClientFactory(ClientConfig(httpx_client=http_client)),
+    )
     session_service = InMemorySessionService()
     session = await session_service.create_session(app_name=APP_NAME, user_id=USER_ID)
     message = types.Content(role="user", parts=[types.Part(text=topic)])
@@ -41,16 +51,21 @@ async def run(topic: str, card_url: str) -> int:
                     exit_code = 1
     finally:
         await agent.cleanup()
+        await http_client.aclose()
 
     return exit_code
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("Usage: uv run remote_agent.py <topic> <card-url>", file=sys.stderr)
+    token = os.environ.get("A2A_TOKEN")
+    if len(sys.argv) != 3 or not token:
+        print(
+            "Usage: A2A_TOKEN=<token> uv run remote_agent.py <topic> <card-url>",
+            file=sys.stderr,
+        )
         return 2
 
-    return asyncio.run(run(sys.argv[1], sys.argv[2]))
+    return asyncio.run(run(sys.argv[1], sys.argv[2], token))
 
 
 if __name__ == "__main__":

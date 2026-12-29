@@ -4,13 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import akka.http.javadsl.model.ContentTypes;
 import akka.http.javadsl.model.StatusCodes;
+import akka.javasdk.http.StrictResponse;
+import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
+import akka.util.ByteString;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
@@ -19,11 +24,26 @@ import org.junit.jupiter.api.Test;
 
 public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
 
+  private static final String CARD_PATH = "/a2a/report/.well-known/agent-card.json";
+
   private static final ObjectMapper mapper = new ObjectMapper();
+
+  @Override
+  protected TestKit.Settings testKitSettings() {
+    return TestKit.Settings.DEFAULT.withAdditionalConfig(
+      """
+      report.total-updates = 10
+      report.update-delay = 1s
+      """
+    );
+  }
 
   @Test
   public void serveAgentCard() throws Exception {
-    var response = httpClient.GET("/a2a/report/.well-known/agent-card.json").invoke();
+    var response = httpClient
+      .GET(CARD_PATH)
+      .addHeader("Authorization", bearerTokenOf("alice"))
+      .invoke();
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
 
     var card = mapper.readTree(response.body().utf8String());
@@ -46,15 +66,28 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
-  public void answerMessageForARunningTaskWithAMessage() throws Exception {
+  public void answerMessageForARunningTaskWithTheTask() throws Exception {
     var started = sendMessage("solar").get("result").get("task");
     var taskId = started.get("id").asText();
 
     for (var text : List.of("wind", " ")) {
-      var response = replyToTask(taskId, text);
+      var task = post(replyRequest("SendMessage", taskId, text)).get("result").get("task");
 
-      assertThat(messageText(response)).isEqualTo("The report is already running.");
+      assertThat(task.get("id").asText()).isEqualTo(taskId);
+      assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
     }
+  }
+
+  @Test
+  public void streamARunningTaskAfterAMessage() throws Exception {
+    var taskId = startTaskAs("alice");
+
+    var events = stream(replyRequest("SendStreamingMessage", taskId, "wind"));
+
+    assertThat(events.getFirst().get("task").get("id").asText()).isEqualTo(taskId);
+    assertThat(taskState(events.getLast().get("statusUpdate"))).isEqualTo(
+      "TASK_STATE_COMPLETED"
+    );
   }
 
   @Test
@@ -167,28 +200,121 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     assertThat(taskState(completed)).isEqualTo("TASK_STATE_COMPLETED");
   }
 
+  @Test
+  public void letTheOwnerReadAndFollowTheTask() throws Exception {
+    var taskId = startTaskAs("alice");
+
+    var task = post(taskRequest("GetTask", taskId), bearerTokenOf("alice")).get("result");
+    assertThat(task.get("id").asText()).isEqualTo(taskId);
+    assertThat(task.toString()).doesNotContain("alice");
+
+    var events = stream(taskRequest("SubscribeToTask", taskId), bearerTokenOf("alice"));
+    assertThat(events.getFirst().get("task").get("id").asText()).isEqualTo(taskId);
+    assertThat(taskState(events.getLast().get("statusUpdate"))).isEqualTo(
+      "TASK_STATE_COMPLETED"
+    );
+  }
+
+  @Test
+  public void hideTheTaskFromAnotherCaller() throws Exception {
+    var taskId = startTaskAs("alice");
+    var unknownTaskId = UUID.randomUUID().toString();
+
+    for (var method : List.of("GetTask", "SubscribeToTask")) {
+      var error = post(taskRequest(method, taskId), bearerTokenOf("bob")).get("error");
+      assertThat(error.get("code").asInt()).isEqualTo(-32001);
+
+      var unknownTask = post(taskRequest(method, unknownTaskId), bearerTokenOf("bob"));
+      assertThat(error).isEqualTo(unknownTask.get("error"));
+    }
+  }
+
+  @Test
+  public void hideTheTaskFromAMessageOfAnotherCaller() throws Exception {
+    var taskId = startTaskAs("alice");
+    var unknownTaskId = UUID.randomUUID().toString();
+
+    for (var method : List.of("SendMessage", "SendStreamingMessage")) {
+      var request = replyRequest(method, taskId, "wind");
+      var error = post(request, bearerTokenOf("bob")).get("error");
+      assertThat(error.get("code").asInt()).isEqualTo(-32001);
+
+      var unknownRequest = replyRequest(method, unknownTaskId, "wind");
+      var unknownTask = post(unknownRequest, bearerTokenOf("bob"));
+      assertThat(error).isEqualTo(unknownTask.get("error"));
+    }
+  }
+
+  @Test
+  public void rejectCallsWithoutAToken() {
+    var card = httpClient.GET(CARD_PATH).invoke();
+    assertThat(card.status()).isEqualTo(StatusCodes.BAD_REQUEST);
+
+    var message = httpClient
+      .POST("/a2a/report")
+      .addHeader("A2A-Version", "1.0")
+      .withRequestBody(
+        ContentTypes.APPLICATION_JSON,
+        messageRequest("SendMessage", "solar").getBytes(StandardCharsets.UTF_8)
+      )
+      .invoke();
+    assertThat(message.status()).isEqualTo(StatusCodes.BAD_REQUEST);
+  }
+
+  @Test
+  public void rejectATokenWithoutASubject() throws Exception {
+    var token = bearerTokenWith(Map.of("iss", "my-issuer"));
+    var response = call(messageRequest("SendMessage", "solar"), token);
+
+    assertThat(response.status()).isEqualTo(StatusCodes.FORBIDDEN);
+  }
+
+  @Test
+  public void rejectATokenWithAnEmptySubject() throws Exception {
+    var response = call(messageRequest("SendMessage", "solar"), bearerTokenOf(""));
+
+    assertThat(response.status()).isEqualTo(StatusCodes.FORBIDDEN);
+  }
+
+  private static String bearerTokenOf(String subject) throws Exception {
+    return bearerTokenWith(Map.of("iss", "my-issuer", "sub", subject));
+  }
+
+  private static String bearerTokenWith(Map<String, String> claims) throws Exception {
+    // algorithm none, the testkit does not validate a signature
+    var header = Base64.getUrlEncoder().encodeToString("{\"alg\": \"none\"}".getBytes());
+    var payload = Base64.getUrlEncoder().encodeToString(mapper.writeValueAsBytes(claims));
+
+    return "Bearer " + header + "." + payload;
+  }
+
+  private String startTaskAs(String subject) throws Exception {
+    var request = messageRequest("SendMessage", "solar");
+    var response = post(request, bearerTokenOf(subject));
+
+    return response.get("result").get("task").get("id").asText();
+  }
+
   private JsonNode sendMessage(String text) throws Exception {
     return post(messageRequest("SendMessage", text));
   }
 
-  private JsonNode replyToTask(String taskId, String text) throws Exception {
-    return post(
-      """
-      {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "SendMessage",
-        "params": {
-          "message": {
-            "messageId": "m2",
-            "taskId": "%s",
-            "role": "ROLE_USER",
-            "parts": [{ "text": "%s" }]
-          }
+  private static String replyRequest(String method, String taskId, String text) {
+    return """
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "%s",
+      "params": {
+        "message": {
+          "messageId": "m2",
+          "taskId": "%s",
+          "role": "ROLE_USER",
+          "parts": [{ "text": "%s" }]
         }
       }
-      """.formatted(taskId, text)
-    );
+    }
+    """.formatted(method, taskId, text);
   }
 
   private JsonNode getTask(String taskId) throws Exception {
@@ -224,14 +350,22 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   private JsonNode post(String body) throws Exception {
-    return mapper.readTree(postForBody(body));
+    return post(body, bearerTokenOf("alice"));
+  }
+
+  private JsonNode post(String body, String token) throws Exception {
+    return mapper.readTree(postForBody(body, token));
+  }
+
+  private List<JsonNode> stream(String body) throws Exception {
+    return stream(body, bearerTokenOf("alice"));
   }
 
   /** The results of all server-sent events, after the stream closed. */
-  private List<JsonNode> stream(String body) throws Exception {
+  private List<JsonNode> stream(String body, String token) throws Exception {
     var events = new ArrayList<JsonNode>();
 
-    for (var line : postForBody(body).lines().toList()) {
+    for (var line : postForBody(body, token).lines().toList()) {
       if (line.startsWith("data:")) {
         events.add(mapper.readTree(line.substring("data:".length())).get("result"));
       }
@@ -240,15 +374,20 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
     return events;
   }
 
-  private String postForBody(String body) {
-    var response = httpClient
-      .POST("/a2a/report")
-      .addHeader("A2A-Version", "1.0")
-      .withRequestBody(ContentTypes.APPLICATION_JSON, body.getBytes(StandardCharsets.UTF_8))
-      .invoke();
+  private String postForBody(String body, String token) {
+    var response = call(body, token);
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
 
     return response.body().utf8String();
+  }
+
+  private StrictResponse<ByteString> call(String body, String token) {
+    return httpClient
+      .POST("/a2a/report")
+      .addHeader("A2A-Version", "1.0")
+      .addHeader("Authorization", token)
+      .withRequestBody(ContentTypes.APPLICATION_JSON, body.getBytes(StandardCharsets.UTF_8))
+      .invoke();
   }
 
   private static String messageText(JsonNode response) {

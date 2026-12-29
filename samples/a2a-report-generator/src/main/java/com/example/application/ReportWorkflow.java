@@ -10,21 +10,31 @@ import akka.javasdk.annotations.StepName;
 import akka.javasdk.workflow.Workflow;
 import com.example.domain.ReportNotification;
 import com.example.domain.ReportState;
+import com.typesafe.config.Config;
 import java.time.Duration;
 import java.time.Instant;
 
 @Component(id = "report")
 public class ReportWorkflow extends Workflow<ReportState> {
 
-  public record StartReport(String topic, String contextId, Instant startedAt) {}
-
-  private static final int TOTAL_UPDATES = 10;
-  private static final Duration UPDATE_DELAY = Duration.ofSeconds(1);
+  public record StartReport(
+    String owner,
+    String topic,
+    String contextId,
+    Instant startedAt
+  ) {}
 
   private final NotificationPublisher<ReportNotification> notificationPublisher;
+  private final int totalUpdates;
+  private final Duration updateDelay;
 
-  public ReportWorkflow(NotificationPublisher<ReportNotification> notificationPublisher) {
+  public ReportWorkflow(
+    NotificationPublisher<ReportNotification> notificationPublisher,
+    Config config
+  ) {
     this.notificationPublisher = notificationPublisher;
+    this.totalUpdates = config.getInt("report.total-updates");
+    this.updateDelay = config.getDuration("report.update-delay");
   }
 
   public Effect<Done> start(StartReport command) {
@@ -34,7 +44,12 @@ public class ReportWorkflow extends Workflow<ReportState> {
 
     return effects()
       .updateState(
-        ReportState.started(command.topic(), command.contextId(), command.startedAt())
+        ReportState.started(
+          command.owner(),
+          command.topic(),
+          command.contextId(),
+          command.startedAt()
+        )
       )
       .pause(untilNextUpdate())
       .thenReply(done());
@@ -45,12 +60,12 @@ public class ReportWorkflow extends Workflow<ReportState> {
       return timeoutEffects().error("report not started");
     }
 
-    if (currentState().updateCount() >= TOTAL_UPDATES) {
+    if (currentState().updateCount() >= totalUpdates) {
       return timeoutEffects().error("report has all its updates");
     }
 
     var part = currentState().updateCount() + 1;
-    var progress = "Finished part " + part + " of " + TOTAL_UPDATES + ".";
+    var progress = "Finished part " + part + " of " + totalUpdates + ".";
 
     return timeoutEffects()
       .updateState(currentState().withProgress(progress, Instant.now()))
@@ -74,7 +89,7 @@ public class ReportWorkflow extends Workflow<ReportState> {
       )
     );
 
-    if (currentState().updateCount() < TOTAL_UPDATES) {
+    if (currentState().updateCount() < totalUpdates) {
       return stepEffects().thenPause(untilNextUpdate());
     }
 
@@ -108,6 +123,6 @@ public class ReportWorkflow extends Workflow<ReportState> {
   // end::publish[]
 
   private PauseSettings untilNextUpdate() {
-    return pauseSetting(UPDATE_DELAY).onTimeout(ReportWorkflow::resume);
+    return pauseSetting(updateDelay).onTimeout(ReportWorkflow::resume);
   }
 }

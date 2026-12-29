@@ -1,9 +1,10 @@
 import asyncio
+import os
 import sys
 import uuid
 
 import httpx
-from a2a.client import A2ACardResolver, Client, create_client
+from a2a.client import A2ACardResolver, Client, ClientConfig, create_client
 from a2a.helpers import get_artifact_text, get_message_text, new_text_message
 from a2a.types import (
     Artifact,
@@ -67,51 +68,63 @@ async def poll_task(client: Client, task_id: str) -> TaskState:
             return task.status.state
 
 
-async def run(topic: str, card_url: str) -> int:
-    async with httpx.AsyncClient() as http_client:
-        card = await A2ACardResolver(http_client, card_url).get_agent_card("/")
-    print(f"Agent: {card.name}")
+async def send_topic(client: Client, topic: str) -> int:
+    """Return the exit code of a call with the topic of a report."""
+    request = SendMessageRequest(message=new_text_message(topic, role=Role.ROLE_USER))
+    task_id = None
+    state = None
 
-    async with await create_client(card) as client:
-        request = SendMessageRequest(message=new_text_message(topic, role=Role.ROLE_USER))
-        task_id = None
-        state = None
-
-        try:
-            async for response in client.send_message(request):
-                if response.HasField("task"):
-                    task_id = response.task.id
-                    state = response.task.status.state
-                    print_task(response.task)
-                elif response.HasField("status_update"):
-                    state = response.status_update.status.state
-                    print_status(task_id, response.status_update.status)
-                elif response.HasField("artifact_update"):
-                    print_artifact(response.artifact_update.artifact)
-                else:
-                    print("Message:")
-                    print(get_message_text(response.message))
-        except A2AError as error:
-            if task_id is None:
-                raise
-            print(f"Stream failed: {error!r}", file=sys.stderr)
-
+    try:
+        async for response in client.send_message(request):
+            if response.HasField("task"):
+                task_id = response.task.id
+                state = response.task.status.state
+                print_task(response.task)
+            elif response.HasField("status_update"):
+                state = response.status_update.status.state
+                print_status(task_id, response.status_update.status)
+            elif response.HasField("artifact_update"):
+                print_artifact(response.artifact_update.artifact)
+            else:
+                print("Message:")
+                print(get_message_text(response.message))
+    except A2AError as error:
         if task_id is None:
-            return await get_unknown_task(client)
+            raise
+        print(f"Stream failed: {error!r}", file=sys.stderr)
 
-        if state not in FINAL_STATES:
-            state = await poll_task(client, task_id)
+    if task_id is None:
+        return await get_unknown_task(client)
 
-        return 1 if state in FAILED_STATES else 0
+    if state not in FINAL_STATES:
+        state = await poll_task(client, task_id)
+
+    return 1 if state in FAILED_STATES else 0
+
+
+async def run(topic: str, card_url: str, token: str) -> int:
+    headers = {"Authorization": f"Bearer {token}"}
+
+    async with httpx.AsyncClient(headers=headers) as http_client:
+        card = await A2ACardResolver(http_client, card_url).get_agent_card("/")
+        print(f"Agent: {card.name}")
+
+        config = ClientConfig(httpx_client=http_client)
+        async with await create_client(card, config) as client:
+            return await send_topic(client, topic)
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("Usage: uv run protocol_client.py <topic> <card-url>", file=sys.stderr)
+    token = os.environ.get("A2A_TOKEN")
+    if len(sys.argv) != 3 or not token:
+        print(
+            "Usage: A2A_TOKEN=<token> uv run protocol_client.py <topic> <card-url>",
+            file=sys.stderr,
+        )
         return 2
 
     try:
-        return asyncio.run(run(sys.argv[1], sys.argv[2]))
+        return asyncio.run(run(sys.argv[1], sys.argv[2], token))
     except A2AError as error:
         print(f"Call failed: {error!r}", file=sys.stderr)
         return 1
