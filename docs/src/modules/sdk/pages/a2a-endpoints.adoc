@@ -39,7 +39,11 @@ A2A has no way for a caller to choose a skill. The endpoint gets all messages an
 
 === Messages
 
-`A2aUserMessage` is the message from the caller. It has the id of the message, the context id, an optional task id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
+`A2aUserMessage` is the message from the caller. It has the id of the message, the context id, an optional task id, the parts, the metadata, the reference task ids, and the extensions. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
+
+`message.referenceTaskIds()` has the ids of other tasks that the message refers to, for example an earlier task whose result the agent needs. The list is empty when the caller sends none. The runtime does not check that the tasks exist or that the caller may see them. The endpoint must check that the caller owns a referenced task before it uses the task. See xref:#task-owner[Checking the owner of a task].
+
+`message.extensions()` has the URIs of the protocol extensions that the message uses. The list is empty when the caller sends none.
 
 `A2aAgentMessage` is the message from the agent that answers the caller. It has the parts and the metadata of the answer. `A2aAgentMessage.text` and `A2aAgentMessage.data` create a message with one part. `A2aPart` has methods to create parts of each kind.
 

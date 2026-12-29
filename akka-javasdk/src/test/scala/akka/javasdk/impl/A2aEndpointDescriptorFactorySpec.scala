@@ -400,15 +400,31 @@ class A2aEndpointDescriptorFactorySpec
           akka.javasdk.a2a.A2aPart.url("https://x/f.txt"),
           akka.javasdk.a2a.A2aPart.raw("aGVsbG8="),
           akka.javasdk.a2a.A2aPart.text("two")),
-        java.util.Map.of())
+        java.util.Map.of(),
+        java.util.List.of(),
+        java.util.List.of())
       message.text() shouldBe "one\ntwo"
     }
 
-    "reject a user message with a null task id" in {
-      val exception = intercept[NullPointerException] {
-        new A2aUserMessage("m1", "ctx-1", null, util.List.of(A2aPart.text("a")), util.Map.of())
-      }
-      exception.getMessage shouldBe "taskId"
+    "reject null in a user message" in {
+      def nullField(
+          taskId: Optional[String] = Optional.empty(),
+          referenceTaskIds: util.List[String] = util.List.of(),
+          extensions: util.List[String] = util.List.of()): String =
+        intercept[NullPointerException] {
+          new A2aUserMessage(
+            "m1",
+            "ctx-1",
+            taskId,
+            util.List.of(A2aPart.text("a")),
+            util.Map.of(),
+            referenceTaskIds,
+            extensions)
+        }.getMessage
+
+      nullField(taskId = null) shouldBe "taskId"
+      nullField(referenceTaskIds = null) shouldBe "referenceTaskIds"
+      nullField(extensions = null) shouldBe "extensions"
     }
 
     "reject null in a part and in an agent message" in {

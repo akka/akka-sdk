@@ -21,13 +21,19 @@ import java.util.stream.Collectors;
  * @param taskId the id of the task that the message continues, empty for a message that does not
  *     refer to a task
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
+ * @param referenceTaskIds the ids of other tasks that the message refers to, empty when the caller
+ *     sends none. The runtime does not check that the tasks exist or that the caller may see them.
+ * @param extensions the URIs of the protocol extensions that the message uses, empty when the
+ *     caller sends none
  */
 public record A2aUserMessage(
     String messageId,
     String contextId,
     Optional<String> taskId,
     List<A2aPart> parts,
-    Map<String, Object> metadata) {
+    Map<String, Object> metadata,
+    List<String> referenceTaskIds,
+    List<String> extensions) {
 
   public A2aUserMessage {
     Objects.requireNonNull(messageId, "messageId");
@@ -35,6 +41,8 @@ public record A2aUserMessage(
     Objects.requireNonNull(taskId, "taskId");
     Objects.requireNonNull(parts, "parts");
     Objects.requireNonNull(metadata, "metadata");
+    Objects.requireNonNull(referenceTaskIds, "referenceTaskIds");
+    Objects.requireNonNull(extensions, "extensions");
   }
 
   /**
