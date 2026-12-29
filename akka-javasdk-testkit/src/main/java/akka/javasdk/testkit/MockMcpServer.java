@@ -31,6 +31,9 @@ import java.util.function.Function;
  *   <li>{@link #forServer(String)} for {@code RemoteMcpTools.fromServer}.
  * </ul>
  *
+ * <p>A guardrail, and an error from a tool call, see the URL of the mock as the endpoint of the
+ * server, not the URL that the mock replaces.
+ *
  * <p>A tool handler receives the arguments of the call as a JSON object and returns the result. A
  * {@code String} is the text of the result. Any other object, such as a record, is serialized to
  * JSON with {@link akka.javasdk.JsonSupport}. The mock returns an error result when the handler

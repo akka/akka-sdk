@@ -27,6 +27,33 @@ public class MockMcpServerTest {
   }
 
   @Test
+  public void shouldKeepTheLastMockOfAUrl() {
+    var named = MockMcpServer.named("weather");
+    var service = MockMcpServer.forService("weather");
+    var server = MockMcpServer.forServer("HTTP://Weather/mcp");
+
+    var settings =
+        TestKit.Settings.DEFAULT
+            .withMockedMcpServer(named)
+            .withMockedMcpServer(service)
+            .withMockedMcpServer(server);
+
+    assertThat(settings.mcpMocks).containsExactly(named, server);
+  }
+
+  @Test
+  public void shouldRejectAnInvalidServiceNameOrUrl() {
+    for (var name : new String[] {null, "", "a/b", "a:1"}) {
+      assertThatThrownBy(() -> MockMcpServer.forService(name))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    for (var uri : new String[] {null, "", "ftp://example.com", "example.com/mcp", "http://a b"}) {
+      assertThatThrownBy(() -> MockMcpServer.forServer(uri))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
   public void shouldKeepTheLastToolOfAName() {
     var mock =
         MockMcpServer.named("weather")
