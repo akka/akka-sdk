@@ -230,6 +230,22 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void hideTheTaskFromAMessageOfAnotherCaller() throws Exception {
+    var taskId = startTaskAs("alice");
+    var unknownTaskId = UUID.randomUUID().toString();
+
+    for (var method : List.of("SendMessage", "SendStreamingMessage")) {
+      var request = replyRequest(method, taskId, "wind");
+      var error = post(request, bearerTokenOf("bob")).get("error");
+      assertThat(error.get("code").asInt()).isEqualTo(-32001);
+
+      var unknownRequest = replyRequest(method, unknownTaskId, "wind");
+      var unknownTask = post(unknownRequest, bearerTokenOf("bob"));
+      assertThat(error).isEqualTo(unknownTask.get("error"));
+    }
+  }
+
+  @Test
   public void rejectCallsWithoutAToken() {
     var card = httpClient.GET(CARD_PATH).invoke();
     assertThat(card.status()).isEqualTo(StatusCodes.BAD_REQUEST);
