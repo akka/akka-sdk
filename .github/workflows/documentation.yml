@@ -48,10 +48,7 @@ jobs:
         uses: coursier/cache-action@v8.1.0
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
-        with:
-          jvm: temurin:1.21
+        uses: ./.github/actions/setup-jdk
 
       - name: Make docs and validate links
         # validate-links not enabled yet, waiting for fixing broken links

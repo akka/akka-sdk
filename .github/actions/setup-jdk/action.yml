@@ -1,0 +1,31 @@
+name: Set up JDK 21
+description: >
+  Install Temurin 21 with Coursier. Restores the JDK, the JVM index and the app metadata from
+  the cache that the "JDK cache" workflow saves on main, so jobs do not download them from
+  Maven Central, which throttles us.
+inputs:
+  apps:
+    description: Coursier apps to install.
+    required: false
+    default: sbtn
+runs:
+  using: composite
+  steps:
+    - name: Restore JDK cache
+      # https://github.com/actions/cache/releases
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.cache/coursier
+        key: coursier-jdk-${{ runner.os }}-${{ github.run_id }}
+        restore-keys: |
+          coursier-jdk-${{ runner.os }}-
+
+    - name: Install JDK
+      # https://github.com/coursier/setup-action/releases
+      uses: coursier/setup-action@v3.0.0
+      env:
+        # Cached metadata for latest.release never expires, so a cache hit needs no network.
+        COURSIER_TTL: Inf
+      with:
+        jvm: temurin:1.21
+        apps: ${{ inputs.apps }}

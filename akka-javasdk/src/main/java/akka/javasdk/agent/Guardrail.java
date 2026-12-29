@@ -6,6 +6,7 @@ package akka.javasdk.agent;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -36,16 +37,32 @@ public sealed interface Guardrail
   }
 
   /**
-   * Thrown when {@code report-only} is false and a guardrail denies the call, or fails with {@code
-   * fail-mode = fail-closed}.
+   * Thrown when an enforcing guardrail stops the call. Match a subclass to tell a denial from a
+   * failure.
    */
-  final class GuardrailException extends RuntimeException {
-    public GuardrailException(String message) {
-      super(message);
-    }
+  abstract sealed class GuardrailException extends RuntimeException
+      permits GuardrailDeniedException, GuardrailFailedException {
 
-    /** The cause is the error of a guardrail that failed, or {@code null} for a denial. */
-    public GuardrailException(String message, Throwable cause) {
+    GuardrailException(String message, Throwable cause) {
+      super(message, cause);
+    }
+  }
+
+  /** Thrown when an enforcing guardrail denied the call. */
+  final class GuardrailDeniedException extends GuardrailException {
+
+    public GuardrailDeniedException(String message) {
+      super(message, null);
+    }
+  }
+
+  /**
+   * Thrown when an enforcing guardrail with {@code fail-mode = fail-closed} could not decide. The
+   * cause is the guardrail's exception, or {@code null} when it gave none.
+   */
+  final class GuardrailFailedException extends GuardrailException {
+
+    public GuardrailFailedException(String message, Throwable cause) {
       super(message, cause);
     }
   }
@@ -100,6 +117,66 @@ public sealed interface Guardrail
 
       public ToolCallResponse(String id, String name, List<MessageContent> contents) {
         this(id, name, contents, false);
+      }
+    }
+  }
+
+  /**
+   * A decision that a guardrail made at an earlier evaluation point of the same interaction. An
+   * interaction is one agent request, or one iteration of an autonomous agent.
+   *
+   * @param name the configured name of the guardrail
+   * @param category the configured category of the guardrail
+   * @param boundary the evaluation point of the decision
+   * @param decision the decision of the guardrail
+   * @param reportOnly true when the guardrail has {@code report-only = true}
+   * @param toolCall the tool call of a decision before a tool call. Empty otherwise.
+   */
+  record PriorDecision(
+      String name,
+      String category,
+      Boundary boundary,
+      Decision decision,
+      boolean reportOnly,
+      Optional<ToolCall> toolCall) {
+
+    public PriorDecision {
+      Objects.requireNonNull(name, "name");
+      Objects.requireNonNull(category, "category");
+      Objects.requireNonNull(boundary, "boundary");
+      Objects.requireNonNull(decision, "decision");
+      Objects.requireNonNull(toolCall, "toolCall");
+    }
+
+    /** The evaluation point of a prior decision. */
+    public enum Boundary {
+      /** Before a model call. */
+      BEFORE_MODEL_CALL,
+
+      /** Before a tool call. */
+      BEFORE_TOOL_CALL,
+
+      /** Before an agent response. A history holds no decisions of this evaluation point. */
+      BEFORE_AGENT_RESPONSE,
+
+      /** A boundary that this version of the SDK does not know. */
+      UNKNOWN
+    }
+
+    /**
+     * The tool call of a prior decision.
+     *
+     * @param toolCallId the id of the tool call. Never null, but empty when the model gave none.
+     * @param toolName the name of the tool. For an MCP tool, the name on the MCP server.
+     * @param origin where the tool runs
+     */
+    public record ToolCall(
+        String toolCallId, String toolName, ToolCallGuardrail.ToolOrigin origin) {
+
+      public ToolCall {
+        Objects.requireNonNull(toolCallId, "toolCallId");
+        Objects.requireNonNull(toolName, "toolName");
+        Objects.requireNonNull(origin, "origin");
       }
     }
   }

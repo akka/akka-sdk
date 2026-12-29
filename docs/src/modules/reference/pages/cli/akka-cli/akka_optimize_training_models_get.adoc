@@ -1,18 +1,24 @@
 = akka optimize training models get
 
-Show where a model import stands
+Show where a weights upload stands (the same as `registry models uploads get`)
+
+== Synopsis
+
+Read a weights upload: its status, which files it holds and which it lacks, what its last refused seal found in each file, and the version once it is sealed.
+Only the caller that opened an upload can read it.
+-o json prints the upload as the registry answers it.
 
 [source,shell]
 ----
-akka optimize training models get IMPORT [flags]
+akka optimize training models get UPLOAD [flags]
 ----
 
 == Examples
 
 [source,shell]
 ----
-  # Show an import
-  akka optimize training models get 6369f89e5213427d98d23770112fcead
+  # Show an upload
+  akka optimize registry models uploads get 6369f89e5213427d98d23770112fcead
 ----
 
 == Options
@@ -47,7 +53,7 @@ akka optimize training models get IMPORT [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_models.html[akka optimize training models]	 - Import a merged model trained elsewhere, so a KalixModel can serve it
+* link:akka_optimize_training_models.html[akka optimize training models]	 - Import or merge a model, so a KalixModel can serve it
 
 [discrete]
 

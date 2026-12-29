@@ -70,8 +70,13 @@ public class DurableEvaluatorIntegrationTest extends TestKitSupport {
 
     assertThat(record.evaluatorComponentId()).isEqualTo("response-quality-durable-evaluator");
     assertThat(record.controlId()).hasValue("TEST-EV-02");
-    assertThat(record.agentComponentId()).isEqualTo("wf-evaluated-agent");
-    assertThat(record.interactionId()).isNotBlank();
+    assertThat(record.subject())
+        .isInstanceOfSatisfying(
+            EvaluationRecord.Subject.Interaction.class,
+            subject -> {
+              assertThat(subject.agentComponentId()).isEqualTo("wf-evaluated-agent");
+              assertThat(subject.interactionId()).isNotBlank();
+            });
     assertThat(record.trigger()).isEqualTo(EvaluationRecord.Trigger.ON_INTERACTION);
     assertThat(record.outcome()).isInstanceOf(EvaluationRecord.Outcome.Verdict.class);
 
@@ -121,7 +126,10 @@ public class DurableEvaluatorIntegrationTest extends TestKitSupport {
                 () -> getLedgerClient().getEvaluations(interactionId), found -> !found.isEmpty());
 
     assertThat(records).hasSize(1);
-    assertThat(records.getFirst().interactionId()).isEqualTo(interactionId);
+    assertThat(records.getFirst().subject())
+        .isInstanceOfSatisfying(
+            EvaluationRecord.Subject.Interaction.class,
+            subject -> assertThat(subject.interactionId()).isEqualTo(interactionId));
     return records.getFirst();
   }
 }

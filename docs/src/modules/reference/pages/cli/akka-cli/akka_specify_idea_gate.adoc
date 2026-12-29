@@ -1,0 +1,44 @@
+= akka specify idea gate
+
+Declare, list and approve an idea's review gates: what a person approves before a phase of its plan starts.
+
+== Synopsis
+
+[Incubating] A review gate holds a delivery phase of an idea's plan until a person approves what it reviews: a data model, a storyboard or a cutover plan, a file in the project, or a screen's mock, which its acceptance opens.
+Until then the gate is a wait at Implement on the person or role it names.
+An approval records a digest of the file;
+once the file changes, the gate waits again.
+
+== Options
+
+[source,text]
+----
+  -h, --help   help for gate
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string   location of cache file (default "~/.akka/cache.yaml")
+      --config string       location of config file (default "~/.akka/config.yaml")
+      --context string      configuration context to use
+      --disable-prompt      Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                            This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+  -o, --output string       set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string    the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet               set quiet output (helpful when used as part of a script)
+      --timeout duration    client command timeout (default 10s)
+      --use-grpc-web        use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose             set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_specify_idea.html[akka specify idea]	 - [Incubating] Start, list and answer ideas, the unit of work from first sentence to shipping lane.
+* link:akka_specify_idea_gate_approve.html[akka specify idea gate approve]	 - Approve the idea's review gate, so the phase it holds can start.
+* link:akka_specify_idea_gate_declare.html[akka specify idea gate declare]	 - Record a review gate of the idea's plan, waiting on the person or role it names.
+* link:akka_specify_idea_gate_list.html[akka specify idea gate list]	 - List the idea's review gates with their states.
+
+[discrete]
+

@@ -89,7 +89,10 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
     (SpiLedger.ToolOrigin.FunctionTool, new GuardrailDecisionRecord.ToolOrigin.FunctionTool()),
     (
       new SpiLedger.ToolOrigin.RemoteMcp("https://mcp.example.com"),
-      new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com")))
+      new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com")),
+    (
+      new SpiLedger.ToolOrigin.RemoteA2a("claims", "lookup"),
+      new GuardrailDecisionRecord.ToolOrigin.RemoteA2a("claims", "lookup")))
 
   private val toolCallStatuses = Table[SpiLedger.ToolCallStatus, ToolCall.Status](
     ("spi", "public"),
@@ -326,6 +329,12 @@ class LedgerClientUnknownValuesSpec extends AnyWordSpec with Matchers with Table
 
       override def getFlowRecords(flowId: String, fromPosition: Long, limit: Int): Future[SpiLedger.FlowPage] =
         Future.successful(flowPage)
+
+      override def getExternalIdRecords(
+          externalId: String,
+          from: Option[Instant],
+          limit: Int): Future[Seq[SpiLedger.FlowRecord]] =
+        Future.successful(flowPage.records)
     }
     new LedgerClientImpl(spiLedgerClient, ExecutionContext.parasitic)
   }

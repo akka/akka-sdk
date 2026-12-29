@@ -69,7 +69,7 @@ public record EvaluationRecord(
   /**
    * @deprecated Use the constructor with a {@link Subject}, the attributes and the flow id.
    */
-  @Deprecated(since = "3.8.0")
+  @Deprecated(since = "3.7.4")
   public EvaluationRecord(
       String evaluationId,
       String evaluatorComponentId,
@@ -163,7 +163,7 @@ public record EvaluationRecord(
    * @throws IllegalStateException if the subject is not an interaction
    * @deprecated Switch over {@link #subject()} instead.
    */
-  @Deprecated(since = "3.8.0")
+  @Deprecated(since = "3.7.4")
   public String interactionId() {
     return interactionSubject().interactionId();
   }
@@ -174,7 +174,7 @@ public record EvaluationRecord(
    * @throws IllegalStateException if the subject is not an interaction
    * @deprecated Switch over {@link #subject()} instead.
    */
-  @Deprecated(since = "3.8.0")
+  @Deprecated(since = "3.7.4")
   public String agentComponentId() {
     return interactionSubject().agentComponentId();
   }

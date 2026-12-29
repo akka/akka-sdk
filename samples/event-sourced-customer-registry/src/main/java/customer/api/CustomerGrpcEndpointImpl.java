@@ -8,8 +8,7 @@ import akka.javasdk.client.ComponentClient;
 import akka.stream.javadsl.Source;
 import customer.api.proto.*;
 import customer.application.CustomerEntity;
-import customer.application.CustomersByEmailView;
-import customer.application.CustomersByNameView;
+import customer.application.CustomersView;
 import customer.domain.CustomerEntry;
 import io.grpc.Status;
 import org.slf4j.Logger;
@@ -112,7 +111,7 @@ public class CustomerGrpcEndpointImpl implements CustomerGrpcEndpoint {
   public CustomerList customerByName(CustomerByNameRequest in) {
     var viewCustomerList = componentClient
       .forView()
-      .method(CustomersByNameView::getCustomers)
+      .method(CustomersView::getCustomersByName)
       .invoke(in.getName());
 
     var apiCustomers = viewCustomerList.customers().stream().map(this::domainToApi).toList();
@@ -124,7 +123,7 @@ public class CustomerGrpcEndpointImpl implements CustomerGrpcEndpoint {
   public CustomerList customerByEmail(CustomerByEmailRequest in) {
     var viewCustomerList = componentClient
       .forView()
-      .method(CustomersByEmailView::getCustomers)
+      .method(CustomersView::getCustomersByEmail)
       .invoke(in.getEmail());
 
     var apiCustomers = viewCustomerList.customers().stream().map(this::domainToApi).toList();
@@ -138,7 +137,7 @@ public class CustomerGrpcEndpointImpl implements CustomerGrpcEndpoint {
     // each element and passing along to a streamed response
     var customerSummarySource = componentClient
       .forView()
-      .stream(CustomersByEmailView::getCustomersStream)
+      .stream(CustomersView::streamCustomersByEmail)
       .source(in.getEmail());
 
     return customerSummarySource.map(

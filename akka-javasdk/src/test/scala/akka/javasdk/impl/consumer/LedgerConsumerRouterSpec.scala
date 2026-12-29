@@ -180,7 +180,14 @@ class LedgerConsumerRouterSpec extends ScalaTestWithActorTestKit with LogCapturi
 
   private def unknownSpiRecord: SpiLedger.FlowRecord = unknownSpiValue[SpiLedger.FlowRecord]
 
-  private def messageContext = new MessageContextImpl(MetadataImpl.Empty, timerClient, null, None, "", Optional.empty())
+  private def messageContext =
+    new MessageContextImpl(
+      MetadataImpl.Empty,
+      timerClient,
+      null,
+      None,
+      new RegionInfo("", () => Set.empty),
+      Optional.empty())
 
   private def ledgerMessage(record: SpiLedger.FlowRecord): SpiConsumer.Message =
     new SpiConsumer.Message(
@@ -208,7 +215,7 @@ class LedgerConsumerRouterSpec extends ScalaTestWithActorTestKit with LogCapturi
       serializer,
       ignoreUnknown = false,
       ComponentDescriptor.descriptorFor(consumerClass, serializer),
-      new RegionInfo(""))
+      new RegionInfo("", () => Set.empty))
   }
 
   "The ledger consumer router" should {

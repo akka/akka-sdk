@@ -24,7 +24,7 @@ public class MembersEnsembleClassifier implements Classifier {
 
   @Override
   public Classification classify(String input) {
-    members.forEach(member -> classifierClient.classify(member, input));
+    members.forEach(member -> classifierClient.classifyWithResult(member, input));
     return Classification.label(name);
   }
 }

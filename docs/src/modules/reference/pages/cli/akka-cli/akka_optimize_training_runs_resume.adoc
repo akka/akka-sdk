@@ -8,7 +8,7 @@ Resume a paused training run from its last completed checkpoint.
 
 With --step, resume from the run's save at that step instead.
 The save has to still hold its training state: execution.keepRecoverable sets how many of the newest saves keep it.
-The updates after that step are trained again.
+The training steps after that step are trained again.
 
 Associated evaluation judges are restarted and reconnected automatically.
 The run retains its existing ID, metric history, and checkpoint records.

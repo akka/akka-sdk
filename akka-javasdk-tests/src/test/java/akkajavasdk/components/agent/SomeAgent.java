@@ -21,7 +21,7 @@ public class SomeAgent extends Agent {
         .onFailure(
             cause -> {
               return switch (cause) {
-                case Guardrail.GuardrailException e -> new SomeResponse(e.getMessage());
+                case Guardrail.GuardrailDeniedException e -> new SomeResponse(e.getMessage());
                 case RuntimeException e -> throw e;
                 default -> throw new RuntimeException(cause);
               };

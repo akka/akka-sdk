@@ -11,7 +11,7 @@ import akka.javasdk.http.HttpClient;
 import akka.javasdk.http.HttpClientProvider;
 import akka.javasdk.http.HttpException;
 import akka.javasdk.http.HttpResponses;
-import customer.application.CustomersByNameView;
+import customer.application.CustomersView;
 import customer.domain.CustomerEntries;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +64,6 @@ public class CustomerRegistryEndpoint {
 
   @Get("/by-name/{name}")
   public CustomerEntries findByName(String name) {
-    return componentClient.forView().method(CustomersByNameView::findByName).invoke(name);
+    return componentClient.forView().method(CustomersView::findByName).invoke(name);
   }
 }

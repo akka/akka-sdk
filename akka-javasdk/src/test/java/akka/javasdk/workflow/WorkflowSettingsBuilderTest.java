@@ -6,9 +6,11 @@ package akka.javasdk.workflow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 public class WorkflowSettingsBuilderTest {
@@ -94,5 +96,19 @@ public class WorkflowSettingsBuilderTest {
             .get();
     assertTrue(stepSettings.recovery().isPresent());
     assertFalse(stepSettings.timeout().isPresent());
+  }
+
+  @Test
+  public void recoverStrategyRejectsNullFailoverStepName() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new Workflow.RecoverStrategy<>(1, null, Optional.empty(), Optional.empty()));
+  }
+
+  @Test
+  public void recoverStrategyRejectsBlankFailoverStepName() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new Workflow.RecoverStrategy<>(1, " ", Optional.empty(), Optional.empty()));
   }
 }

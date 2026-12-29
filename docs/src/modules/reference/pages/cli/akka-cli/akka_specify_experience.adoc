@@ -1,0 +1,63 @@
+= akka specify experience
+
+[Incubating] Show the experience standard: the company's rules and the project's own.
+
+== Synopsis
+
+[Incubating] Shows the experience standard the project's screens follow: the rules for how they look, read and behave, the brand tokens and the reference screens.
+
+The company's standard is the experience section of its governance policy, which the project only reads.
+The project's own is .akka/experience.yaml, which adds to the company's and cannot loosen it: a project rule with a company rule's id, and the project's entries for a group of tokens the company sets, are skipped and reported.
+An entry that cannot be read is skipped and reported, and the rest is shown.
+A policy or file that cannot be read at all is an error.
+
+With --idea, it shows the standard that applies to that idea: the idea's own rules added to the company's and the project's, and what the idea started with on Start's Experience screen, whether it has screens and any request to derive a standard from another app.
+An idea with no screens has no standard.
+
+[source,shell]
+----
+akka specify experience [flags]
+----
+
+== Examples
+
+[source,shell]
+----
+  akka specify experience
+  akka specify experience --json
+  akka specify experience --idea loan-notices --json
+----
+
+== Options
+
+[source,text]
+----
+      --dir string    project directory (default: current)
+  -h, --help          help for experience
+      --idea string   show the standard that applies to this idea, and what it started with
+      --json          write the merged standard as JSON
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string   location of cache file (default "~/.akka/cache.yaml")
+      --config string       location of config file (default "~/.akka/config.yaml")
+      --context string      configuration context to use
+      --disable-prompt      Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                            This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+  -o, --output string       set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string    the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet               set quiet output (helpful when used as part of a script)
+      --timeout duration    client command timeout (default 10s)
+      --use-grpc-web        use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose             set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_specify.html[akka specify]	 - [Incubating] Initialize and manage AI-assisted Akka development projects.
+
+[discrete]
+

@@ -425,6 +425,12 @@ public abstract class EventSourcedEntity<S, E> {
        * to include one region and then later make another update to include a different region from
        * the same entity, both regions are included.
        *
+       * <p>The state of the entity must not be null. The command fails when it is, for example on a
+       * new entity whose {@link EventSourcedEntity#emptyState()} returns null. The command also
+       * fails when the entity is deleted.
+       *
+       * <p>The change keeps the TTL of the entity.
+       *
        * @param filter the replication filter defining which regions to include or exclude
        * @return an effect builder for chaining additional operations
        */
@@ -476,6 +482,8 @@ public abstract class EventSourcedEntity<S, E> {
       /**
        * Delete the entity. No addition events are allowed. To observe the deletion in consumers and
        * views, persist a final event representing the deletion before triggering delete.
+       *
+       * @throws IllegalStateException if {@code expireAfter} is already set on the effect
        */
       OnSuccessBuilder<S> deleteEntity();
 
@@ -484,10 +492,14 @@ public abstract class EventSourcedEntity<S, E> {
        * duration has elapsed since the last event was persisted, if no further events have been
        * persisted.
        *
+       * <p>The effect must persist at least one event and must not delete the entity.
+       *
        * <p>A subsequent persist without {@code expireAfter} will cancel the TTL. To keep the entity
        * expiring after further updates, each persist must include {@code expireAfter}.
        *
        * @param duration The duration after which the entity will be deleted.
+       * @throws IllegalStateException if the effect does not persist an event, or if it deletes the
+       *     entity
        */
       OnSuccessBuilder<S> expireAfter(java.time.Duration duration);
 
@@ -519,6 +531,10 @@ public abstract class EventSourcedEntity<S, E> {
        *
        * <p>This effect can be combined with persisting events. For example, you can persist an
        * event and then update the replication filter in the same command handler.
+       *
+       * <p>When the effect persists no event, for example {@code persistAll} with an empty list,
+       * the state of the entity must not be null. The command fails when it is. Such a change keeps
+       * the TTL of the entity.
        *
        * <p>The replication filter can only be updated from the primary region of the entity, or the
        * entity will become the primary if using the request-region primary selection strategy. The

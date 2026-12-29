@@ -1,0 +1,101 @@
+= akka optimize training models merge
+
+Merge a registered adapter with its base and register the merged weights
+
+== Synopsis
+
+Merge the adapter version NS/NAME:VERSION with the base model its lineage names, read at the commit that base version pins, and register the merged weights in the registry as a version of a named model.
+The merged version names the base and the adapter as its parents.
+The adapter may come from a run or an import.
+
+--serving-project is the Akka project, by UUID, whose KalixModel serves the merged model.
+You need permission to add models in it.
+
+--name is the named model the merged weights go into, as NS/NAME.
+It defaults to the adapter's named model with -merged after its name.
+--alias points an alias at the merged version once it is registered.
+
+The service refuses a version that is not an adapter and an adapter whose base pins no commit.
+The merge fails for an adapter a plain LoRA update does not merge, such as one that uses DoRA.
+
+The command prints the merge's ID once the merge starts, then follows it until the merged version is registered or the merge fails, with a line for each phase it passes through.
+A registered merge prints the version and manifest digest.
+Where serving metadata is available it also prints the import ID and a KalixModel source block;
+otherwise it keeps the successful version and says how to read that version later for its serving directory.
+A failed merge prints its reason.
+--no-wait prints the admitted response and returns without watching;
+admission does not mean the merge has completed.
+--timeout bounds watching (default 3h), and must be positive.
+This watch budget can end before a valid service completion: the trainer defaults to a 2h submission window, then a separate 2h job window.
+The registry seal defaults to 4h, with 15m additional trainer grace.
+These are separate service deadlines.
+
+Ctrl-C stops watching successfully;
+a watch timeout exits with an error.
+Neither cancels the merge.
+Inspect the saved ID with training models merges get ID.
+
+A start that gets no answer is automatically resent within this invocation with the same submission ID.
+A fresh invocation generates a new ID and can run a duplicate CPU job, subject to admission and capacity;
+it does not deduplicate against an earlier invocation.
+Inspect the saved ID instead of starting again.
+
+[source,shell]
+----
+akka optimize training models merge NS/NAME:VERSION --serving-project PROJECT_UUID [flags]
+----
+
+== Examples
+
+[source,shell]
+----
+  # Merge an adapter for serving project 0d3c5e2a-...
+  akka optimize training models merge triage/support-adapter:v3 \
+    --serving-project 0d3c5e2a-7b41-4f6e-9a8d-2c5b1e7f3a90
+
+  # Merge into a named model of your choice, and point an alias at the result
+  akka optimize training models merge triage/support-adapter:v3 \
+    --serving-project 0d3c5e2a-7b41-4f6e-9a8d-2c5b1e7f3a90 \
+    --name triage/support --alias serving
+----
+
+== Options
+
+[source,text]
+----
+      --alias string             Alias to point at the merged version
+  -h, --help                     help for merge
+      --name string              Named model the merged weights go into, as NS/NAME (default the adapter's name with -merged)
+      --no-wait                  Print the admitted response without watching for completion
+      --serving-project string   UUID of the Akka project whose KalixModel serves the merged model
+      --timeout duration         How long to watch after admission (positive duration) (default 3h0m0s)
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string    location of cache file (default "~/.akka/cache.yaml")
+      --config string        location of config file (default "~/.akka/config.yaml")
+      --context string       configuration context to use
+      --disable-prompt       Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                             This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+      --force                Skip the confirmation prompt
+      --jq string            Filter the JSON output with a jq expression
+      --json string          Output JSON with only these fields; --json= lists the fields a command offers
+      --no-color             Print without color or a redrawn progress line, as NO_COLOR does
+  -o, --output string        set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string     the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet                set quiet output (helpful when used as part of a script)
+      --region string        Region to use if the project has more than one region
+      --trainer-url string   Trainer service URL (default TRAINER_URL, then AKKA_OPTIMIZE_URL, then a local dev-mode service, then http://localhost:9001)
+      --use-grpc-web         use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose              set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_optimize_training_models.html[akka optimize training models]	 - Import or merge a model, so a KalixModel can serve it
+
+[discrete]
+

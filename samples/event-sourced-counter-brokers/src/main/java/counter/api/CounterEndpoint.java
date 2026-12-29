@@ -10,10 +10,10 @@ import akka.javasdk.annotations.http.Get;
 import akka.javasdk.annotations.http.HttpEndpoint;
 import akka.javasdk.annotations.http.Post;
 import akka.javasdk.client.ComponentClient;
-import counter.application.CounterByValueView;
 import counter.application.CounterEntity;
 import counter.application.CounterEntity.CounterLimitExceededException;
 import counter.application.CounterTopicView;
+import counter.application.CountersView;
 import java.util.List;
 
 // tag::endpoint-component-interaction[]
@@ -99,16 +99,16 @@ public class CounterEndpoint {
   }
 
   @Get("/greater-than/{value}")
-  public CounterByValueView.CounterByValueList greaterThan(Integer value) {
+  public CountersView.CounterEntries greaterThan(Integer value) {
     return componentClient
       .forView()
-      .method(CounterByValueView::findByCountersByValueGreaterThan)
+      .method(CountersView::findByValueGreaterThan)
       .invoke(value);
   }
 
   @Get("/all")
-  public CounterByValueView.CounterByValueList getAll() {
-    return componentClient.forView().method(CounterByValueView::findAll).invoke();
+  public CountersView.CounterEntries getAll() {
+    return componentClient.forView().method(CountersView::findAll).invoke();
   }
 
   @Get("/greater-than-via-topic/{value}")

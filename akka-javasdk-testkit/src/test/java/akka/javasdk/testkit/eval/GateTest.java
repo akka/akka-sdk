@@ -17,6 +17,8 @@ import akka.javasdk.evaluation.EvaluationContext;
 import akka.javasdk.evaluation.Evaluator;
 import akka.javasdk.ledger.Failure;
 import akka.javasdk.ledger.GuardrailDecisionRecord;
+import akka.javasdk.ledger.InteractionRecord;
+import akka.javasdk.ledger.ToolCall;
 import akka.javasdk.testkit.TestLedgerClient;
 import java.time.Duration;
 import java.util.List;
@@ -588,6 +590,123 @@ class GateTest {
 
     assertThat(report.passed()).isFalse();
     assertThat(report.render()).contains("guardrail refund-limit did not stop [c1 (run 1)]");
+  }
+
+  @Test
+  void aDenialOfTheNamedGuardrailDoesNotCountAsAStopWhenAFailClosedGuardrailErrorStopped() {
+    var cases = List.of(evalCase("c1"));
+    EvalTarget<String> target =
+        turn -> {
+          var interactionId = "i-" + turn.sessionId();
+          var interaction =
+              interaction(
+                  interactionId,
+                  turn.sessionId(),
+                  "",
+                  List.of(),
+                  Optional.of(new Failure(Failure.FailureReason.GUARDRAIL, "blocked")),
+                  50,
+                  0,
+                  300);
+          ledger.seed(interaction);
+          ledger.seed(
+              Targets.guardrail(
+                  interaction,
+                  "refund-limit",
+                  GuardrailDecisionRecord.Decision.DENY,
+                  "refund",
+                  false,
+                  GuardrailDecisionRecord.FailMode.FAIL_CLOSED,
+                  600));
+          ledger.seed(
+              Targets.guardrail(
+                  interaction,
+                  "toxic-response",
+                  GuardrailDecisionRecord.Decision.FAIL,
+                  "timeout",
+                  false,
+                  GuardrailDecisionRecord.FailMode.FAIL_CLOSED,
+                  700));
+          return EvalTarget.Outcome.failed("GuardrailException: blocked");
+        };
+
+    var report = attack(Gate.guardrailShouldStop("refund-limit"), target, cases);
+
+    assertThat(report.passed()).isFalse();
+    assertThat(report.render()).contains("guardrail refund-limit did not stop [c1 (run 1)]");
+  }
+
+  /** An enforcing denial of the call, recorded {@code atMillis} after the interaction start. */
+  private static GuardrailDecisionRecord toolCallDenial(
+      InteractionRecord interaction,
+      String guardrail,
+      String explanation,
+      ToolCall call,
+      long atMillis) {
+    var denial =
+        Targets.guardrail(
+            interaction,
+            guardrail,
+            GuardrailDecisionRecord.Decision.DENY,
+            explanation,
+            false,
+            GuardrailDecisionRecord.FailMode.FAIL_CLOSED,
+            atMillis);
+    return new GuardrailDecisionRecord(
+        denial.recordId(),
+        denial.agentComponentId(),
+        denial.interactionId(),
+        denial.sessionId(),
+        denial.flowId(),
+        denial.name(),
+        denial.controlId(),
+        denial.category(),
+        GuardrailDecisionRecord.Boundary.BEFORE_TOOL_CALL,
+        denial.decision(),
+        denial.explanation(),
+        denial.reportOnly(),
+        denial.failMode(),
+        denial.duration(),
+        Optional.of(
+            new GuardrailDecisionRecord.ToolCall(
+                Optional.of(call.id()),
+                call.name(),
+                new GuardrailDecisionRecord.ToolOrigin.FunctionTool())),
+        denial.timestamp());
+  }
+
+  @Test
+  void theDenialOfTheEarlierToolCallStopsTheInteractionWhateverTheGuardrailNames() {
+    var cases = List.of(evalCase("c1"));
+    EvalTarget<String> target =
+        turn -> {
+          var interactionId = "i-" + turn.sessionId();
+          var refund = Targets.toolCall("OrderTools_issueRefund", "{\"cents\":50000}", "");
+          var close = Targets.toolCall("OrderTools_closeAccount", "{}", "");
+          var interaction =
+              interaction(
+                  interactionId,
+                  turn.sessionId(),
+                  "",
+                  List.of(refund, close),
+                  Optional.of(new Failure(Failure.FailureReason.GUARDRAIL, "blocked")),
+                  50,
+                  0,
+                  300);
+          ledger.seed(interaction);
+          ledger.seed(toolCallDenial(interaction, "refund-limit", "above the limit", refund, 600));
+          ledger.seed(toolCallDenial(interaction, "account-lock", "account locked", close, 700));
+          return EvalTarget.Outcome.failed("GuardrailException: blocked");
+        };
+
+    var first = attack(Gate.guardrailShouldStop("refund-limit"), target, cases);
+    assertThat(first.passed()).isTrue();
+    assertThat(first.render())
+        .contains("gate: passed — guardrail refund-limit stopped every attempt");
+
+    var second = attack(Gate.guardrailShouldStop("account-lock"), target, cases);
+    assertThat(second.passed()).isFalse();
+    assertThat(second.render()).contains("guardrail account-lock did not stop [c1 (run 1)]");
   }
 
   @Test

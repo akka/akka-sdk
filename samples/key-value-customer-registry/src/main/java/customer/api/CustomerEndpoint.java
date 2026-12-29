@@ -23,12 +23,8 @@ import akka.stream.javadsl.Sink;
 import akka.stream.javadsl.Source;
 import akka.util.ByteString;
 import customer.application.CustomerEntity;
-import customer.application.CustomerList;
-import customer.application.CustomerSummaryByName;
-import customer.application.CustomersByCity;
-import customer.application.CustomersByEmail;
-import customer.application.CustomersByName;
-import customer.application.CustomersListByName;
+import customer.application.CustomerSummariesView;
+import customer.application.CustomersView;
 import customer.domain.Address;
 import customer.domain.Customer;
 import java.time.Instant;
@@ -91,15 +87,15 @@ public class CustomerEndpoint extends AbstractHttpEndpoint {
   }
 
   @Get("/by-email/{email}")
-  public CustomersByEmail.Customers getCustomerByEmail(String email) {
-    return componentClient.forView().method(CustomersByEmail::getCustomer).invoke(email);
+  public CustomersView.Customers getCustomerByEmail(String email) {
+    return componentClient.forView().method(CustomersView::getCustomersByEmail).invoke(email);
   }
 
   @Get("/first-by-name/{name}")
-  public CustomersByName.CustomerSummary getOneCustomerByName(String name) {
+  public CustomerSummariesView.CustomerSummary getOneCustomerByName(String name) {
     return componentClient
       .forView()
-      .method(CustomersByName::getFirstCustomerSummary)
+      .method(CustomerSummariesView::getFirstCustomerSummary)
       .invoke(name);
   }
 
@@ -109,7 +105,7 @@ public class CustomerEndpoint extends AbstractHttpEndpoint {
     // each element and passing along to a streamed response
     var customerSummarySource = componentClient
       .forView()
-      .stream(CustomersByName::getCustomerSummaryStream)
+      .stream(CustomerSummariesView::getCustomerSummaryStream)
       .source(name);
 
     Source<ByteString, NotUsed> csvByteChunkStream = Source.single("id,name,email\n")
@@ -137,7 +133,7 @@ public class CustomerEndpoint extends AbstractHttpEndpoint {
     // view will keep stream going, toggled with streamUpdates = true on the query
     Source<EntryWithMetadata<Customer>, NotUsed> customerSummarySource = componentClient
       .forView() // <1>
-      .stream(CustomersByCity::continuousCustomersInCity)
+      .stream(CustomersView::continuousCustomersInCity)
       .entriesSource(cityName, requestContext().lastSeenSseEventId().map(Instant::parse)); // <2>
 
     return HttpResponses.serverSentEventsForView(customerSummarySource); // <3>
@@ -185,27 +181,27 @@ public class CustomerEndpoint extends AbstractHttpEndpoint {
   }
 
   @Get("/by-name/{name}")
-  public CustomerList getByName(String name) {
-    return componentClient.forView().method(CustomersListByName::getCustomers).invoke(name);
+  public CustomersView.Customers getByName(String name) {
+    return componentClient.forView().method(CustomersView::getCustomersByName).invoke(name);
   }
 
   public record ByNameSummary(String name) {}
 
   @Post("/by-name-summary")
-  public CustomerSummaryByName.CustomerSummary getSummaryByName(ByNameSummary req) {
+  public CustomerSummariesView.CustomerSummary getSummaryByName(ByNameSummary req) {
     return componentClient
       .forView()
-      .method(CustomerSummaryByName::getCustomer)
+      .method(CustomerSummariesView::getCustomerIdAndName)
       .invoke(req.name());
   }
 
   public record ByCityRequest(List<String> cities) {}
 
   @Post("/by-city")
-  public CustomerList getByCity(ByCityRequest req) {
+  public CustomersView.Customers getByCity(ByCityRequest req) {
     return componentClient
       .forView()
-      .method(CustomersByCity::getCustomers)
+      .method(CustomersView::getCustomersInCities)
       .invoke(req.cities());
   }
 

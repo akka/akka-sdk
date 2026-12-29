@@ -24,8 +24,8 @@ public class ClassifierTestSample extends TestKitSupport {
   public void classifiesText() {
     // tag::classify[]
     var classifierClient = getClassifierClient();
-    var classification = classifierClient.classify("toxicity", "some input text");
-    assertThat(classification.label()).contains("clean");
+    var result = classifierClient.classifyWithResult("toxicity", "some input text");
+    assertThat(result.classification().label()).contains("clean");
     // end::classify[]
   }
 }

@@ -4,8 +4,11 @@ Where a running or held experiment's limits stand over its window
 
 == Synopsis
 
-The gateway router reads portfolio's spend over the experiment's window, complete hours only, and compares the candidate with the baseline.
+The gateway router reads portfolio's spend over the experiment's window, the whole hours that portfolio has accumulated, and compares the candidate with the baseline.
 Each limit is within, crossed, or not judged with the reason.
+Portfolio accumulates an hour 30 to 35 minutes after it ends, at its default settings.
+Usage that arrives later counts only in a later check whose window still holds the hour.
+The completeness of the window is unknown or incomplete while portfolio has not closed its hours, and no verdict depends on it.
 Nothing is stored, and nothing acts on a crossed limit.
 
 [source,shell]

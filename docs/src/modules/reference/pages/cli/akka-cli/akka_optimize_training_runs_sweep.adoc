@@ -85,9 +85,9 @@ akka optimize training runs sweep PARENT --snapshot SNAPSHOT --grid GRID [--epoc
   -g, --grid string                 Path to the parameter grid document, or '-' to read standard input
   -h, --help                        help for sweep
       --max-completion-tokens int   Maximum completion tokens per sample; zero leaves completions uncapped
-      --max-steps int               Step count that replaces the epochs under TRL and verl SFT, and caps them under verl
+      --max-steps int               Training steps each fresh child run trains, in place of its epochs
       --snapshot string             Prefix or complete ID of the source snapshot shared by every child run
-      --steps int                   Additional optimizer updates each child run trains; requires --continue
+      --steps int                   Additional training steps each child run trains; requires --continue
       --submission-id string        Submission token to reuse after an uncertain response
 ----
 

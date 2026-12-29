@@ -13,6 +13,7 @@ import akka.javasdk.agent.Agent.StreamEffect
 import akka.javasdk.agent.ContentLoader
 import akka.javasdk.agent.MemoryProvider
 import akka.javasdk.agent.ModelProvider
+import akka.javasdk.agent.RemoteA2aAgent
 import akka.javasdk.agent.RemoteMcpTools
 import akka.javasdk.agent.UserMessage
 import akka.javasdk.impl.effect.ErrorReplyImpl
@@ -79,11 +80,13 @@ private[javasdk] final class AgentStreamEffectImpl
   }
 
   override def systemMessageFromTemplate(templateId: String): StreamEffect.Builder = {
-    updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId)))
+    updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId, Seq.empty)))
     this
   }
 
   override def systemMessageFromTemplate(templateId: String, args: Object*): StreamEffect.Builder = {
+    // A null array from Java arrives here as a null Seq.
+    require(args ne null, "systemMessageFromTemplate args must not be null")
     updateRequestModel(_.copy(systemMessage = TemplateSystemMessage(templateId, args)))
     this
   }
@@ -110,6 +113,16 @@ private[javasdk] final class AgentStreamEffectImpl
 
   override def mcpTools(tools: java.util.List[RemoteMcpTools]): StreamEffect.Builder = {
     updateRequestModel(_.addMcpTools(tools.asScala.toSeq))
+    this
+  }
+
+  override def a2aAgents(agent: RemoteA2aAgent, moreAgents: RemoteA2aAgent*): StreamEffect.Builder = {
+    updateRequestModel(_.addA2aAgents(agent +: moreAgents))
+    this
+  }
+
+  override def a2aAgents(agents: java.util.List[RemoteA2aAgent]): StreamEffect.Builder = {
+    updateRequestModel(_.addA2aAgents(agents.asScala.toSeq))
     this
   }
 

@@ -1,0 +1,121 @@
+import asyncio
+import sys
+import uuid
+
+import httpx
+from a2a.client import A2ACardResolver, Client, create_client
+from a2a.helpers import get_artifact_text, get_message_text, new_text_message
+from a2a.types import (
+    Artifact,
+    GetTaskRequest,
+    Role,
+    SendMessageRequest,
+    Task,
+    TaskState,
+    TaskStatus,
+)
+from a2a.utils.constants import INTERRUPTED_TASK_STATES, TERMINAL_TASK_STATES
+from a2a.utils.errors import A2AError, TaskNotFoundError
+
+FINAL_STATES = TERMINAL_TASK_STATES | INTERRUPTED_TASK_STATES
+
+FAILED_STATES = {
+    TaskState.TASK_STATE_FAILED,
+    TaskState.TASK_STATE_CANCELED,
+    TaskState.TASK_STATE_REJECTED,
+}
+
+
+def print_status(task_id: str, status: TaskStatus) -> None:
+    line = f"Task {task_id}: {TaskState.Name(status.state)}"
+    text = get_message_text(status.message)
+    print(f"{line}: {text}" if text else line)
+
+
+def print_artifact(artifact: Artifact) -> None:
+    print(f"Artifact {artifact.artifact_id}:")
+    print(get_artifact_text(artifact))
+
+
+def print_task(task: Task) -> None:
+    print_status(task.id, task.status)
+
+    for artifact in task.artifacts:
+        print_artifact(artifact)
+
+
+async def get_unknown_task(client: Client) -> int:
+    """Return the exit code of a call for a task that does not exist."""
+    try:
+        task = await client.get_task(GetTaskRequest(id=str(uuid.uuid4())))
+    except TaskNotFoundError as error:
+        print(f"Unknown task: {error!r}")
+        return 0
+
+    print(f"Unknown task: unexpected result {task}")
+    return 1
+
+
+async def poll_task(client: Client, task_id: str) -> TaskState:
+    """Return the final state of a task."""
+    while True:
+        await asyncio.sleep(1)
+        task = await client.get_task(GetTaskRequest(id=task_id))
+        print_task(task)
+
+        if task.status.state in FINAL_STATES:
+            return task.status.state
+
+
+async def run(topic: str, card_url: str) -> int:
+    async with httpx.AsyncClient() as http_client:
+        card = await A2ACardResolver(http_client, card_url).get_agent_card("/")
+    print(f"Agent: {card.name}")
+
+    async with await create_client(card) as client:
+        request = SendMessageRequest(message=new_text_message(topic, role=Role.ROLE_USER))
+        task_id = None
+        state = None
+
+        try:
+            async for response in client.send_message(request):
+                if response.HasField("task"):
+                    task_id = response.task.id
+                    state = response.task.status.state
+                    print_task(response.task)
+                elif response.HasField("status_update"):
+                    state = response.status_update.status.state
+                    print_status(task_id, response.status_update.status)
+                elif response.HasField("artifact_update"):
+                    print_artifact(response.artifact_update.artifact)
+                else:
+                    print("Message:")
+                    print(get_message_text(response.message))
+        except A2AError as error:
+            if task_id is None:
+                raise
+            print(f"Stream failed: {error!r}", file=sys.stderr)
+
+        if task_id is None:
+            return await get_unknown_task(client)
+
+        if state not in FINAL_STATES:
+            state = await poll_task(client, task_id)
+
+        return 1 if state in FAILED_STATES else 0
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print("Usage: uv run protocol_client.py <topic> <card-url>", file=sys.stderr)
+        return 2
+
+    try:
+        return asyncio.run(run(sys.argv[1], sys.argv[2]))
+    except A2AError as error:
+        print(f"Call failed: {error!r}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

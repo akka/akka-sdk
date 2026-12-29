@@ -1,14 +1,17 @@
 = akka optimize training models delete
 
-Deprecate an imported model's version and remove its files in 30 days
+Retire a merged model's version and remove its files (the same as `registry models delete`)
 
 == Synopsis
 
-Delete a merged model that "training models import" placed.
-Its registry version is deprecated now, and its files are removed from the bucket in 30 days.
+Delete a merged model: a WEIGHTS version whose files are in a model directory under the registry's weights prefix.
+The registry retires the version now and removes its files after its purge delay.
 The command prints the time they are removed.
 Deleting the same version again answers the removal already scheduled.
-You need permission to delete models in the serving project the import named.
+You need permission to delete models in the serving project the version's files are under.
+
+The registry refuses the delete where another version that is not retired serves from the same files.
+Retire that version first.
 
 A KalixModel that still names the model keeps serving until its files are removed, and after that fails on any node that has to fetch it again.
 Delete or repoint such a KalixModel before then.
@@ -18,25 +21,26 @@ The command asks you to type the reference back.
 
 [source,shell]
 ----
-akka optimize training models delete NS/NAME:VERSION [flags]
+akka optimize training models delete NS/NAME:vN [--reason TEXT] [flags]
 ----
 
 == Examples
 
 [source,shell]
 ----
-  # Delete an imported model version
-  akka optimize training models delete triage/support-merged:v1
+  # Delete a merged model version
+  akka optimize registry models delete triage/support-merged:v1 --reason "replaced by v2"
 
   # Delete without the prompt
-  akka optimize training models delete triage/support-merged:v1 --force
+  akka optimize registry models delete triage/support-merged:v1 --force
 ----
 
 == Options
 
 [source,text]
 ----
-  -h, --help   help for delete
+  -h, --help            help for delete
+      --reason string   Why, recorded on the version
 ----
 
 == Options inherited from parent commands
@@ -64,7 +68,7 @@ akka optimize training models delete NS/NAME:VERSION [flags]
 
 == SEE ALSO
 
-* link:akka_optimize_training_models.html[akka optimize training models]	 - Import a merged model trained elsewhere, so a KalixModel can serve it
+* link:akka_optimize_training_models.html[akka optimize training models]	 - Import or merge a model, so a KalixModel can serve it
 
 [discrete]
 

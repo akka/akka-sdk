@@ -90,7 +90,7 @@ public class CounterKeyValueEntityTest {
     KeyValueEntityTestKit<Integer, CounterValueEntity> testKit =
         KeyValueEntityTestKit.of(ctx -> new CounterValueEntity());
     var result = testKit.method(CounterValueEntity::returnList).invoke();
-    assertThat(result.getReply()).asList().hasSize(1);
+    assertThat(result.getReply()).hasSize(1);
     assertThat(result.getReply().getFirst()).isEqualTo(new CounterValueEntity.SomeRecord("ok"));
   }
 
@@ -128,5 +128,20 @@ public class CounterKeyValueEntityTest {
                 + " sure that all events, commands, responses and state are serializable for"
                 + " akka.javasdk.testkit.keyvalueentity.CounterValueEntity");
     assertThat(ex.getCause().getMessage()).contains("could not be decoded into");
+  }
+
+  @Test
+  public void failExpireAfterWithDelete() {
+    KeyValueEntityTestKit<Integer, CounterValueEntity> testKit =
+        KeyValueEntityTestKit.of(ctx -> new CounterValueEntity());
+
+    // the test kit wraps an exception of the command handler in a RuntimeException
+    var ex =
+        assertThrows(
+            RuntimeException.class,
+            () -> testKit.method(CounterValueEntity::deleteWithExpiry).invoke());
+    assertThat(ex.getCause())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("expireAfter requires a state update in the same effect");
   }
 }

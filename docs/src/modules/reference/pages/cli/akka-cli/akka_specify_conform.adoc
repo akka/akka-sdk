@@ -10,9 +10,12 @@ A NOT_READY verdict says what is blocking and what to do about it: conditions op
 
 The verdict is assessed against the release tier, so it covers every applicable condition at every ship tier.
 
+Run for an idea (--idea, or the idea of the console run AKKA_RUN_ID names), the discovery conditions on a spec (model plan, baseline, citations of findings, and whether a user interface needs approved mocks) read only the spec the idea links.
+Run for no idea, they read every spec.
+
 Exits non-zero unless the verdict is READY_TO_SHIP, so it can gate CI or ship.
 
-Examples:   akka specify conform   akka specify conform --policy ./policy.yaml
+Examples:   akka specify conform   akka specify conform --policy ./policy.yaml   akka specify conform --idea document-wait-list
 
 [source,shell]
 ----
@@ -25,6 +28,7 @@ akka specify conform [directory] [flags]
 ----
       --dir string           project directory (default: current directory or positional arg)
   -h, --help                 help for conform
+      --idea string          the idea Conform runs for: the discovery conditions on a spec read only its linked spec (default: the console run's idea, else none, which reads every spec)
       --policy string        path to an org governance policy-as-code file (policy.yaml)
       --service-url string   base URL of the running service for the live-service conditions (default: the service the local runtime runs from the project directory)
 ----

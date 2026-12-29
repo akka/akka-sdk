@@ -13,6 +13,8 @@ What actually happened is in the record this prints, under Weights.
 
 An entry admission refused, and an entry nobody has selected, both end the wait as a failure.
 Neither is being prepared, so waiting on either would never finish.
+A selection that failed also ends the wait as a failure, with the reason.
+Select the model again to retry.
 
 Ctrl-C stops watching.
 Preparation continues in the cluster.

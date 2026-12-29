@@ -1,13 +1,18 @@
 = akka optimize training models
 
-Import a merged model trained elsewhere, so a KalixModel can serve it
+Import or merge a model, so a KalixModel can serve it
 
 == Synopsis
 
 Import a merged model trained outside Optimize as a registered model version.
 
-The service takes the model's files, checks the weights' headers, the configuration and the tokenizer, places the files in the region's model storage under the serving project, and registers them as a version of the model you name.
+"training models import" and "training models get" are "registry models import" and "registry models uploads get": the registry takes the model's files, checks their format and registers them as a version of the model you name.
 A KalixModel in the serving project then serves the model on a remote pool.
+Under these two names, -o json also prints importId, phase and manifestSha256, as the 0.12 commands did.
+
+"training models delete" is "registry models delete".
+
+"training models merge" merges a registered adapter with its base in the trainer, and registers the merged weights in the registry.
 
 == Options
 
@@ -42,9 +47,11 @@ A KalixModel in the serving project then serves the model on a remote pool.
 == SEE ALSO
 
 * link:akka_optimize_training.html[akka optimize training]	 - Base models, training projects, runs, snapshots, comparisons, pipelines, evaluations, distillations, endpoints and their data
-* link:akka_optimize_training_models_delete.html[akka optimize training models delete]	 - Deprecate an imported model's version and remove its files in 30 days
-* link:akka_optimize_training_models_get.html[akka optimize training models get]	 - Show where a model import stands
-* link:akka_optimize_training_models_import.html[akka optimize training models import]	 - Import a merged model as a version of a named model
+* link:akka_optimize_training_models_delete.html[akka optimize training models delete]	 - Retire a merged model's version and remove its files (the same as `registry models delete`)
+* link:akka_optimize_training_models_get.html[akka optimize training models get]	 - Show where a weights upload stands (the same as `registry models uploads get`)
+* link:akka_optimize_training_models_import.html[akka optimize training models import]	 - Import a merged model's weights as a version of a named model (the same as `registry models import`)
+* link:akka_optimize_training_models_merge.html[akka optimize training models merge]	 - Merge a registered adapter with its base and register the merged weights
+* link:akka_optimize_training_models_merges.html[akka optimize training models merges]	 - Read a merge that "training models merge" started
 
 [discrete]
 

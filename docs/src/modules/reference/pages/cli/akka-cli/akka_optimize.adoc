@@ -41,7 +41,8 @@ The command tree is written to drop into `akka optimize` unchanged, so nouns are
 == SEE ALSO
 
 * link:akka.html[akka]	 - Akka control
-* link:akka_optimize_captures.html[akka optimize captures]	 - Captured exchanges, raw or normalized, read from files
+* link:akka_optimize_captures.html[akka optimize captures]	 - Captured exchanges, raw or normalized, and uploaded conversation sessions
+* link:akka_optimize_curations.html[akka optimize curations]	 - Judge uploaded sessions into a training dataset
 * link:akka_optimize_eval.html[akka optimize eval]	 - Datasets, experiments and the evaluators that score them
 * link:akka_optimize_models.html[akka optimize models]	 - Models in the registry, with what training, routing and pricing know about them
 * link:akka_optimize_pricing-catalog.html[akka optimize pricing-catalog]	 - What a unit of usage costs, and when that price was in force

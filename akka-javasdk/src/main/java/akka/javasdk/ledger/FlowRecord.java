@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A record of the ledger, as a flow read or a ledger consumer delivers it. A later SDK version can
- * add kinds of records.
+ * A record of the ledger, as a flow read, an external id read or a ledger consumer delivers it. A
+ * later SDK version can add kinds of records.
  *
  * <p>Not for user extension.
  */

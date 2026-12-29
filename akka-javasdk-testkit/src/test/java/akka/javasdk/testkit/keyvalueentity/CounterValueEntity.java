@@ -6,6 +6,7 @@ package akka.javasdk.testkit.keyvalueentity;
 
 import akka.javasdk.keyvalueentity.KeyValueEntity;
 import akka.javasdk.testkit.eventsourced.Response;
+import java.time.Duration;
 import java.util.List;
 
 public class CounterValueEntity extends KeyValueEntity<Integer> {
@@ -32,6 +33,10 @@ public class CounterValueEntity extends KeyValueEntity<Integer> {
 
   public Effect<String> delete() {
     return effects().deleteEntity().thenReply("Deleted");
+  }
+
+  public Effect<String> deleteWithExpiry() {
+    return effects().deleteEntity().expireAfter(Duration.ofDays(1)).thenReply("Deleted");
   }
 
   public Effect<Response> polyResponse() {

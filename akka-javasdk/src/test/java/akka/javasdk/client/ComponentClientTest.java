@@ -56,6 +56,7 @@ class ComponentClientTest {
           }
 
           @Override
+          @Deprecated
           public EntityClient workFlowClient() {
             return null;
           }

@@ -6,7 +6,9 @@ package akka.javasdk.impl.grpc
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicReference
 
+import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters._
 import scala.jdk.FutureConverters._
@@ -21,6 +23,7 @@ import akka.actor.typed.ActorSystem
 import akka.annotation.InternalApi
 import akka.grpc.GrpcClientSettings
 import akka.grpc.javadsl.AkkaGrpcClient
+import akka.http.scaladsl.model.HttpHeader
 import akka.javasdk.grpc.GrpcClientProvider
 import akka.javasdk.impl.ErrorHandling.unwrapInvocationTargetExceptionCatcher
 import akka.javasdk.impl.ServiceAddress
@@ -29,12 +32,23 @@ import akka.javasdk.impl.backoffice.BackofficeAccessTokenCache
 import akka.javasdk.impl.grpc.GrpcClientProviderImpl.AuthHeaders
 import akka.runtime.sdk.spi.DeploymentInfo
 import akka.runtime.sdk.spi.SpiBackofficeServiceSettings
+import akka.runtime.sdk.spi.SpiGrpcClientSettings
+import akka.runtime.sdk.spi.SpiRemoteClientAuth
+import akka.runtime.sdk.spi.SpiRemoteClientCredentials
 import akka.runtime.sdk.spi.SpiSpiffeContext
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
 import com.typesafe.config.ConfigUtil
 import io.grpc.CallCredentials
+import io.grpc.CallOptions
+import io.grpc.Channel
+import io.grpc.ClientCall
+import io.grpc.ClientInterceptor
+import io.grpc.ForwardingClientCall
+import io.grpc.ForwardingClientCallListener
 import io.grpc.Metadata
+import io.grpc.MethodDescriptor
+import io.grpc.SecurityLevel
 import io.grpc.Status
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.{ Context => OtelContext }
@@ -46,7 +60,12 @@ import org.slf4j.LoggerFactory
 @InternalApi
 private[akka] object GrpcClientProviderImpl {
   final case class AuthHeaders(headerName: String, headerValue: String)
-  final case class ClientKey(clientClass: Class[_], serviceName: String, platformService: Option[String] = None)
+  final case class ClientKey(
+      clientClass: Class[_],
+      serviceName: String,
+      platformService: Option[String] = None,
+      // a server of the configuration, which can have the name of a service
+      namedServer: Boolean = false)
 
   private def isAkkaService(serviceName: String): Boolean = !(serviceName.contains('.') || serviceName.contains(':'))
 
@@ -83,6 +102,83 @@ private[akka] object GrpcClientProviderImpl {
     safeConfig
   }
 
+  /** The gRPC servers of the configuration, and the credentials that the runtime produces for them. */
+  final class Servers(val settings: Map[String, SpiGrpcClientSettings], val credentials: SpiRemoteClientCredentials)
+
+  object Servers {
+    val Empty: Servers = new Servers(
+      Map.empty,
+      new SpiRemoteClientCredentials {
+        override def headers(serverName: String): Future[Seq[HttpHeader]] =
+          Future.failed(new IllegalArgumentException(s"No configuration for remote HTTP server [$serverName]"))
+      })
+  }
+
+  // The headers of the credentials that a call sent, for the report of a call that the server did not accept.
+  private[grpc] val SentCredentials: CallOptions.Key[AtomicReference[Seq[HttpHeader]]] =
+    CallOptions.Key.create("akka-javasdk-sent-credentials")
+
+  /**
+   * Adds the credentials of a gRPC server of the configuration to each call. The runtime produces them for each call,
+   * since a token can change. They only go over a connection with TLS.
+   */
+  private[grpc] final class ServerCallCredentials(serverName: String, credentials: SpiRemoteClientCredentials)(implicit
+      ec: ExecutionContext)
+      extends CallCredentials {
+    override def applyRequestMetadata(
+        requestInfo: CallCredentials.RequestInfo,
+        appExecutor: Executor,
+        applier: CallCredentials.MetadataApplier): Unit =
+      if (requestInfo.getSecurityLevel != SecurityLevel.PRIVACY_AND_INTEGRITY)
+        applier.fail(
+          Status.UNAUTHENTICATED.withDescription(
+            s"The credentials of gRPC server [$serverName] only go over TLS, and the connection has no TLS"))
+      else
+        credentials.grpcHeaders(serverName).onComplete {
+          case Success(sent) =>
+            val metadata = new Metadata()
+            sent.foreach(header =>
+              metadata.put(Metadata.Key.of(header.lowercaseName(), Metadata.ASCII_STRING_MARSHALLER), header.value()))
+            Option(requestInfo.getCallOptions.getOption(SentCredentials)).foreach(_.set(sent))
+            applier(metadata)
+          case Failure(e) =>
+            // The message of the failure can hold details of the deployment, so it is only the cause.
+            applier.fail(
+              Status.UNAUTHENTICATED
+                .withDescription(s"The credentials of gRPC server [$serverName] are not available")
+                .withCause(e))
+        }
+  }
+
+  /**
+   * Reports a call that the server answered with `UNAUTHENTICATED` to the runtime, which then drops the token of the
+   * call when it can get another one. The call itself fails.
+   */
+  private[grpc] final class RejectedCredentialsInterceptor(serverName: String, credentials: SpiRemoteClientCredentials)
+      extends ClientInterceptor {
+    override def interceptCall[ReqT, RespT](
+        method: MethodDescriptor[ReqT, RespT],
+        callOptions: CallOptions,
+        next: Channel): ClientCall[ReqT, RespT] = {
+      val sent = new AtomicReference[Seq[HttpHeader]](Nil)
+      new ForwardingClientCall.SimpleForwardingClientCall[ReqT, RespT](
+        next.newCall(method, callOptions.withOption(SentCredentials, sent))) {
+        override def start(responseListener: ClientCall.Listener[RespT], headers: Metadata): Unit =
+          super.start(
+            new ForwardingClientCallListener.SimpleForwardingClientCallListener[RespT](responseListener) {
+              override def onClose(status: Status, trailers: Metadata): Unit = {
+                val headersOfCall = sent.get()
+                if (status.getCode == Status.Code.UNAUTHENTICATED && headersOfCall.nonEmpty)
+                  try credentials.grpcRejected(serverName, headersOfCall)
+                  catch { case NonFatal(_) => }
+                super.onClose(status, trailers)
+              }
+            },
+            headers)
+      }
+    }
+  }
+
   private val KalixProxyHost = Metadata.Key.of("kalix-proxy-host", Metadata.ASCII_STRING_MARSHALLER)
   private val KalixProxyAuthorization = Metadata.Key.of("kalix-proxy-authorization", Metadata.ASCII_STRING_MARSHALLER)
 }
@@ -98,7 +194,8 @@ private[akka] final class GrpcClientProviderImpl(
     deploymentInfo: DeploymentInfo,
     remoteIdentificationHeader: Option[AuthHeaders],
     // Only populated by the testkit; production and dev-mode runners use the default no-op lookup.
-    grpcMockLookup: GrpcClientProviderImpl.ClientKey => Option[AkkaGrpcClient] = _ => None)
+    grpcMockLookup: GrpcClientProviderImpl.ClientKey => Option[AkkaGrpcClient] = _ => None,
+    servers: GrpcClientProviderImpl.Servers = GrpcClientProviderImpl.Servers.Empty)
     extends GrpcClientProvider {
   import GrpcClientProviderImpl._
   import system.executionContext
@@ -143,6 +240,9 @@ private[akka] final class GrpcClientProviderImpl(
       traceHeaders = Vector.empty,
       callerSpiffeHeader = None)
 
+  override def grpcClientForServer[T <: AkkaGrpcClient](serviceClass: Class[T], serverName: String): T =
+    grpcClientForServer(serviceClass, serverName, traceHeaders = Vector.empty)
+
   override def forPlatformService(platformService: String): GrpcClientProvider =
     new ScopedProvider(ServiceAddress.scopeFor(platformService, deploymentInfo), Vector.empty, None)
 
@@ -165,8 +265,55 @@ private[akka] final class GrpcClientProviderImpl(
         traceHeaders,
         callerSpiffeHeader)
 
+    override def grpcClientForServer[T <: AkkaGrpcClient](serviceClass: Class[T], serverName: String): T = {
+      if (platformService.isDefined)
+        throw new IllegalArgumentException(
+          s"A provider for platform service [${platformService.get}] only accepts a bare service name, " +
+          s"not the gRPC server [$serverName] of the configuration")
+      GrpcClientProviderImpl.this.grpcClientForServer(serviceClass, serverName, traceHeaders)
+    }
+
     override def forPlatformService(platformService: String): GrpcClientProvider =
       new ScopedProvider(ServiceAddress.scopeFor(platformService, deploymentInfo), traceHeaders, callerSpiffeHeader)
+  }
+
+  // The caller's SPIFFE identity never goes to a server of the configuration.
+  private def grpcClientForServer[T <: AkkaGrpcClient](
+      serviceClass: Class[T],
+      serverName: String,
+      traceHeaders: Vector[(String, String)]): T =
+    // a mock of the testkit for the name is used without credentials
+    grpcMockLookup(ClientKey(serviceClass, serverName)) match {
+      case Some(mock) => mock.asInstanceOf[T]
+      case None =>
+        val server = servers.settings.getOrElse(
+          serverName,
+          throw new IllegalArgumentException(
+            s"No gRPC server [$serverName] is defined in [akka.javasdk.grpc-client.servers]"))
+        val clientKey = ClientKey(serviceClass, serverName, namedServer = true)
+        val client = clients
+          .computeIfAbsent(
+            clientKey,
+            { _ =>
+              val client = createClient(serviceClass, serverClientSettings(serverName, server))
+              client.closed().asScala.foreach(_ => clients.remove(clientKey, client))
+              client
+            })
+          .asInstanceOf[T]
+        traceHeaders.foldLeft(client) { case (acc, (key, value)) =>
+          acc.addRequestHeader(key, value).asInstanceOf[T]
+        }
+    }
+
+  private[grpc] def serverClientSettings(serverName: String, server: SpiGrpcClientSettings): GrpcClientSettings = {
+    log.debug("Creating gRPC client for server [{}] of the configuration", serverName)
+    val settings = GrpcClientSettings.connectToServiceAt(server.host, server.port)(system).withTls(server.useTls)
+    // The runtime produces the credentials for each call. The channel only goes to the server of the configuration.
+    if (server.auth == SpiRemoteClientAuth.NoAuth) settings
+    else
+      settings
+        .withCallCredentials(new ServerCallCredentials(serverName, servers.credentials))
+        .withChannelBuilderOverrides(_.intercept(new RejectedCredentialsInterceptor(serverName, servers.credentials)))
   }
 
   private def grpcClientFor[T <: AkkaGrpcClient](
@@ -264,6 +411,10 @@ private[akka] final class GrpcClientProviderImpl(
       }
     }
 
+    createClient(clientClass, clientSettings)
+  }
+
+  private def createClient[T <: AkkaGrpcClient](clientClass: Class[T], clientSettings: GrpcClientSettings): T =
     // Java API - static create
     try {
       val create =
@@ -271,7 +422,6 @@ private[akka] final class GrpcClientProviderImpl(
       val client = create.invoke(null, clientSettings, system).asInstanceOf[AkkaGrpcClient]
       client.asInstanceOf[T]
     } catch unwrapInvocationTargetExceptionCatcher
-  }
 
   private def clientSettingsFromConfig(serviceName: String): GrpcClientSettings = {
     val serviceConfig = serviceConfigFor(serviceName, clientConfig)

@@ -12,7 +12,7 @@ NS/NAME bare, under an alias or by a digest names the version of that model the 
 
 Detaching the last model takes the endpoint down, so a caller that detaches what it attached releases the devices it was responsible for and nothing else.
 
-Refused for the judge a run is still calling, naming that run.
+Refused for the judge a run is still calling, naming that run, and for a base model "endpoints get" marks "not attached".
 Anything else at the same endpoint detaches as usual.
 
 [source,shell]

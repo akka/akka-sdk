@@ -30,19 +30,27 @@
 
 * link:akka_specify.html[akka specify]	 - [Incubating] Initialize and manage AI-assisted Akka development projects.
 * link:akka_specify_idea_approve.html[akka specify idea approve]	 - Approve an idea's spec, its tasks, or a Review deviation.
+* link:akka_specify_idea_decisions.html[akka specify idea decisions]	 - Choose who gives the approvals and answers an idea asks for: a person, or the agent running its stations;
+only its owner chooses the agent.
 * link:akka_specify_idea_decline.html[akka specify idea decline]	 - Decline an idea's spec, tasks, a deviation or an exit condition's sign-off.
 * link:akka_specify_idea_drop.html[akka specify idea drop]	 - Drop an idea;
 nothing more is written to it.
+* link:akka_specify_idea_gate.html[akka specify idea gate]	 - Declare, list and approve an idea's review gates: what a person approves before a phase of its plan starts.
 * link:akka_specify_idea_lane.html[akka specify idea lane]	 - Choose how an idea ships: Deploy to Akka, or Commit to internal systems.
 * link:akka_specify_idea_limit.html[akka specify idea limit]	 - Set an idea's spending limit in US dollars.
 * link:akka_specify_idea_link.html[akka specify idea link]	 - Record the spec an idea continues.
 * link:akka_specify_idea_list.html[akka specify idea list]	 - List the project's ideas, in the console's order, with the views' counts.
+* link:akka_specify_idea_mock.html[akka specify idea mock]	 - Propose, list, accept and send back an idea's mocks: the screens it adds, changes or removes.
 * link:akka_specify_idea_new.html[akka specify idea new]	 - Start an idea from its first sentence.
 * link:akka_specify_idea_next.html[akka specify idea next]	 - Say whether a station command goes on to the idea's next station on its own.
 * link:akka_specify_idea_owner.html[akka specify idea owner]	 - Make another person the idea's owner, saying why with --note.
 * link:akka_specify_idea_pause.html[akka specify idea pause]	 - Pause an idea;
 no station runs until it is resumed.
 * link:akka_specify_idea_resume.html[akka specify idea resume]	 - Resume a paused idea at the station it paused at.
+* link:akka_specify_idea_reverse.html[akka specify idea reverse]	 - Reverse a decision the agent made on an idea, by the id idea show lists.
+* link:akka_specify_idea_run-limit.html[akka specify idea run-limit]	 - Set an idea's run time limit: a run open longer than it waits on a person;
+it is not stopped.
+* link:akka_specify_idea_send-back.html[akka specify idea send-back]	 - Send an idea back to an earlier station, saying why with --reason.
 * link:akka_specify_idea_show.html[akka specify idea show]	 - Show an idea: its stations, open waits, running run and next command.
 
 [discrete]

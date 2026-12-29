@@ -19,7 +19,9 @@ public class ClassifierBackedGuard implements AgentResponseGuardrail {
   @Override
   public Decision decide(CallContext ctx) {
     try {
-      var classification = classifierClient.classify(classifierName, ctx.reply().text()); // <3>
+      var classification = classifierClient
+        .classifyWithResult(classifierName, ctx.reply().text()) // <3>
+        .classification();
       if (classification.label().map("toxic"::equals).orElse(false)) {
         return new Decision.Deny("blocked by classifier " + classifierName);
       }

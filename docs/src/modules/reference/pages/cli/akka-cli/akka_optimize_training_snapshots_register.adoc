@@ -19,6 +19,10 @@ Its adapter is the model the run registers itself, so the command outputs the ru
 A snapshot holding only training state is refused.
 It can be resumed and branched from, but no adapter has been exported from it.
 
+--best RUN registers the run's best snapshot in place of SNAPSHOT: the save that ranked highest on the run's validation rows during training.
+A run that scores no saves, or has none scored yet, names no best snapshot, and the command is refused.
+The validation score is a ranking signal, not an evaluation, so the command names a "training comparisons create" of the best against the run's own model.
+
 Registration is prepared in durable steps and is accepted before it completes.
 Use "training snapshots candidate" to check its progress.
 Registration retains the source only while it copies the weights, after which the source is swept under the run's own keep counts.
@@ -26,7 +30,7 @@ Use "training snapshots pin" to retain a source you intend to branch from later.
 
 [source,shell]
 ----
-akka optimize training snapshots register SNAPSHOT [flags]
+akka optimize training snapshots register [SNAPSHOT | --best RUN] [flags]
 ----
 
 == Examples
@@ -36,6 +40,9 @@ akka optimize training snapshots register SNAPSHOT [flags]
   # Register a snapshot as a candidate model
   akka optimize training snapshots register 3f2a9c71bd04e5a2...
 
+  # Register the run's best snapshot
+  akka optimize training snapshots register --best 7d496e82c3a15f04
+
   # Extract the registered model version using jq
   akka optimize training snapshots register 3f2a9c71bd04e5a2... --jq .model
 ----
@@ -44,7 +51,8 @@ akka optimize training snapshots register SNAPSHOT [flags]
 
 [source,text]
 ----
-  -h, --help   help for register
+      --best string   Register the best snapshot of this run, by ID or prefix
+  -h, --help          help for register
 ----
 
 == Options inherited from parent commands

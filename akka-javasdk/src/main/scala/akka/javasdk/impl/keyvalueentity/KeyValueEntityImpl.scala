@@ -47,17 +47,17 @@ private[impl] object KeyValueEntityImpl {
   private class CommandContextImpl(
       override val entityId: String,
       override val commandName: String,
-      override val selfRegion: String,
+      regionInfo: RegionInfo,
       override val metadata: Metadata,
       telemetryContext: Option[OtelContext],
       tracerFactory: () => Tracer)
-      extends AbstractContext
+      extends AbstractContext(regionInfo)
       with CommandContext {
     override def tracing(): Tracing = new SpanTracingImpl(telemetryContext, tracerFactory)
   }
 
-  private class KeyValueEntityContextImpl(override final val entityId: String, override val selfRegion: String)
-      extends AbstractContext
+  private class KeyValueEntityContextImpl(override final val entityId: String, regionInfo: RegionInfo)
+      extends AbstractContext(regionInfo)
       with KeyValueEntityContext
 
 }
@@ -81,7 +81,7 @@ private[impl] final class KeyValueEntityImpl[S, KV <: KeyValueEntity[S]](
   import KeyValueEntityImpl._
 
   private val router: ReflectiveKeyValueEntityRouter[AnyRef, KeyValueEntity[AnyRef]] = {
-    val context = new KeyValueEntityContextImpl(entityId, regionInfo.selfRegion)
+    val context = new KeyValueEntityContextImpl(entityId, regionInfo)
     new ReflectiveKeyValueEntityRouter[S, KV](factory(context), componentDescriptor.methodInvokers, serializer)
       .asInstanceOf[ReflectiveKeyValueEntityRouter[AnyRef, KeyValueEntity[AnyRef]]]
   }
@@ -102,7 +102,7 @@ private[impl] final class KeyValueEntityImpl[S, KV <: KeyValueEntity[S]](
     val cmdPayload = command.payload.getOrElse(BytesPayload.empty)
     val metadata: Metadata = MetadataImpl.of(command.metadata)
     val cmdContext =
-      new CommandContextImpl(entityId, command.name, regionInfo.selfRegion, metadata, telemetryContext, tracerFactory)
+      new CommandContextImpl(entityId, command.name, regionInfo, metadata, telemetryContext, tracerFactory)
 
     val traceScope = Telemetry.makeCurrent(telemetryContext)
     try {
@@ -130,43 +130,44 @@ private[impl] final class KeyValueEntityImpl[S, KV <: KeyValueEntity[S]](
           "To use replication filters the EventSourcedEntity class must be annotated with @EnableReplicationFilter.")
       }
 
+      def persistOrError(
+          events: => Vector[BytesPayload],
+          updatedState: => SpiEventSourcedEntity.State,
+          deleteEntity: Boolean,
+          eventsMetadata: Vector[SpiMetadata],
+          ttl: Option[java.time.Duration]): Future[SpiEventSourcedEntity.Effect] =
+        errorOrReply match {
+          case Left(err) =>
+            Future.successful(new SpiEventSourcedEntity.ErrorEffect(err))
+          case Right((reply, metadata)) =>
+            Future.successful(
+              new SpiEventSourcedEntity.PersistEffect(
+                events,
+                updatedState,
+                reply,
+                metadata,
+                deleteEntity,
+                eventsMetadata,
+                replicationFilter = commandEffect.replFilter.toSpi,
+                ttl))
+        }
+
       commandEffect.primaryEffect match {
         case UpdateState(updatedState, metadataOpt) =>
-          errorOrReply match {
-            case Left(err) =>
-              Future.successful(new SpiEventSourcedEntity.ErrorEffect(err))
-            case Right((reply, metadata)) =>
-              val serializedState = serializer.toBytes(updatedState)
-              val stateMetadata = metadataOpt.map(MetadataImpl.toSpi).toVector
-
-              Future.successful(
-                new SpiEventSourcedEntity.PersistEffect(
-                  events = Vector(serializedState),
-                  updatedState,
-                  reply,
-                  metadata,
-                  deleteEntity = false,
-                  stateMetadata,
-                  replicationFilter = commandEffect.replFilter.toSpi,
-                  ttl = commandEffect.ttl))
-          }
+          persistOrError(
+            events = Vector(serializer.toBytes(updatedState)),
+            updatedState,
+            deleteEntity = false,
+            metadataOpt.map(MetadataImpl.toSpi).toVector,
+            commandEffect.ttl)
 
         case DeleteEntity =>
-          errorOrReply match {
-            case Left(err) =>
-              Future.successful(new SpiEventSourcedEntity.ErrorEffect(err))
-            case Right((reply, metadata)) =>
-              Future.successful(
-                new SpiEventSourcedEntity.PersistEffect(
-                  events = Vector.empty,
-                  emptyState,
-                  reply,
-                  metadata,
-                  deleteEntity = true,
-                  Vector.empty,
-                  replicationFilter = commandEffect.replFilter.toSpi,
-                  ttl = None))
-          }
+          persistOrError(events = Vector.empty, emptyState, deleteEntity = true, Vector.empty, ttl = None)
+
+        case NoPrimaryEffect if commandEffect.replFilter != ReplicationFilterImpl.empty =>
+          // The runtime stores a filter change only from a write. A write without a state update carries the current
+          // state. Compared by value, so that a filter built from empty region sets stays a reply.
+          persistOrError(events = Vector.empty, state, deleteEntity = false, Vector.empty, ttl = None)
 
         case NoPrimaryEffect =>
           errorOrReply match {

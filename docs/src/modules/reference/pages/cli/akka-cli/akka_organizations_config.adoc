@@ -1,0 +1,49 @@
+= akka organizations config
+
+Manage organization configuration.
+
+== Synopsis
+
+The `akka organizations config` commands manage the configuration of an organization that applies to its projects and services.
+The configuration you can set is data management protection:
+
+* data-write-protection: when enabled, data management imports into the services are blocked, protecting their data from being overwritten.
+* data-read-protection: when enabled, data management exports from the services are blocked, preventing their data from being extracted.
+
+Configuration is set at a scope: the whole organization, a region, a project, a project in a region, or a service of a project (optionally in a region).
+Where more than one scope applies, the most specific scope that sets a value wins, and each value is resolved on its own.
+
+== Options
+
+[source,text]
+----
+  -h, --help   help for config
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string   location of cache file (default "~/.akka/cache.yaml")
+      --config string       location of config file (default "~/.akka/config.yaml")
+      --context string      configuration context to use
+      --disable-prompt      Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                            This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+  -o, --output string       set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string    the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet               set quiet output (helpful when used as part of a script)
+      --timeout duration    client command timeout (default 10s)
+      --use-grpc-web        use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose             set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_organizations.html[akka organizations]	 - Manage your organizations on Akka
+* link:akka_organizations_config_get.html[akka organizations config get]	 - Get the configuration that applies to a region, project or service of the current (or specified) organization.
+* link:akka_organizations_config_list.html[akka organizations config list]	 - List the configuration of the current (or specified) organization, at every scope that has some.
+* link:akka_organizations_config_remove.html[akka organizations config remove]	 - Remove the configuration of the current (or specified) organization at a scope.
+* link:akka_organizations_config_set.html[akka organizations config set]	 - Set the configuration of the current (or specified) organization at a scope.
+
+[discrete]
+

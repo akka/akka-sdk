@@ -41,6 +41,13 @@ public class HttpEndpointTest extends TestKitSupport {
   }
 
   @Test
+  public void shouldGetRegions() {
+    var response = httpClient.GET("/regions").responseBodyAs(String.class).invoke();
+    assertThat(response.status()).isEqualTo(StatusCodes.OK);
+    assertThat(response.body()).isEqualTo("self: , downed: []");
+  }
+
+  @Test
   public void shouldRetryComponentClientCall() {
     var response =
         await(httpClient.POST("/retry/retry1").responseBodyAs(Integer.class).invokeAsync());
@@ -209,12 +216,12 @@ public class HttpEndpointTest extends TestKitSupport {
     // depends on custom sanitizer config, see test application.conf
     var response = httpClient.GET("/sanitized").responseBodyAs(String.class).invoke();
     assertThat(response.status()).isEqualTo(StatusCodes.OK);
-    assertThat(response.body()).isEqualTo("Here's a string to sanitize: ************************");
+    assertThat(response.body()).isEqualTo("Here's a string to sanitize: [sanitized]");
 
     var directUsageResult =
-        getSanitizer().sanitize("Here's a string to sanitize: sanitizesanitizesanitize");
-    assertThat(directUsageResult)
-        .isEqualTo("Here's a string to sanitize: ************************");
+        getSanitizerClient()
+            .sanitize("sanitized", "Here's a string to sanitize: sanitizesanitizesanitize");
+    assertThat(directUsageResult).isEqualTo("Here's a string to sanitize: [sanitized]");
   }
 
   @Test
@@ -235,7 +242,8 @@ public class HttpEndpointTest extends TestKitSupport {
   public void classifierCycleFailsTheCallWithTheChain() {
     // "cycle-test-ensemble-a" and "cycle-test-ensemble-b" list each other, see test
     // application.conf
-    assertThatThrownBy(() -> getClassifierClient().classify("cycle-test-ensemble-a", "anything"))
+    assertThatThrownBy(
+            () -> getClassifierClient().classifyWithResult("cycle-test-ensemble-a", "anything"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
             "Classifier cycle detected: cycle-test-ensemble-a -> cycle-test-ensemble-b ->"

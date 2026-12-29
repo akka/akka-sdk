@@ -41,20 +41,19 @@ akka specify init [directory] [flags]
 
 [source,text]
 ----
-      --agent string             AI agent to configure (omit for AGENTS.md + .mcp.json only).
-                                   Verified profiles:
-                                     claude-code, cursor, vscode-copilot, agy, roo, trae, vs-copilot.
-                                   AGENTS.md-native (writes a project MCP file):
-                                     generic, factory, devin, junie.
-                                   AGENTS.md-native aliases (MCP registered outside the workspace — CLI prints the vendor-specific hint):
-                                     warp, jules, zed, copilot-agent, codex.
-                                   Scaffolded (installs agent-neutral files with a warning):
-                                     kilo, cline, replit, jetbrains-copilot, xcode-copilot, nvim-copilot.
-      --channel string           Release channel for AI marketplace + constitution: stable (default; blessed tag) or edge (main branch).
-  -h, --help                     help for init
-      --marketplace-ref string   Override AI marketplace git ref (branch, tag, or commit SHA).
-      --skip-commands            Skip slash-command installation (use when commands are provided by a plugin).
-      --skip-token-check         Skip the Maven resolver/token check (for scripted or pre-provisioned environments).
+      --agent string       AI agent to configure (omit for AGENTS.md + .mcp.json only).
+                             Verified profiles:
+                               claude-code, cursor, vscode-copilot, agy, roo, trae, vs-copilot.
+                             AGENTS.md-native (writes a project MCP file):
+                               generic, factory, devin, junie.
+                             AGENTS.md-native aliases (MCP registered outside the workspace — CLI prints the vendor-specific hint):
+                               warp, jules, zed, copilot-agent, codex.
+                             Scaffolded (installs agent-neutral files with a warning):
+                               kilo, cline, replit, jetbrains-copilot, xcode-copilot, nvim-copilot.
+      --channel string     Release channel for the Akka SDK constitution: stable (default; docs site) or edge (main branch). Commands and templates are built into the CLI and do not depend on the channel.
+  -h, --help               help for init
+      --skip-commands      Skip slash-command installation (use when commands are provided by a plugin).
+      --skip-token-check   Skip the Maven resolver/token check (for scripted or pre-provisioned environments).
 ----
 
 == Options inherited from parent commands

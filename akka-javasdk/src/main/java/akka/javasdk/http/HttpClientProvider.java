@@ -25,8 +25,9 @@ import akka.annotation.DoNotInherit;
  * services or URLs.
  *
  * <p><strong>Security:</strong> Service-to-service calls within the same project are automatically
- * secured with mutual TLS and service identity verification. External calls require manual
- * authentication setup.
+ * secured with mutual TLS and service identity verification. For an external call, {@link
+ * #httpClientForServer} adds the credentials of a server of the configuration, and {@link
+ * #httpClientFor} with a URL needs the authentication in the code of the service.
  *
  * <p>Not for user extension, instances provided by the SDK through dependency injection.
  */
@@ -47,6 +48,24 @@ public interface HttpClientProvider {
    * available on the public internet.
    */
   HttpClient httpClientFor(String serviceName);
+
+  /**
+   * Returns a {@link HttpClient} for an HTTP server that the configuration of the service defines,
+   * with its URL and its credentials. The runtime produces the credentials, and the client adds
+   * them to each request.
+   *
+   * <p>Define the server in {@code akka.javasdk.http-client.servers.<serverName>}. The paths of the
+   * requests are relative to the URL of the server.
+   *
+   * <p>A request of the client only goes to the scheme, the host and the port of the server. A
+   * request that was changed to go elsewhere fails.
+   *
+   * <p>A mock registered in the test kit for the name applies, as for a service name.
+   *
+   * @param serverName The name of the server in the configuration
+   * @throws IllegalArgumentException if the configuration does not define the server
+   */
+  HttpClient httpClientForServer(String serverName);
 
   /**
    * Returns a provider for HTTP clients to services that belong to a platform service enabled in

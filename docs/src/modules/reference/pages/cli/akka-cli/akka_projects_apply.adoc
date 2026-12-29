@@ -6,6 +6,8 @@ Apply a project descriptor.
 
 The `akka project apply` command applies a project descriptor containing multiple services, creating or updating them as appropriate.
 
+If an observability document sets delta metrics temporality and a region does not support it yet, the document is saved there with cumulative metrics, a warning names the region, and the other documents are still applied.
+
 [source,shell]
 ----
 akka projects apply [flags]

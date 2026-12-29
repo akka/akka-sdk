@@ -63,5 +63,31 @@ class SdkRunnerReportErrorSpec extends ScalaTestWithActorTestKit with LogCapturi
           SdkRunner.logReportedError(error)
         }
     }
+
+    "log with the cause" in {
+      val cause = new IllegalStateException("guardrail broke")
+      val error =
+        new UserFunctionError("Guardrail failed", "AK-01216", "", Level.WARN, None, None, Some(cause))
+
+      LoggingTestKit
+        .custom { event =>
+          event.message.contains("AK-01216") && event.throwable.contains(cause)
+        }
+        .expect {
+          SdkRunner.logReportedError(error)
+        }
+    }
+
+    "log without a cause when the error has none" in {
+      val error = new UserFunctionError("Consumer is failing", "AK-00433", "", Level.WARN)
+
+      LoggingTestKit
+        .custom { event =>
+          event.message.contains("AK-00433") && event.throwable.isEmpty
+        }
+        .expect {
+          SdkRunner.logReportedError(error)
+        }
+    }
   }
 }

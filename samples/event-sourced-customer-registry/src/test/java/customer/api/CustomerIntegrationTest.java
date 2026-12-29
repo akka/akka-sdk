@@ -7,8 +7,7 @@ import akka.Done;
 import akka.http.javadsl.model.StatusCodes;
 import akka.javasdk.testkit.TestKitSupport;
 import customer.application.CustomerEntity;
-import customer.application.CustomersByEmailView;
-import customer.application.CustomersByNameView;
+import customer.application.CustomersView;
 import customer.domain.Address;
 import customer.domain.Customer;
 import java.util.UUID;
@@ -106,7 +105,7 @@ public class CustomerIntegrationTest extends TestKitSupport {
       .untilAsserted(() -> {
         var customerName = componentClient
           .forView()
-          .method(CustomersByNameView::getCustomers)
+          .method(CustomersView::getCustomersByName)
           .invoke("Foo")
           .customers()
           .stream()
@@ -140,7 +139,7 @@ public class CustomerIntegrationTest extends TestKitSupport {
       .untilAsserted(() -> {
         var customerName = componentClient
           .forView()
-          .method(CustomersByEmailView::getCustomers)
+          .method(CustomersView::getCustomersByEmail)
           .invoke("bar@example.com")
           .customers()
           .stream()

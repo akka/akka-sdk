@@ -148,12 +148,32 @@ public record Evidence(
         .isPresent();
   }
 
-  // The oldest enforcing decision, which is the one that stopped the interaction.
+  // The enforcing decision the runtime reports: a fail-closed failure before a denial, then the
+  // earliest tool call, then the smallest guardrail name within one boundary and tool call.
   private Optional<GuardrailDecisionRecord> stoppingDecision() {
     if (!stoppedByGuardrail()) return Optional.empty();
+
+    var calls = toolCalls();
     return guardrails.stream()
         .filter(Evidence::enforcing)
-        .min(Comparator.comparing(GuardrailDecisionRecord::timestamp));
+        .min(
+            Comparator.comparingInt(Evidence::precedence)
+                .thenComparingInt(decision -> callPosition(decision, calls))
+                .thenComparing(GuardrailDecisionRecord::boundary)
+                .thenComparing(GuardrailDecisionRecord::name));
+  }
+
+  // The rank of an enforcing decision. The lowest stops the interaction.
+  private static int precedence(GuardrailDecisionRecord decision) {
+    return decision.decision() == GuardrailDecisionRecord.Decision.FAIL ? 0 : 1;
+  }
+
+  // The position of the decided tool call in the calls, or -1 when the decision is on no call.
+  private static int callPosition(GuardrailDecisionRecord decision, List<ToolCall> calls) {
+    for (int position = 0; position < calls.size(); position++) {
+      if (decidedOn(decision, calls.get(position))) return position;
+    }
+    return -1;
   }
 
   private static boolean enforcing(GuardrailDecisionRecord decision) {

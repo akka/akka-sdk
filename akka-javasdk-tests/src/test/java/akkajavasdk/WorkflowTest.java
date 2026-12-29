@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import akka.Done;
+import akka.actor.testkit.typed.LoggingEvent;
 import akka.actor.testkit.typed.javadsl.LoggingTestKit;
 import akka.javasdk.CommandException;
 import akka.javasdk.testkit.TestKitSupport;
@@ -32,12 +33,16 @@ import akkajavasdk.components.workflowentities.WorkflowCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep;
 import akkajavasdk.components.workflowentities.WorkflowWithDefaultRecoverStrategy;
+import akkajavasdk.components.workflowentities.WorkflowWithPauseTimeout;
+import akkajavasdk.components.workflowentities.WorkflowWithPausedStateUpdate;
 import akkajavasdk.components.workflowentities.WorkflowWithRecoverStrategy;
 import akkajavasdk.components.workflowentities.WorkflowWithStepTimeout;
 import akkajavasdk.components.workflowentities.WorkflowWithTimeout;
 import akkajavasdk.components.workflowentities.WorkflowWithTimer;
 import akkajavasdk.components.workflowentities.WorkflowWithoutInitialState;
 import akkajavasdk.components.workflowentities.hierarchy.TextWorkflow;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -784,6 +789,153 @@ public class WorkflowTest extends TestKitSupport {
             });
   }
 
+  private void assertStateAfterPauseTimeout(
+      WorkflowWithPauseTimeout.Scenario scenario, String expectedState) {
+    var workflowId = randomId();
+
+    componentClient
+        .forWorkflow(workflowId)
+        .method(WorkflowWithPauseTimeout::start)
+        .invoke(scenario);
+
+    Awaitility.await()
+        .ignoreExceptions()
+        .atMost(20, TimeUnit.of(SECONDS))
+        .untilAsserted(
+            () -> {
+              var state =
+                  componentClient
+                      .forWorkflow(workflowId)
+                      .method(WorkflowWithPauseTimeout::get)
+                      .invoke();
+
+              assertThat(state).isEqualTo(expectedState);
+            });
+  }
+
+  @Test
+  public void shouldEndOnPauseTimeout() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.END, "ended");
+  }
+
+  @Test
+  public void shouldTransitionToStepOnPauseTimeout() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.STEP, "ended by step");
+  }
+
+  @Test
+  public void shouldDeleteOnPauseTimeout() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.DELETE, "deleted");
+  }
+
+  @Test
+  public void shouldPauseAgainOnPauseTimeout() {
+    assertStateAfterPauseTimeout(
+        WorkflowWithPauseTimeout.Scenario.PAUSE_AGAIN, "ended by second timeout");
+  }
+
+  @Test
+  public void shouldPassInputToPauseTimeoutHandler() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.INPUT, "input");
+  }
+
+  @Test
+  public void shouldRetryPauseTimeoutHandlerAfterError() {
+    assertStateAfterPauseTimeout(WorkflowWithPauseTimeout.Scenario.ERROR, "ended after 2 calls");
+  }
+
+  @Test
+  public void failWhenPauseTimeoutHandlerIsNotPublic() {
+    var exc =
+        Assertions.assertThrows(
+            CorrelatedRuntimeException.class,
+            () ->
+                componentClient
+                    .forWorkflow(randomId())
+                    .method(WorkflowWithPauseTimeout::start)
+                    .invoke(WorkflowWithPauseTimeout.Scenario.NOT_PUBLIC));
+
+    assertThat(exc.getMessage())
+        .contains("Pause timeout handler [notPublicOnTimeout]")
+        .contains("must be public");
+  }
+
+  @Test
+  public void shouldUpdateStateWhilePausedAndKeepPauseTimeout() throws InterruptedException {
+    // given
+    var workflowId = randomId();
+    var workflow = componentClient.forWorkflow(workflowId);
+    var pauseTimeout = WorkflowWithPausedStateUpdate.PAUSE_TIMEOUT;
+
+    var startedAt = Instant.now();
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::start).invoke()).isEqualTo("started");
+
+    // when
+    Thread.sleep(Duration.between(Instant.now(), startedAt.plusSeconds(2)));
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
+        .isEqualTo("added a");
+
+    Thread.sleep(Duration.between(Instant.now(), startedAt.plusSeconds(4)));
+    var lastAddAt = Instant.now();
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
+        .isEqualTo("added b");
+
+    // then
+    Awaitility.await()
+        .ignoreExceptions()
+        .atMost(20, TimeUnit.of(SECONDS))
+        .untilAsserted(
+            () -> {
+              var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
+              assertThat(state.finished()).isTrue();
+              assertThat(state.values()).containsExactly("a", "b");
+
+              var timedOutAt = state.timedOutAt().orElseThrow();
+              assertThat(timedOutAt).isAfterOrEqualTo(startedAt.plus(pauseTimeout));
+              assertThat(timedOutAt).isBefore(lastAddAt.plus(pauseTimeout));
+            });
+  }
+
+  @Test
+  public void shouldRejectStateUpdateWithoutTransitionWhenNotStarted() {
+    // given
+    var workflow = componentClient.forWorkflow(randomId());
+
+    // when
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a"))
+        .withMessageContaining(
+            "Updating state without a transition is not allowed"
+                + " for a workflow that has not started");
+
+    // then
+    var exception =
+        Assertions.assertThrows(
+            CommandException.class,
+            () -> workflow.method(WorkflowWithPausedStateUpdate::get).invoke());
+    assertThat(exception.getMessage()).isEqualTo("not started");
+  }
+
+  @Test
+  public void shouldRejectStateUpdateWithoutTransitionWhenFinished() {
+    // given
+    var workflow = componentClient.forWorkflow(randomId());
+    workflow.method(WorkflowWithPausedStateUpdate::start).invoke();
+    workflow.method(WorkflowWithPausedStateUpdate::add).invoke("a");
+    assertThat(workflow.method(WorkflowWithPausedStateUpdate::finish).invoke())
+        .isEqualTo("finished");
+
+    // when
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> workflow.method(WorkflowWithPausedStateUpdate::add).invoke("b"))
+        .withMessageContaining("Updating state is not allowed for a finished workflow");
+
+    // then
+    var state = workflow.method(WorkflowWithPausedStateUpdate::get).invoke();
+    assertThat(state.finished()).isTrue();
+    assertThat(state.values()).containsExactly("a");
+  }
+
   @Test
   public void shouldUseTimerInWorkflowDefinition() {
     // given
@@ -932,12 +1084,15 @@ public class WorkflowTest extends TestKitSupport {
   @Test
   public void failWhenWorkflowTimeoutSettingCallingOtherWorkflowStep() {
 
-    LoggingTestKit.error(
-            "Workflow"
-                + " [akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep]"
-                + " settings refers to step [counterStep] from another class"
-                + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
-                + " allowed.")
+    var expectedCause =
+        "Workflow"
+            + " [akkajavasdk.components.workflowentities.WorkflowTimeoutSettingCallingOtherWorkflowStep]"
+            + " settings refers to step [counterStep] from another class"
+            + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
+            + " allowed.";
+
+    LoggingTestKit.error("configuration failed")
+        .withCustom(event -> hasCauseMessage(event, expectedCause))
         .expect(
             testKit.getActorSystem(),
             () ->
@@ -950,12 +1105,15 @@ public class WorkflowTest extends TestKitSupport {
   @Test
   public void failWhenWorkflowStepSettingCallingOtherWorkflowStep() {
 
-    LoggingTestKit.error(
-            "Workflow"
-                + " [akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep]"
-                + " settings refers to step [counterStep] from another class"
-                + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
-                + " allowed.")
+    var expectedCause =
+        "Workflow"
+            + " [akkajavasdk.components.workflowentities.WorkflowSettingCallingOtherWorkflowStep]"
+            + " settings refers to step [counterStep] from another class"
+            + " [akkajavasdk.components.workflowentities.WorkflowWithTimeout], which is not"
+            + " allowed.";
+
+    LoggingTestKit.error("configuration failed")
+        .withCustom(event -> hasCauseMessage(event, expectedCause))
         .expect(
             testKit.getActorSystem(),
             () ->
@@ -963,6 +1121,10 @@ public class WorkflowTest extends TestKitSupport {
                     .forWorkflow(randomId())
                     .method(WorkflowSettingCallingOtherWorkflowStep::start)
                     .invokeAsync());
+  }
+
+  private static boolean hasCauseMessage(LoggingEvent event, String expected) {
+    return event.getThrowable().map(cause -> expected.equals(cause.getMessage())).orElse(false);
   }
 
   @Test

@@ -18,7 +18,7 @@ class EvaluationConversionsSpec extends AnyWordSpec with Matchers {
     "convert an interaction subject both ways" in {
       val subject =
         EvaluationConversions.toSdkSubject(
-          new SpiEvaluator.Interaction("interaction-1", "support-agent", Some("flow-1")))
+          new SpiEvaluator.Interaction("interaction-1", "support-agent", Some("flow-1"), Some("session-1")))
 
       subject shouldBe new Subject.Interaction("interaction-1", "support-agent", Optional.of("flow-1"))
 
@@ -26,6 +26,7 @@ class EvaluationConversionsSpec extends AnyWordSpec with Matchers {
       spiSubject.interactionId shouldBe "interaction-1"
       spiSubject.agentComponentId shouldBe "support-agent"
       spiSubject.flowId shouldBe Some("flow-1")
+      spiSubject.sessionId shouldBe None
     }
 
     "convert a workflow subject both ways" in {

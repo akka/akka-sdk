@@ -1,0 +1,58 @@
+= akka specify probes declare
+
+Add a probe to this project, or change one it declares.
+
+== Synopsis
+
+Declares a probe that runs a program, in .akka/exit-conditions.yaml.
+Committing the change is yours.
+The probe waits for approval before it runs;
+any change to it, or to the program files it runs, asks for approval again.
+
+A built-in probe and a company probe cannot be declared or changed in a project.
+
+[source,shell]
+----
+akka specify probes declare <probe> [flags]
+----
+
+== Options
+
+[source,text]
+----
+      --answers string         the question it answers (required)
+      --arg stringArray        an argument to the program; repeatable
+      --dir string             project directory (default: current)
+      --does string            what it does, in plain words (required)
+      --effect string          passive (reads files only), read (reads the running system) or change (changes data)
+      --group string           the group it is listed in: Interface and reachability, Behaviour, Comparison, Confidence, Interface appearance and performance
+  -h, --help                   help for declare
+      --needs strings          what it needs of the environment, all of them, e.g. http,execute
+      --needs-one-of strings   what it needs of the environment, any one of them
+      --program string         the program it runs (required)
+      --replace                change a probe this project declares
+      --timeout duration       its time limit, at most 10m (default 2m)
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string   location of cache file (default "~/.akka/cache.yaml")
+      --config string       location of config file (default "~/.akka/config.yaml")
+      --context string      configuration context to use
+      --disable-prompt      Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                            This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+  -o, --output string       set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string    the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet               set quiet output (helpful when used as part of a script)
+      --use-grpc-web        use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose             set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_specify_probes.html[akka specify probes]	 - [Incubating] List, run, test, declare and approve the probes that examine a system.
+
+[discrete]
+

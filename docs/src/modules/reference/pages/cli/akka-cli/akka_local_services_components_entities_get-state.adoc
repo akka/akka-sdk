@@ -5,6 +5,7 @@ Get the state for the given service, entity component and id.
 == Synopsis
 
 The `akka local service components entities get-state` command gets the state for the given ID of the entity.
+The output shows whether the entity is deleted.
 
 [source,shell]
 ----

@@ -93,10 +93,7 @@ jobs:
           restore-keys: maven-repo-
 
       - name: Set up JDK 21
-        # https://github.com/coursier/setup-action/releases
-        uses: coursier/setup-action@v3.0.0
-        with:
-          jvm: temurin:1.21
+        uses: ./.github/actions/setup-jdk
 
       - name: Update SDK version
         id: update_sdk_version

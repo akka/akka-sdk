@@ -287,11 +287,13 @@ public abstract class KeyValueEntity<S> {
       OnSuccessBuilder<S> updateStateWithMetadata(S newState, Metadata metadata);
 
       /**
-       * Change the replication filter for this entity updating the state.
+       * Change the replication filter for this entity without updating the state.
        *
        * <p>State is by default replicated to all regions that have been enabled for the service.
        * This method allows you to control which regions participate in the replication for this
        * specific entity instance. This is useful for regulatory reasons or as cost optimization.
+       *
+       * <p>The change keeps the TTL of the entity. The command fails when the entity is deleted.
        *
        * <p>The replication filter can only be updated from the primary region of the entity, or the
        * entity will become the primary if using the request-region primary selection strategy. The
@@ -435,8 +437,12 @@ public abstract class KeyValueEntity<S> {
        * <p>As soon as a new update is done, the TTL is no longer applied. To keep the TTL in effect
        * after subsequent updates, each update will have to be marked with {@code expireAfter}.
        *
+       * <p>The effect must update the state.
+       *
        * @param ttl the duration from the time of this write after which the entity will be deleted
        * @return an effect builder for chaining additional operations
+       * @throws IllegalStateException if the effect does not update the state, for example with
+       *     {@code deleteEntity}
        */
       OnSuccessBuilder<S> expireAfter(Duration ttl);
     }

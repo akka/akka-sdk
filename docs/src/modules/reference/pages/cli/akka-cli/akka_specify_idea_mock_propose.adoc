@@ -1,0 +1,55 @@
+= akka specify idea mock propose
+
+Record the next version of the idea's mock of a screen, waiting on a person.
+
+== Synopsis
+
+[Incubating] Record the next version of the idea's mock of SCREEN, a screen id of lower-case letters, digits and "-".
+--change says what it does: new adds a screen the project does not have, changes redraws one it has, and removes takes one away.
+--file is the mock, one self-contained HTML file in the project;
+a removal has none.
+A copy of the file is kept in the idea's record, so the version a person accepts is the one that ships.
+A new screen names --title and --used-by;
+left out, they are the previous version's, else the project's.
+
+[source,shell]
+----
+akka specify idea mock propose IDEA SCREEN [flags]
+----
+
+== Options
+
+[source,text]
+----
+      --about string     what the mock is, in a sentence
+      --change string    new, changes or removes (required)
+      --dir string       project directory (default: current)
+      --file string      the mock, one HTML file in the project
+  -h, --help             help for propose
+      --title string     the screen's name
+      --used-by string   who uses the screen
+----
+
+== Options inherited from parent commands
+
+[source,text]
+----
+      --cache-file string   location of cache file (default "~/.akka/cache.yaml")
+      --config string       location of config file (default "~/.akka/config.yaml")
+      --context string      configuration context to use
+      --disable-prompt      Disable all interactive prompts when running akka commands. If input is required, defaults will be used, or an error will be raised.
+                            This is equivalent to setting the environment variable AKKA_DISABLE_PROMPTS to true.
+  -o, --output string       set output format to one of [text,json,json-compact,go-template=] (default "text")
+      --page-mode string    the mode for paging, either paged, buffered or auto. (default "auto")
+  -q, --quiet               set quiet output (helpful when used as part of a script)
+      --timeout duration    client command timeout (default 10s)
+      --use-grpc-web        use grpc-web when talking to Akka APIs. This is useful when behind corporate firewalls that decrypt traffic but don't support HTTP/2.
+      --verbose             set verbose output
+----
+
+== SEE ALSO
+
+* link:akka_specify_idea_mock.html[akka specify idea mock]	 - Propose, list, accept and send back an idea's mocks: the screens it adds, changes or removes.
+
+[discrete]
+

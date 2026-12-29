@@ -12,7 +12,10 @@ import akka.javasdk.CommandException;
 import akka.javasdk.DependencyProvider;
 import akka.javasdk.agent.Agent;
 import akka.javasdk.agent.AgentRegistry;
+import akka.javasdk.agent.Decision;
 import akka.javasdk.agent.Guardrail;
+import akka.javasdk.agent.Guardrail.PriorDecision;
+import akka.javasdk.agent.Guardrail.PriorDecision.Boundary;
 import akka.javasdk.agent.MessageContent;
 import akka.javasdk.agent.ToolCallGuardrail;
 import akka.javasdk.ledger.ToolCall;
@@ -28,6 +31,7 @@ import akkajavasdk.components.mcp.TestMcpEndpoint;
 import akkajavasdk.protocol.SerializationTestProtos.SimpleMessage;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -81,12 +85,15 @@ public class AgentIntegrationTest extends TestKitSupport {
         .withModelProvider(ModelCallJailbreakTestAgent.class, testModelProvider)
         .withModelProvider(ModelCallJailbreakReportOnlyTestAgent.class, testModelProvider)
         .withModelProvider(NonBlockingGuardrailsTestAgent.class, testModelProvider)
+        .withModelProvider(PriorDecisionsTestAgent.class, testModelProvider)
         .withModelProvider(MixedGuardrailsTestAgent.class, testModelProvider)
         .withModelProvider(ToolCallGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(McpToolCallGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(McpToolCallAllowedTestAgent.class, testModelProvider)
         .withModelProvider(McpToolCallNoInterceptorTestAgent.class, testModelProvider)
         .withModelProvider(ThrowingGuardrailTestAgent.class, testModelProvider)
+        .withModelProvider(CauselessFailGuardrailTestAgent.class, testModelProvider)
+        .withModelProvider(BaseTypeThrowingGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(ReportOnlyThrowingGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(FailOpenThrowingGuardrailTestAgent.class, testModelProvider)
         .withModelProvider(FailOpenDenyingGuardrailTestAgent.class, testModelProvider)
@@ -730,8 +737,9 @@ public class AgentIntegrationTest extends TestKitSupport {
             .invoke("hello");
 
     // then
-    // the GuardrailException still reaches onFailure even for an AgentResponseGuardrail
+    // the GuardrailDeniedException still reaches onFailure even for an AgentResponseGuardrail
     assertThat(result.response()).contains("blocked by test model guard");
+    assertThat(result.cause()).isEqualTo("null");
   }
 
   @Test
@@ -933,6 +941,70 @@ public class AgentIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void shouldPassPriorDecisionsToEachGuardrail() {
+    // given
+    testModelProvider
+        .whenMessage(s -> s.equals("what day is it?"))
+        .reply(new ToolInvocationRequest("PriorDecisionsTestAgent_getDateOfToday", ""));
+    testModelProvider
+        .whenToolResult(result -> result.content().equals("2025-01-01"))
+        .thenReply(result -> new AiResponse("Today is " + result.content()));
+
+    // when
+    var sessionId = newSessionId();
+    var result =
+        componentClient
+            .forAgent()
+            .inSession(sessionId)
+            .method(PriorDecisionsTestAgent::ask)
+            .invoke("what day is it?");
+
+    // then
+    assertThat(result.response()).isEqualTo("Today is 2025-01-01");
+
+    var evaluations = PriorDecisionsRecorder.evaluationsBySession.get(sessionId);
+    assertThat(evaluations)
+        .extracting(PriorDecisionsRecorder.Evaluation::boundary)
+        .containsExactly(
+            Boundary.BEFORE_MODEL_CALL,
+            Boundary.BEFORE_TOOL_CALL,
+            Boundary.BEFORE_MODEL_CALL,
+            Boundary.BEFORE_AGENT_RESPONSE);
+
+    var toolCallId = evaluations.get(1).toolCallId().orElseThrow();
+    assertThat(toolCallId).isNotBlank();
+
+    var modelDecision =
+        new PriorDecision(
+            "prior-model",
+            "PROMPT_INJECTION",
+            Boundary.BEFORE_MODEL_CALL,
+            new Decision.Allow(),
+            false,
+            Optional.empty());
+    var toolDecision =
+        new PriorDecision(
+            "prior-tool",
+            "TOOL_POLICY",
+            Boundary.BEFORE_TOOL_CALL,
+            new Decision.Allow(),
+            false,
+            Optional.of(
+                new PriorDecision.ToolCall(
+                    toolCallId,
+                    "PriorDecisionsTestAgent_getDateOfToday",
+                    new ToolCallGuardrail.ToolOrigin.FunctionTool())));
+
+    assertThat(evaluations)
+        .extracting(PriorDecisionsRecorder.Evaluation::priorDecisions)
+        .containsExactly(
+            List.of(),
+            List.of(modelDecision),
+            List.of(modelDecision, toolDecision),
+            List.of(modelDecision, toolDecision, modelDecision));
+  }
+
+  @Test
   public void shouldExposeThinkingAndAttributesToResponseGuardrail() {
     // given
     testModelProvider
@@ -1029,6 +1101,41 @@ public class AgentIntegrationTest extends TestKitSupport {
     assertThat(result.response()).contains("thrown by test response guard");
     assertThat(result.cause())
         .isEqualTo("java.lang.IllegalStateException: thrown by test response guard");
+  }
+
+  @Test
+  public void shouldFailInteractionWhenResponseGuardrailFailsWithoutCause() {
+    // given
+    testModelProvider.whenMessage(s -> s.equals("hello")).reply("anything");
+
+    // when
+    var result =
+        componentClient
+            .forAgent()
+            .inSession(newSessionId())
+            .method(CauselessFailGuardrailTestAgent::ask)
+            .invoke("hello");
+
+    // then
+    assertThat(result.response()).contains("failed without cause by test guard");
+    assertThat(result.cause()).isEqualTo("null");
+  }
+
+  @Test
+  public void shouldMatchBaseTypeWhenResponseGuardrailThrows() {
+    // given
+    testModelProvider.whenMessage(s -> s.equals("hello")).reply("anything");
+
+    // when
+    var result =
+        componentClient
+            .forAgent()
+            .inSession(newSessionId())
+            .method(BaseTypeThrowingGuardrailTestAgent::ask)
+            .invoke("hello");
+
+    // then
+    assertThat(result.response()).contains("thrown by base type test guard");
   }
 
   @Test
@@ -1177,7 +1284,7 @@ public class AgentIntegrationTest extends TestKitSupport {
             .invoke("hello");
 
     // then
-    // the guardrail's Decision.Deny reason surfaces through the GuardrailException
+    // the guardrail's Decision.Deny reason surfaces through the GuardrailDeniedException
     assertThat(result.response()).contains("blocked by classifier: toxic");
   }
 

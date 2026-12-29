@@ -30,6 +30,10 @@ It takes up to 100 IDs, comma-separated or repeated, and no other filter;
 --limit, --offset and --order still apply.
 A start of an ID that names more than one run, or one shorter than 4 characters, refuses the whole list.
 
+--lineage lists the runs that share one run's root run: the run at the top of its chain of branches and warm starts.
+It takes one run, by ID or the start of one, and combines with every other filter but --run-id.
+A run lists in a lineage once the trainer has recorded its root, after its first update.
+
 --search matches the start of a run's ID or of its configuration name, in any case.
 Runs are listed newest first, or oldest first with --order oldest.
 The list is paged: --limit sets the page size and --offset where it starts.
@@ -64,6 +68,9 @@ akka optimize training runs list [flags]
   # List the runs over one base model
   akka optimize training runs list --base-model Qwen/Qwen3-0.6B
 
+  # List every run in the same lineage as one run
+  akka optimize training runs list --lineage 3f9c2a
+
   # Find the runs whose configuration name starts with "router"
   akka optimize training runs list --search router
 
@@ -88,6 +95,7 @@ akka optimize training runs list [flags]
       --finished-before string   List only the runs that finished before a time, or a duration back from now such as 36h
   -h, --help                     help for list
       --limit int                Number of entries on the page to print, at most 100. With --offset alone, the page holds 50
+      --lineage string           List the runs that share this run's root run, through branches and warm starts, by ID or the start of one
       --method strings           List only the runs trained with these methods, comma-separated, such as sft,grpo
       --offset int               Index of the first entry to return. With --offset or --limit, the list prints that one page
       --order string             newest (the default) or oldest

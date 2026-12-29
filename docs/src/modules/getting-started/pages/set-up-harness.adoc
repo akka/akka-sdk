@@ -35,7 +35,7 @@ Not every AI coding harness has a first-class Akka install. The matrix below gro
 | GitHub Copilot (VS Code)               | CLI init            | `akka specify init --agent vscode-copilot`
 | GitHub Copilot in Visual Studio 2022   | CLI init            | `akka specify init --agent vs-copilot`
 | GitHub Copilot coding agent            | CLI init + off-workspace MCP | `akka specify init --agent copilot-agent` (registers MCP in repo/org settings on github.com)
-| Antigravity (`agy`)                    | Plugin              | `agy plugin install https://github.com/akka/ai-marketplace`
+| Antigravity (`agy`)                    | Plugin              | `agy plugin install https://github.com/akka/ai-marketplace/tree/stable`
 | Roo Code                               | CLI init            | `akka specify init --agent roo`
 | Trae                                   | CLI init            | `akka specify init --agent trae`
 | Factory Droid                          | CLI init            | `akka specify init --agent factory`

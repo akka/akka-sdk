@@ -38,6 +38,11 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       page
     }
 
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] = unexpected
+
     override def getInteraction(interactionId: String): Future[SpiLedger.InteractionRecord] = unexpected
     override def getEvaluation(evaluationId: String): Future[SpiLedger.EvaluationRecord] = unexpected
     override def getClassification(classificationId: String): Future[SpiLedger.ClassificationRecord] = unexpected
@@ -180,6 +185,12 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
 
     override def getFlowRecords(flowId: String, fromPosition: Long, limit: Int): Future[SpiLedger.FlowPage] =
       Future.successful(new SpiLedger.FlowPage(Seq.empty, fromPosition, hasMore = false))
+
+    override def getExternalIdRecords(
+        externalId: String,
+        from: Option[Instant],
+        limit: Int): Future[Seq[SpiLedger.FlowRecord]] =
+      Future.successful(Seq.empty)
   }
 
   "Mapping an interaction record" should {
@@ -388,6 +399,33 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
       record.timestamp() shouldEqual Instant.EPOCH
     }
 
+    "carry the name of a remote MCP server of the configuration in the tool origin" in {
+      val record = LedgerClientImpl.toGuardrailDecisionRecord(
+        spiGuardrailDecisionRecord(
+          controlId = Some("GR-1"),
+          toolCall = Some(
+            new SpiLedger.GuardrailToolCall(
+              toolCallId = Some("call-1"),
+              toolName = "RefundTools_refund",
+              origin = new SpiLedger.ToolOrigin.RemoteMcp("https://mcp.example.com", Some("refunds"))))))
+
+      record.toolCall().get().origin() shouldEqual
+      new GuardrailDecisionRecord.ToolOrigin.RemoteMcp("https://mcp.example.com", Optional.of("refunds"))
+    }
+
+    "carry the agent and the skill of a remote A2A agent as the tool origin" in {
+      val record = LedgerClientImpl.toGuardrailDecisionRecord(
+        spiGuardrailDecisionRecord(
+          controlId = None,
+          toolCall = Some(
+            new SpiLedger.GuardrailToolCall(
+              toolCallId = Some("call-1"),
+              toolName = "claims__lookup",
+              origin = new SpiLedger.ToolOrigin.RemoteA2a("claims", "lookup")))))
+
+      record.toolCall().get().origin() shouldEqual new GuardrailDecisionRecord.ToolOrigin.RemoteA2a("claims", "lookup")
+    }
+
     "carry empty optionals when the guardrail decided on no tool call and declares no control id" in {
       val record =
         LedgerClientImpl.toGuardrailDecisionRecord(spiGuardrailDecisionRecord(controlId = None, toolCall = None))
@@ -454,6 +492,45 @@ class LedgerClientImplSpec extends AnyWordSpec with Matchers {
         new ActivityRecord.Event.HandoffStarted("task-6", "specialist-agent"),
         new ActivityRecord.Event.HandoffReceived("task-7", "triage-agent", "triage-1"),
         new ActivityRecord.Event.Other("worker_task_received"))
+    }
+  }
+
+  "Reading the records of an external id" should {
+
+    "map each kind to the public records, in order, and ask for a limit of 100 without a from time" in {
+      val interaction = spiInteractionRecord()
+      val activity = spiActivityRecord(new SpiLedger.ActivityEvent.TaskAssigned("task-1"))
+      val decision = spiGuardrailDecisionRecord(controlId = None, toolCall = None)
+      val classification = new SpiLedger.ClassificationRecord(
+        classificationId = "classification-1",
+        classifierComponentId = "sentiment-classifier",
+        label = Some("positive"),
+        score = Some(0.9),
+        confidence = Some(0.8),
+        attributes = Map.empty,
+        flowId = Some("flow-1"),
+        evaluationId = None,
+        timestamp = Instant.EPOCH)
+      val reads = mutable.ArrayBuffer.empty[(String, Option[Instant], Int)]
+      val spiClient = new EmptySpiLedgerClient {
+        override def getExternalIdRecords(
+            externalId: String,
+            from: Option[Instant],
+            limit: Int): Future[Seq[SpiLedger.FlowRecord]] = {
+          reads += ((externalId, from, limit))
+          Future.successful(Seq(classification, decision, activity, interaction))
+        }
+      }
+      val client = new LedgerClientImpl(spiClient, ExecutionContext.parasitic)
+
+      val expected = Seq(
+        LedgerClientImpl.toClassificationRecord(classification),
+        LedgerClientImpl.toGuardrailDecisionRecord(decision),
+        LedgerClientImpl.toActivityRecord(activity),
+        LedgerClientImpl.toInteractionRecord(interaction))
+      client.getExternalIdRecords("call-1").asScala.toSeq shouldEqual expected
+      client.getExternalIdRecordsAsync("call-2").toCompletableFuture.get().asScala.toSeq shouldEqual expected
+      reads.toSeq shouldEqual Seq(("call-1", None, 100), ("call-2", None, 100))
     }
   }
 

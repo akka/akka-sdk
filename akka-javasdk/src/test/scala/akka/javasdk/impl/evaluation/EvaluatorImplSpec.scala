@@ -163,5 +163,5 @@ class EvaluatorImplSpec extends AnyWordSpec with Matchers {
   private def trigger = new SpiEvaluator.Trigger(
     "evaluation-1",
     SpiEvaluator.TriggerSource.OnInteraction,
-    new SpiEvaluator.Interaction("interaction-1", "my-agent", None))
+    new SpiEvaluator.Interaction("interaction-1", "my-agent", None, None))
 }

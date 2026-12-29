@@ -19,7 +19,7 @@ public sealed interface Subject {
    * @throws IllegalStateException if this subject is not an interaction
    * @deprecated Switch over the subject and read {@link Interaction#interactionId()} instead.
    */
-  @Deprecated(since = "3.8.0")
+  @Deprecated(since = "3.7.4")
   default String interactionId() {
     throw new IllegalStateException("Subject [" + this + "] is not an interaction");
   }
@@ -31,7 +31,7 @@ public sealed interface Subject {
    * @throws IllegalStateException if this subject is not an interaction
    * @deprecated Switch over the subject and read {@link Interaction#agentComponentId()} instead.
    */
-  @Deprecated(since = "3.8.0")
+  @Deprecated(since = "3.7.4")
   default String agentComponentId() {
     throw new IllegalStateException("Subject [" + this + "] is not an interaction");
   }

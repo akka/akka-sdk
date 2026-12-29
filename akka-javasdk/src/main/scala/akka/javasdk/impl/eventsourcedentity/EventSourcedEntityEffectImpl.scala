@@ -37,6 +37,8 @@ private[javasdk] object EventSourcedEntityEffectImpl {
       deleteEntity: Boolean = false)
       extends PrimaryEffectImpl
   case object NoPrimaryEffect extends PrimaryEffectImpl
+
+  private val ExpireAfterWithDeleteMessage = "expireAfter cannot be combined with deleteEntity in the same effect"
 }
 
 // Note: Effect and ReadOnlyEffect both implemented here, so not possible to identify at runtime, but all we need
@@ -107,6 +109,9 @@ private[javasdk] class EventSourcedEntityEffectImpl[S, E]
   }
 
   override def deleteEntity(): EventSourcedEntityEffectImpl[S, E] = {
+    // expireAfter can come before deleteEntity, so both methods check the combination.
+    if (_ttl.isDefined)
+      throw new IllegalStateException(ExpireAfterWithDeleteMessage)
     _primaryEffect = _primaryEffect match {
       case NoPrimaryEffect                       => EmitEvents[E](Vector.empty, deleteEntity = true)
       case emitEvents: EmitEvents[_]             => emitEvents.copy(deleteEntity = true)
@@ -146,6 +151,17 @@ private[javasdk] class EventSourcedEntityEffectImpl[S, E]
   }
 
   override def expireAfter(duration: Duration): OnSuccessBuilder[S] = {
+    // OnSuccessBuilder cannot add events, so the events are final here. A later deleteEntity checks the TTL itself.
+    // The runtime sets no deadline for a write without events or for a write that deletes the entity.
+    val (hasEvents, deletes) = _primaryEffect match {
+      case EmitEvents(events, deleteEntity)             => (events.nonEmpty, deleteEntity)
+      case EmitEventsWithMetadata(events, deleteEntity) => (events.nonEmpty, deleteEntity)
+      case NoPrimaryEffect                              => (false, false)
+    }
+    if (deletes)
+      throw new IllegalStateException(ExpireAfterWithDeleteMessage)
+    if (!hasEvents)
+      throw new IllegalStateException("expireAfter requires at least one persisted event in the same effect")
     _ttl = Some(duration)
     this
   }
