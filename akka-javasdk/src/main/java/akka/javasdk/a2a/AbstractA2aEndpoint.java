@@ -53,8 +53,8 @@ public abstract class AbstractA2aEndpoint {
   }
 
   /**
-   * Always available from {@link #onMessage}, {@link #getTask} and {@link #taskUpdates}, not
-   * available from the constructor.
+   * Always available from {@link #onMessage}, {@link #getTask}, {@link #taskUpdates} and {@link
+   * #cancelTask}, not available from the constructor.
    */
   protected final A2aRequestContext requestContext() {
     if (context == null) {
@@ -82,7 +82,7 @@ public abstract class AbstractA2aEndpoint {
    * <p>Any caller that the ACL allows can ask for any task id. Compare {@code
    * requestContext().callerId()} with the owner of the task, and return empty for another caller.
    * An empty {@code callerId()} must never match an owner. This check also covers {@link
-   * #taskUpdates} and messages with a task id.
+   * #taskUpdates}, {@link #cancelTask} and messages with a task id.
    *
    * <p>Throwing an exception gives the caller an internal error without details.
    */
@@ -114,5 +114,19 @@ public abstract class AbstractA2aEndpoint {
    */
   public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
     throw new UnsupportedOperationException("The endpoint does not stream the updates of a task.");
+  }
+
+  /**
+   * Cancel a task and return the task after the cancel. The returned task must have the given id.
+   * Empty when the task cannot be canceled. Override this method and {@link #getTask} to support
+   * canceling.
+   *
+   * <p>The SDK calls this method only after {@link #getTask} returned the task to the same caller,
+   * and only for a task that is not in a terminal state.
+   *
+   * <p>Throwing an exception gives the caller an internal error without details.
+   */
+  public Optional<A2aTask> cancelTask(String taskId) {
+    throw new UnsupportedOperationException("The endpoint does not cancel tasks.");
   }
 }

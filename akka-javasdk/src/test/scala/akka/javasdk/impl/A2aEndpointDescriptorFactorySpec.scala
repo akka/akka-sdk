@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
 import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters._
 
@@ -27,6 +28,9 @@ import akka.javasdk.impl.a2a.TestA2aEndpoints
 import akka.runtime.sdk.spi.A2aEndpointConstructionContext
 import akka.runtime.sdk.spi.A2aEndpointDescriptor
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.AgentMessage
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.CancelTaskRequest
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.CancelTaskResponse
+import akka.runtime.sdk.spi.A2aEndpointDescriptor.CancelTaskResponse.Canceled
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.CurrentTask
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.DataContent
 import akka.runtime.sdk.spi.A2aEndpointDescriptor.Part
@@ -172,6 +176,22 @@ class A2aEndpointDescriptorFactorySpec
       .futureValue
     (events.asScala.toSeq, failure)
   }
+
+  private def cancelingDescriptor(
+      read: () => Optional[A2aTask],
+      cancel: () => Optional[A2aTask]): A2aEndpointDescriptor =
+    A2aEndpointDescriptorFactory(
+      classOf[TestA2aEndpoints.CancelingEndpoint],
+      (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+        new TestA2aEndpoints.CancelingEndpoint {
+          override def getTask(taskId: String): Optional[A2aTask] = read()
+          override def cancelTask(taskId: String): Optional[A2aTask] = cancel()
+        })
+
+  private def cancelTask(
+      descriptor: A2aEndpointDescriptor,
+      requestedBy: A2aEndpointConstructionContext = context()): Future[CancelTaskResponse] =
+    descriptor.instanceFactory(requestedBy).cancelTask(new CancelTaskRequest("t1", Map.empty))
 
   private def summary(event: TaskEvent): String = event match {
     case current: CurrentTask =>
@@ -944,6 +964,182 @@ class A2aEndpointDescriptorFactorySpec
       nullField(new A2aTaskUpdate.StatusUpdate(working, null)) shouldBe "metadata"
       nullField(A2aTaskUpdate.artifact(null)) shouldBe "artifact"
       nullField(new A2aTaskUpdate.ArtifactUpdate(artifact("a1", "one"), false, true, null)) shouldBe "metadata"
+    }
+  }
+
+  "A cancel of a task" should {
+
+    "not be supported when the endpoint does not override cancelTask" in {
+      val descriptor =
+        A2aEndpointDescriptorFactory[TestA2aEndpoints.TaskEndpoint](
+          classOf[TestA2aEndpoints.TaskEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            fail("no endpoint expected"))
+
+      cancelTask(descriptor).futureValue shouldBe CancelTaskResponse.NotSupported
+    }
+
+    "not find an unknown task" in {
+      val cancelCalled = new AtomicBoolean()
+      val descriptor = cancelingDescriptor(
+        () => Optional.empty(),
+        () => {
+          cancelCalled.set(true)
+          Optional.empty()
+        })
+
+      cancelTask(descriptor).futureValue shouldBe CancelTaskResponse.NotFound
+      cancelCalled.get() shouldBe false
+    }
+
+    "be guarded by the check of the owner in getTask" in {
+      val cancelCalled = new AtomicBoolean()
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.CancelingEndpoint],
+        (_: A2aEndpointConstructionContext, call: A2aEndpointDescriptorFactory.CallContext) => {
+          val endpoint = new TestA2aEndpoints.CancelingEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] =
+              if (requestContext().callerId() == Optional.of("jwt:my-issuer:alice"))
+                Optional.of(task(status(A2aTask.State.WORKING, "started")))
+              else Optional.empty()
+
+            override def cancelTask(taskId: String): Optional[A2aTask] = {
+              cancelCalled.set(true)
+              Optional.of(task(status(A2aTask.State.CANCELED, "canceled", 1)))
+            }
+          }
+          endpoint._internalSetRequestContext(new TestRequestContext(call))
+          endpoint
+        })
+      def cancelAs(subject: String): CancelTaskResponse =
+        cancelTask(descriptor, context(Some(claims(Map("iss" -> "my-issuer", "sub" -> subject))))).futureValue
+
+      cancelAs("bob") shouldBe CancelTaskResponse.NotFound
+      cancelCalled.get() shouldBe false
+
+      cancelAs("alice").asInstanceOf[Canceled].task.status.state shouldBe TaskState.Canceled
+      cancelCalled.get() shouldBe true
+    }
+
+    "not be possible for an ended task" in {
+      val endStates =
+        Seq(A2aTask.State.COMPLETED, A2aTask.State.FAILED, A2aTask.State.CANCELED, A2aTask.State.REJECTED)
+
+      endStates.foreach { state =>
+        withClue(s"$state: ") {
+          val cancelCalled = new AtomicBoolean()
+          val ended = task(status(state, "end"))
+          val descriptor = cancelingDescriptor(
+            () => Optional.of(ended),
+            () => {
+              cancelCalled.set(true)
+              Optional.of(ended)
+            })
+
+          cancelTask(descriptor).futureValue shouldBe CancelTaskResponse.NotCancelable
+          cancelCalled.get() shouldBe false
+        }
+      }
+    }
+
+    "not be possible when cancelTask returns empty" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val descriptor = cancelingDescriptor(() => Optional.of(working), () => Optional.empty())
+
+      cancelTask(descriptor).futureValue shouldBe CancelTaskResponse.NotCancelable
+    }
+
+    "convert the task that cancelTask returns" in {
+      val openStates =
+        Seq(A2aTask.State.SUBMITTED, A2aTask.State.WORKING, A2aTask.State.INPUT_REQUIRED, A2aTask.State.AUTH_REQUIRED)
+      val canceled = task(status(A2aTask.State.CANCELED, "canceled", 1), artifact("a1", "partial"))
+        .withMetadata(util.Map.of("k", "v"))
+
+      openStates.foreach { state =>
+        withClue(s"$state: ") {
+          val open = task(status(state, "open"))
+          val descriptor = cancelingDescriptor(() => Optional.of(open), () => Optional.of(canceled))
+
+          val result = cancelTask(descriptor).futureValue.asInstanceOf[Canceled].task
+          (result.id, result.contextId, result.metadata) shouldBe (("t1", "ctx-1", Map("k" -> "v")))
+          result.status.state shouldBe TaskState.Canceled
+          textOf(result.status.messageParts) shouldBe "canceled"
+          result.status.timestamp shouldBe StartedAt.plusSeconds(1)
+          textOf(result.artifacts.head.parts) shouldBe "partial"
+        }
+      }
+    }
+
+    "fail when cancelTask returns null" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val descriptor = cancelingDescriptor(() => Optional.of(working), () => null)
+
+      val failure = cancelTask(descriptor).failed.futureValue
+      failure shouldBe an[IllegalStateException]
+      failure.getMessage should include(classOf[TestA2aEndpoints.CancelingEndpoint].getName)
+      failure.getMessage should include("null from cancelTask")
+    }
+
+    "fail when cancelTask returns a task with another id" in {
+      val working = task(status(A2aTask.State.WORKING, "started"))
+      val descriptor = cancelingDescriptor(() => Optional.of(working), () => Optional.of(workingTask("t2", "ctx-1")))
+
+      val failure = cancelTask(descriptor).failed.futureValue
+      failure shouldBe an[IllegalStateException]
+      failure.getMessage should include(classOf[TestA2aEndpoints.CancelingEndpoint].getName)
+      failure.getMessage should include("from cancelTask")
+      failure.getMessage should include("[t1]")
+      failure.getMessage should include("[t2]")
+    }
+
+    "have a caller but no context id and no session id in cancelTask" in {
+      val descriptor = A2aEndpointDescriptorFactory(
+        classOf[TestA2aEndpoints.CancelingEndpoint],
+        (_: A2aEndpointConstructionContext, call: A2aEndpointDescriptorFactory.CallContext) => {
+          val endpoint = new TestA2aEndpoints.CancelingEndpoint {
+            override def getTask(taskId: String): Optional[A2aTask] =
+              Optional.of(task(status(A2aTask.State.WORKING, "started")))
+
+            override def cancelTask(taskId: String): Optional[A2aTask] = {
+              requestContext().callerId() shouldBe Optional.of("service:billing")
+              intercept[IllegalStateException](requestContext().contextId())
+              intercept[IllegalStateException](requestContext().sessionId())
+              Optional.of(task(status(A2aTask.State.CANCELED, "canceled", 1)))
+            }
+          }
+          endpoint._internalSetRequestContext(new TestRequestContext(call))
+          endpoint
+        })
+
+      cancelTask(descriptor, context(service = Some("billing"))).futureValue shouldBe a[Canceled]
+    }
+
+    "run getTask and cancelTask with the telemetry context of the request" in {
+      val requestContext = Context.root().`with`(ContextKey.named[String]("request"), "r1")
+      val contexts = new ConcurrentLinkedQueue[(String, Context)]()
+      val descriptor = cancelingDescriptor(
+        () => {
+          contexts.add("getTask" -> Context.current())
+          Optional.of(task(status(A2aTask.State.WORKING, "started")))
+        },
+        () => {
+          contexts.add("cancelTask" -> Context.current())
+          Optional.of(task(status(A2aTask.State.CANCELED, "canceled", 1)))
+        })
+
+      cancelTask(descriptor, context(otelContext = requestContext)).futureValue shouldBe a[Canceled]
+      contexts.asScala.toSeq shouldBe Seq("getTask" -> requestContext, "cancelTask" -> requestContext)
+    }
+
+    "fail at startup for an endpoint that overrides cancelTask but not getTask" in {
+      val exception = intercept[ValidationException] {
+        A2aEndpointDescriptorFactory(
+          classOf[TestA2aEndpoints.CancelWithoutGetTaskEndpoint],
+          (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
+            new TestA2aEndpoints.CancelWithoutGetTaskEndpoint)
+      }
+      exception.getMessage should include(classOf[TestA2aEndpoints.CancelWithoutGetTaskEndpoint].getName)
+      exception.getMessage should include("overrides cancelTask but not getTask, it must override getTask too")
     }
   }
 }

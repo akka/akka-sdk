@@ -128,6 +128,40 @@ public class TestA2aEndpoints {
     }
   }
 
+  @A2aEndpoint(name = "Canceling", description = "Cancels tasks", version = "1.0.0")
+  public static class CancelingEndpoint extends AbstractA2aEndpoint {
+    @Override
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
+    }
+
+    @Override
+    public Optional<A2aTask> getTask(String taskId) {
+      return Optional.empty();
+    }
+
+    @Override
+    public Optional<A2aTask> cancelTask(String taskId) {
+      return Optional.empty();
+    }
+  }
+
+  @A2aEndpoint(
+      name = "Cancel without getTask",
+      description = "Overrides cancelTask but not getTask",
+      version = "1.0.0")
+  public static class CancelWithoutGetTaskEndpoint extends AbstractA2aEndpoint {
+    @Override
+    public A2aAgentMessage onMessage(A2aUserMessage message) {
+      return A2aAgentMessage.text("ok");
+    }
+
+    @Override
+    public Optional<A2aTask> cancelTask(String taskId) {
+      return Optional.empty();
+    }
+  }
+
   @A2aEndpoint(
       name = "Duplicate skills",
       description = "Has two skills with the same id",
