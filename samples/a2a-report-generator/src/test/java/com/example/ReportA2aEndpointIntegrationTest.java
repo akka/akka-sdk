@@ -10,10 +10,16 @@ import akka.javasdk.testkit.TestKit;
 import com.example.api.ReportA2aEndpoint;
 import com.example.application.ReportWorkflow;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
@@ -417,6 +423,44 @@ public class ReportA2aEndpointIntegrationTest extends ReportA2aIntegrationTestSu
   }
 
   @Test
+  public void followAWaitingTaskAfterTheAnswer() throws Exception {
+    var waiting = startWaitingTask("Long report: solar");
+    var taskId = waiting.get("id").asText();
+    var firstEvent = new CountDownLatch(1);
+
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var openStream = executor.submit(() -> subscribeToTask(taskId, firstEvent));
+      assertThat(firstEvent.await(30, TimeUnit.SECONDS)).isTrue();
+
+      var continued = post(replyRequest("SendMessage", taskId, "costs"))
+        .get("result")
+        .get("task");
+      assertThat(taskState(continued)).isEqualTo("TASK_STATE_WORKING");
+
+      var events = openStream.get(60, TimeUnit.SECONDS);
+      var task = events.getFirst().get("task");
+      assertThat(task.get("id").asText()).isEqualTo(taskId);
+      assertSameStatus(task, waiting);
+      assertThat(statusText(task)).isEqualTo(QUESTION);
+
+      var completed = events.getLast().get("statusUpdate");
+      assertThat(taskState(completed)).isEqualTo("TASK_STATE_COMPLETED");
+
+      var progress = events
+        .subList(1, events.size() - 2)
+        .stream()
+        .map(event -> event.get("statusUpdate"))
+        .toList();
+      assertThat(progress).isNotEmpty();
+      assertThat(progress).allSatisfy(
+        update -> assertThat(taskState(update)).isEqualTo("TASK_STATE_WORKING")
+      );
+      assertThat(statusText(progress.getFirst())).isEqualTo("Finished part 4 of 10.");
+      assertThat(statusText(progress.getLast())).isEqualTo("Finished part 10 of 10.");
+    }
+  }
+
+  @Test
   public void keepWaitingAfterAnAnswerWithoutText() throws Exception {
     var waiting = startWaitingTask("Long report: solar");
     var taskId = waiting.get("id").asText();
@@ -555,6 +599,34 @@ public class ReportA2aEndpointIntegrationTest extends ReportA2aIntegrationTestSu
     assertThat(taskState(task)).isEqualTo("TASK_STATE_INPUT_REQUIRED");
 
     return task;
+  }
+
+  /** The events of the task, after the stream closed. The first one releases the latch. */
+  private List<JsonNode> subscribeToTask(String taskId, CountDownLatch firstEvent)
+    throws Exception {
+    var uri = "http://" + testKit.getHost() + ":" + testKit.getPort() + "/a2a/report";
+    var request = HttpRequest.newBuilder(URI.create(uri))
+      .version(HttpClient.Version.HTTP_1_1)
+      .header("A2A-Version", "1.0")
+      .header("Authorization", bearerTokenOf("alice"))
+      .header("Content-Type", "application/json")
+      .POST(HttpRequest.BodyPublishers.ofString(taskRequest("SubscribeToTask", taskId)))
+      .build();
+
+    try (var client = HttpClient.newHttpClient()) {
+      var lines = client.send(request, HttpResponse.BodyHandlers.ofLines()).body().iterator();
+      var events = new ArrayList<JsonNode>();
+
+      while (lines.hasNext()) {
+        var line = lines.next();
+        if (line.startsWith("data:")) {
+          events.add(mapper.readTree(line.substring("data:".length())).get("result"));
+          firstEvent.countDown();
+        }
+      }
+
+      return events;
+    }
   }
 
   /** Waits until the working task has a new progress message. */
