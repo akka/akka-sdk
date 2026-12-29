@@ -41,7 +41,7 @@ A2A has no way for a caller to choose a skill. The endpoint gets all messages an
 
 `A2aUserMessage` is the message from the caller. It has the id of the message, the context id, an optional task id, the parts, the metadata, the reference task ids, and the extensions. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
 
-`message.referenceTaskIds()` has the ids of other tasks that the message refers to, for example an earlier task whose result the agent needs. The list is empty when the caller sends none. The runtime does not check that the tasks exist or that the caller may see them. The endpoint must check that the caller owns a referenced task before it uses the task. See xref:#task-owner[Checking the owner of a task].
+`message.referenceTaskIds()` has the ids of other tasks that the message refers to, for example an earlier task whose result the agent needs. The list is empty when the caller sends none. The runtime does not check that the tasks exist or that the caller may see them. The endpoint must check that the caller owns a referenced task before it uses the task. For example, call `getTask` with the id in `onMessage`. The runtime does not call it for referenced tasks. See xref:#task-owner[Checking the owner of a task].
 
 `message.extensions()` has the URIs of the protocol extensions that the message uses. The list is empty when the caller sends none.
 
@@ -91,7 +91,7 @@ An exception from `getTask` gives the caller an internal error without details.
 
 === Continuing a task
 
-A caller continues a task when it sends a message with the id of the task. In `onMessage`, `message.taskId()` has this id. It is empty for a message that does not refer to a task. Check `message.taskId()` before you start a new task in `onMessage`, as `ReportA2aEndpoint` in xref:#_tasks[Tasks] does.
+A caller continues a task when it sends a message with the id of the task. In `onMessage`, `message.taskId()` has this id. It is empty for a message that does not continue a task. Check `message.taskId()` before you start a new task in `onMessage`, as `ReportA2aEndpoint` in xref:#_tasks[Tasks] does.
 
 For a message with a task id, the runtime calls `getTask` before `onMessage`. It then checks for these cases, in this order. In each case, the caller gets a JSON-RPC error and the runtime does not call `onMessage`:
 

@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  *     generates one for the first message, and sends it to the caller with an {@link
  *     A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link A2aTask#contextId()}.
  * @param taskId the id of the task that the message continues, empty for a message that does not
- *     refer to a task
+ *     continue a task
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  * @param referenceTaskIds the ids of other tasks that the message refers to, empty when the caller
  *     sends none. The runtime does not check that the tasks exist or that the caller may see them.
