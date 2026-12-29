@@ -28,7 +28,7 @@ object Dependencies {
   val JacksonDatabindVersion = JacksonVersion
   val JacksonAnnotationsVersion = "2.22"
   val Langchain4jVersion = "1.25.0"
-  val LogbackVersion = "1.6.8"
+  val LogbackVersion = "1.6.10"
   val LogbackContribVersion = "0.1.5"
   val JUnitJupiterVersion = "6.1.3"
   val OpenTelemetryVersion = "1.69.1"
