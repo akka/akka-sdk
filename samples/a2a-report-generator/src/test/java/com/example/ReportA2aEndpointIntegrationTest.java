@@ -81,6 +81,7 @@ public class ReportA2aEndpointIntegrationTest extends ReportA2aIntegrationTestSu
 
       assertThat(task.get("id").asText()).isEqualTo(taskId);
       assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
+      assertThat(statusText(task)).isNotEqualTo("Continuing the report with your input.");
     }
   }
 
@@ -425,6 +426,25 @@ public class ReportA2aEndpointIntegrationTest extends ReportA2aIntegrationTestSu
     assertThat(task.get("id").asText()).isEqualTo(taskId);
     assertSameStatus(task, waiting);
     assertSameStatus(getTask(taskId).get("result"), waiting);
+  }
+
+  @Test
+  public void keepTheFirstAnswerAfterASecondAnswer() throws Exception {
+    var taskId = startWaitingTask("Long report: solar").get("id").asText();
+
+    var continued = post(replyRequest("SendMessage", taskId, "costs"))
+      .get("result")
+      .get("task");
+    assertThat(taskState(continued)).isEqualTo("TASK_STATE_WORKING");
+
+    var events = stream(replyRequest("SendStreamingMessage", taskId, "risks"));
+    assertThat(events.getFirst().get("task").get("id").asText()).isEqualTo(taskId);
+    assertThat(taskState(events.getLast().get("statusUpdate"))).isEqualTo(
+      "TASK_STATE_COMPLETED"
+    );
+
+    var completed = getTask(taskId).get("result");
+    assertThat(artifactText(completed)).startsWith("Report: solar\nFocus: costs\n");
   }
 
   @Test
