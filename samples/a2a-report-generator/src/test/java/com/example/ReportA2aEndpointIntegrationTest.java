@@ -17,6 +17,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.awaitility.Awaitility;
@@ -246,6 +247,79 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void cancelARunningTask() throws Exception {
+    var started = sendMessage("solar").get("result").get("task");
+    var taskId = started.get("id").asText();
+
+    var canceled = post(taskRequest("CancelTask", taskId)).get("result");
+
+    assertThat(canceled.get("id").asText()).isEqualTo(taskId);
+    assertThat(taskState(canceled)).isEqualTo("TASK_STATE_CANCELED");
+    assertThat(canceled.get("status").has("message")).isFalse();
+    assertThat(statusTimestamp(canceled)).isAfter(statusTimestamp(started));
+
+    assertThat(getTask(taskId).get("result")).isEqualTo(canceled);
+  }
+
+  @Test
+  public void endAnOpenStreamWhenTheTaskIsCanceled() throws Exception {
+    var taskId = startTaskAs("alice");
+
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var openStream = executor.submit(() -> stream(taskRequest("SubscribeToTask", taskId)));
+      awaitProgress(taskId);
+      awaitProgress(taskId);
+
+      var canceled = post(taskRequest("CancelTask", taskId)).get("result");
+      assertThat(taskState(canceled)).isEqualTo("TASK_STATE_CANCELED");
+
+      var events = openStream.get(30, TimeUnit.SECONDS);
+      assertThat(taskState(events.getFirst().get("task"))).isEqualTo("TASK_STATE_WORKING");
+      assertThat(events).hasSizeGreaterThan(2);
+
+      var lastUpdate = events.getLast().get("statusUpdate");
+      assertThat(lastUpdate.get("taskId").asText()).isEqualTo(taskId);
+      assertThat(lastUpdate.get("status")).isEqualTo(canceled.get("status"));
+    }
+  }
+
+  @Test
+  public void rejectCancelOfACompletedTask() throws Exception {
+    var events = stream(messageRequest("SendStreamingMessage", "solar"));
+    var taskId = events.getFirst().get("task").get("id").asText();
+
+    var response = post(taskRequest("CancelTask", taskId));
+
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32002);
+    assertThat(taskState(getTask(taskId).get("result"))).isEqualTo("TASK_STATE_COMPLETED");
+  }
+
+  @Test
+  public void rejectCancelOfACanceledTask() throws Exception {
+    var taskId = startTaskAs("alice");
+    var canceled = post(taskRequest("CancelTask", taskId)).get("result");
+
+    var response = post(taskRequest("CancelTask", taskId));
+
+    assertThat(response.get("error").get("code").asInt()).isEqualTo(-32002);
+    assertThat(getTask(taskId).get("result")).isEqualTo(canceled);
+  }
+
+  @Test
+  public void rejectCancelByAnotherCaller() throws Exception {
+    var taskId = startTaskAs("alice");
+    var unknownTaskId = UUID.randomUUID().toString();
+
+    var error = post(taskRequest("CancelTask", taskId), bearerTokenOf("bob")).get("error");
+    assertThat(error.get("code").asInt()).isEqualTo(-32001);
+
+    var unknownTask = post(taskRequest("CancelTask", unknownTaskId), bearerTokenOf("bob"));
+    assertThat(error).isEqualTo(unknownTask.get("error"));
+
+    awaitProgress(taskId);
+  }
+
+  @Test
   public void rejectCallsWithoutAToken() {
     var card = httpClient.GET(CARD_PATH).invoke();
     assertThat(card.status()).isEqualTo(StatusCodes.BAD_REQUEST);
@@ -319,6 +393,20 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
 
   private JsonNode getTask(String taskId) throws Exception {
     return post(taskRequest("GetTask", taskId));
+  }
+
+  /** Waits until the working task has a new progress message. */
+  private void awaitProgress(String taskId) throws Exception {
+    var current = statusText(getTask(taskId).get("result"));
+
+    Awaitility.await()
+      .atMost(10, TimeUnit.SECONDS)
+      .untilAsserted(() -> {
+        var task = getTask(taskId).get("result");
+
+        assertThat(taskState(task)).isEqualTo("TASK_STATE_WORKING");
+        assertThat(statusText(task)).isNotEqualTo(current);
+      });
   }
 
   private static String messageRequest(String method, String text) {
