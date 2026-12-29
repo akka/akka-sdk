@@ -47,6 +47,26 @@ A test class that does not register a mock for a remote agent uses the configura
 
 The handler can run concurrently, so state that it shares with the test must be thread-safe. Drive the model with a `TestModelProvider` and a `ToolInvocationRequest` for `claims__lookup-claim`, as for any other tool.
 
+[#mocking_mcp_servers]
+== Mocking a remote MCP server
+
+To test an agent that uses xref:sdk:agents/extending.adoc#mcp_tools[tools of a remote MCP server] by name, register a `MockMcpServer` in the testkit settings. The testkit serves the tools of the mock and answers calls to them. It also sets the configuration for the server name, so `RemoteMcpTools.named("tools")` in the agent reaches the mock without other configuration.
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/test/java/com/example/application/RemoteMcpNamedServerAgentIntegrationTest.java[RemoteMcpNamedServerAgentIntegrationTest.java]
+----
+include::example$doc-snippets/src/test/java/com/example/application/RemoteMcpNamedServerAgentIntegrationTest.java[tag=mock-mcp-server]
+----
+<1> Register the mock in the testkit settings.
+<2> The name of the server, as in `RemoteMcpTools.named`. For this name, the testkit replaces the URL and the authentication that the configuration of your service has.
+<3> The tool name, as the model sees it.
+<4> The JSON schema of the arguments. A real model needs it to know which arguments to send. Leave it out for a tool without parameters, or when a `TestModelProvider` drives the model.
+<5> The handler maps the arguments of the call, as a JSON object, to the text of the result. If the handler throws, the agent gets an error result.
+
+The mock replaces only a server that the agent uses by name. It does not replace a server of `RemoteMcpTools.fromServer` or `RemoteMcpTools.fromService`.
+
+The handler can run concurrently, so state that it shares with the test must be thread-safe. Drive the model with a `TestModelProvider` and a `ToolInvocationRequest` for `search`, as for any other tool.
+
 == Mocked model in a deployed service
 
 In some scenarios it can be useful to run the service deployed but without interacting with an actual agent. For example,

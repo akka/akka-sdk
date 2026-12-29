@@ -4,21 +4,14 @@
 
 package akka.javasdk.testkit.impl
 
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.nio.charset.StandardCharsets
-import java.util.concurrent.Executors
-
 import scala.jdk.CollectionConverters._
 import scala.util.control.NonFatal
 
 import akka.annotation.InternalApi
 import akka.javasdk.testkit.MockA2aAgent
 import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
 
@@ -28,9 +21,7 @@ import com.typesafe.config.ConfigFactory
  * Serves the agent card and the JSON-RPC endpoint of mocked remote A2A agents on a local port.
  */
 @InternalApi
-final class MockedA2aAgentsServer private (server: HttpServer, agents: Seq[MockA2aAgent]) {
-  private val mapper = new ObjectMapper()
-  private val port = server.getAddress.getPort
+final class MockedA2aAgentsServer private (agents: Seq[MockA2aAgent]) extends LocalMockServer {
   private def baseUrl(name: String) = s"http://localhost:$port/$name"
 
   /**
@@ -51,28 +42,12 @@ final class MockedA2aAgentsServer private (server: HttpServer, agents: Seq[MockA
         .asJava)
   }
 
-  private def start(): Unit = {
-    agents.foreach { agent =>
-      server.createContext(s"/${agent.name}/card", exchange => handle(exchange)(reply(exchange, 200, card(agent))))
-      server.createContext(s"/${agent.name}/rpc", exchange => handle(exchange)(rpc(exchange, agent)))
+  override protected def routes: Seq[(String, HttpExchange => Unit)] =
+    agents.flatMap { agent =>
+      Seq[(String, HttpExchange => Unit)](
+        s"/${agent.name}/card" -> (exchange => reply(exchange, 200, card(agent))),
+        s"/${agent.name}/rpc" -> (exchange => rpc(exchange, agent)))
     }
-    server.setExecutor(Executors.newCachedThreadPool())
-    server.start()
-  }
-
-  def stop(): Unit = {
-    server.stop(0)
-    server.getExecutor match {
-      case e: java.util.concurrent.ExecutorService => e.shutdownNow()
-      case _                                       =>
-    }
-  }
-
-  private def handle(exchange: HttpExchange)(body: => Unit): Unit =
-    try body
-    catch {
-      case NonFatal(e) => reply(exchange, 500, mapper.createObjectNode().put("error", String.valueOf(e.getMessage)))
-    } finally exchange.close()
 
   private def card(agent: MockA2aAgent): ObjectNode = {
     val node = mapper.createObjectNode()
@@ -143,26 +118,10 @@ final class MockedA2aAgentsServer private (server: HttpServer, agents: Seq[MockA
       }
     reply(exchange, 200, response)
   }
-
-  private def reply(exchange: HttpExchange, status: Int, body: JsonNode): Unit = {
-    val bytes = mapper.writeValueAsString(body).getBytes(StandardCharsets.UTF_8)
-    exchange.getResponseHeaders.add("Content-Type", "application/json")
-    exchange.sendResponseHeaders(status, bytes.length.toLong)
-    exchange.getResponseBody.write(bytes)
-  }
 }
 
 @InternalApi
 object MockedA2aAgentsServer {
-  def start(agents: java.util.List[MockA2aAgent]): MockedA2aAgentsServer = {
-    val server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
-    val mocks = new MockedA2aAgentsServer(server, agents.asScala.toSeq)
-    try mocks.start()
-    catch {
-      case NonFatal(e) =>
-        mocks.stop()
-        throw e
-    }
-    mocks
-  }
+  def start(agents: java.util.List[MockA2aAgent]): MockedA2aAgentsServer =
+    new MockedA2aAgentsServer(agents.asScala.toSeq).serve()
 }

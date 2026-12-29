@@ -44,6 +44,7 @@ import akka.javasdk.testkit.EventingTestKit.IncomingMessages;
 import akka.javasdk.testkit.impl.MockedA2aAgentsServer;
 import akka.javasdk.testkit.impl.MockedGrpcServicesImpl;
 import akka.javasdk.testkit.impl.MockedHttpServicesImpl;
+import akka.javasdk.testkit.impl.MockedMcpServers;
 import akka.javasdk.testkit.impl.SseRouteTesterImpl;
 import akka.javasdk.testkit.impl.WebSocketRouteTesterImpl;
 import akka.javasdk.timer.TimerScheduler;
@@ -284,7 +285,8 @@ public class TestKit {
             Collections.emptyList(),
             false,
             Optional.empty(),
-            Collections.emptyList());
+            Collections.emptyList(),
+            List.of());
 
     /** The name of this service when deployed. */
     public final String serviceName;
@@ -345,6 +347,9 @@ public class TestKit {
     /** The mocked remote A2A agents, see {@link #withMockedA2aAgent(MockA2aAgent)}. */
     public final List<MockA2aAgent> a2aMocks;
 
+    /** The mocked remote MCP servers, see {@link #withMockedMcpServer(MockMcpServer)}. */
+    public final List<MockMcpServer> mcpMocks;
+
     public enum EventingSupport {
       /**
        * This is the default type used and allows the testing eventing integrations without an
@@ -383,7 +388,8 @@ public class TestKit {
         List<ObjectStorageBucketConfig> objectStorageBuckets,
         boolean ephemeralPort,
         Optional<DecisionModelProvider> decisionModelProvider,
-        List<MockA2aAgent> a2aMocks) {
+        List<MockA2aAgent> a2aMocks,
+        List<MockMcpServer> mcpMocks) {
       this.serviceName = serviceName;
       this.aclEnabled = aclEnabled;
       this.eventingSupport = eventingSupport;
@@ -400,6 +406,7 @@ public class TestKit {
       this.ephemeralPort = ephemeralPort;
       this.decisionModelProvider = decisionModelProvider;
       this.a2aMocks = a2aMocks;
+      this.mcpMocks = mcpMocks;
     }
 
     /**
@@ -428,7 +435,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -453,7 +461,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -478,7 +487,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -519,7 +529,8 @@ public class TestKit {
           objectStorageBuckets,
           true,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /** Mock the incoming messages flow from a KeyValueEntity. */
@@ -542,7 +553,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /** Mock the incoming events flow from an EventSourcedEntity. */
@@ -565,7 +577,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /** Mock the incoming state updates flow from a Workflow. */
@@ -587,7 +600,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -610,7 +624,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /** Mock the incoming events flow from a Topic. */
@@ -631,7 +646,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /** Mock the outgoing events flow for a Topic. */
@@ -652,7 +668,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -676,7 +693,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     public Settings withEventingSupport(EventingSupport eventingSupport) {
@@ -696,7 +714,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -720,7 +739,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -756,7 +776,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -800,7 +821,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -824,7 +846,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -849,7 +872,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -876,7 +900,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -903,7 +928,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -928,7 +954,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           Optional.of(decisionModelProvider),
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -959,6 +986,39 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
+          List.copyOf(newMocks),
+          mcpMocks);
+    }
+
+    /**
+     * Mock a remote MCP server. The testkit serves its tools and answers calls to them, and
+     * configures the server name so that {@code RemoteMcpTools.named(name)} reaches the mock. A
+     * later mock with the same name replaces the earlier one.
+     *
+     * @param mock The mocked remote server.
+     * @return The updated settings.
+     */
+    public Settings withMockedMcpServer(MockMcpServer mock) {
+      var newMocks = new ArrayList<>(mcpMocks);
+      newMocks.removeIf(existing -> existing.name().equals(mock.name()));
+      newMocks.add(mock);
+      return new Settings(
+          serviceName,
+          aclEnabled,
+          eventingSupport,
+          mockedEventing,
+          dependencyProvider,
+          dependencyOverrides,
+          additionalConfig,
+          disabledComponents,
+          overrideDisabledComponents,
+          modelProvidersByAgentId,
+          httpMocks,
+          grpcMocks,
+          objectStorageBuckets,
+          ephemeralPort,
+          decisionModelProvider,
+          a2aMocks,
           List.copyOf(newMocks));
     }
 
@@ -1002,7 +1062,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -1031,7 +1092,8 @@ public class TestKit {
           newBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     /**
@@ -1082,7 +1144,8 @@ public class TestKit {
           objectStorageBuckets,
           ephemeralPort,
           decisionModelProvider,
-          a2aMocks);
+          a2aMocks,
+          mcpMocks);
     }
 
     @Override
@@ -1147,6 +1210,7 @@ public class TestKit {
   private MockedHttpServicesImpl mockedHttpServices;
   private MockedGrpcServicesImpl mockedGrpcServices;
   private MockedA2aAgentsServer a2aMockServer;
+  private MockedMcpServers mcpMockServer;
   private HttpClient selfHttpClient;
   private TimerScheduler timerScheduler;
   private Optional<DependencyProvider> dependencyProvider;
@@ -1190,16 +1254,17 @@ public class TestKit {
     if (!settings.a2aMocks.isEmpty()) {
       a2aMockServer = MockedA2aAgentsServer.start(settings.a2aMocks);
     }
-    // The mock replaces the credentials of the service for the same agent. withAdditionalConfig
-    // wins.
-    var config =
-        a2aMockServer == null
-            ? settings.additionalConfig
-            : settings.additionalConfig.withFallback(a2aMockServer.config());
+    if (!settings.mcpMocks.isEmpty()) {
+      mcpMockServer = MockedMcpServers.start(settings.mcpMocks);
+    }
+    // A mock replaces the credentials of the service for the same name. withAdditionalConfig wins.
+    var config = settings.additionalConfig;
+    if (a2aMockServer != null) config = config.withFallback(a2aMockServer.config());
+    if (mcpMockServer != null) config = config.withFallback(mcpMockServer.config());
     try {
       startRuntime(config);
     } catch (RuntimeException e) {
-      stopA2aMocks();
+      stopRemoteMocks();
       throw e;
     }
     started = true;
@@ -1960,15 +2025,19 @@ public class TestKit {
       throw new IllegalStateException(
           "TestKit runtime failed to terminate. Port [" + port + "]", e);
     } finally {
-      stopA2aMocks();
+      stopRemoteMocks();
       started = false;
     }
   }
 
-  private void stopA2aMocks() {
+  private void stopRemoteMocks() {
     if (a2aMockServer != null) {
       a2aMockServer.stop();
       a2aMockServer = null;
+    }
+    if (mcpMockServer != null) {
+      mcpMockServer.stop();
+      mcpMockServer = null;
     }
   }
 

@@ -1,0 +1,52 @@
+/*
+ * Copyright (C) 2021-2026 Lightbend Inc. <https://www.lightbend.com>
+ */
+
+package akka.javasdk.testkit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+
+public class MockMcpServerTest {
+
+  @Test
+  public void shouldKeepTheLastMockOfAName() {
+    var first = MockMcpServer.named("weather").withTool("a", "A", arguments -> "first");
+    var other = MockMcpServer.named("maps").withTool("b", "B", arguments -> "other");
+    var second = MockMcpServer.named("weather").withTool("a", "A", arguments -> "second");
+
+    var settings =
+        TestKit.Settings.DEFAULT
+            .withMockedMcpServer(first)
+            .withMockedMcpServer(other)
+            .withMockedMcpServer(second);
+
+    assertThat(settings.mcpMocks).containsExactly(other, second);
+  }
+
+  @Test
+  public void shouldKeepTheLastToolOfAName() {
+    var mock =
+        MockMcpServer.named("weather")
+            .withTool("forecast", "old", arguments -> "old")
+            .withTool("forecast", "new", arguments -> "new");
+
+    assertThat(mock.tools())
+        .singleElement()
+        .extracting(MockMcpServer.Tool::description)
+        .isEqualTo("new");
+  }
+
+  @Test
+  public void shouldRejectAnInputSchemaThatIsNotAnObjectSchema() {
+    var mock = MockMcpServer.named("weather");
+
+    for (var schema : new String[] {"not json", "{\"type\":\"string\"}", ""}) {
+      assertThatThrownBy(() -> mock.withTool("forecast", "Forecast", schema, arguments -> ""))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("inputSchema");
+    }
+  }
+}
