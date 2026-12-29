@@ -5,10 +5,10 @@
 package akka.javasdk.testkit;
 
 import akka.annotation.InternalApi;
+import akka.javasdk.JsonSupport;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,10 +28,12 @@ import java.util.function.Function;
  *
  * <p>A tool handler receives the arguments of the call as a JSON object and returns the result. A
  * {@code String} is the text of the result, any other object is serialized to JSON, with the
- * serialization of {@link akka.javasdk.JsonSupport}. When the handler throws or returns {@code
- * null}, the mock returns an error result with the message of the exception. The mock does not
- * check the arguments against the input schema of the tool. Handlers can run concurrently, so state
- * that they share with the test must be thread-safe.
+ * serialization of {@link akka.javasdk.JsonSupport}. When the handler throws, the mock returns an
+ * error result with the message of the exception. A handler that returns {@code null} or a {@code
+ * CompletionStage} also gives an error result. An assertion that fails in a handler does not fail
+ * the test, so assert on the arguments in the test method. The mock does not check the arguments
+ * against the input schema of the tool. Handlers can run concurrently, so state that they share
+ * with the test must be thread-safe.
  */
 public final class MockMcpServer {
 
@@ -98,7 +100,7 @@ public final class MockMcpServer {
     if (inputSchema == null) throw new IllegalArgumentException(message);
     try {
       JsonNode schema =
-          new ObjectMapper()
+          JsonSupport.getObjectMapper()
               .reader()
               .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
               .readTree(inputSchema);

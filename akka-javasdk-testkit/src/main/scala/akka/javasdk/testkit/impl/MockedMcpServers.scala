@@ -4,6 +4,8 @@
 
 package akka.javasdk.testkit.impl
 
+import java.util.concurrent.CompletionStage
+
 import scala.jdk.CollectionConverters._
 import scala.util.control.NonFatal
 
@@ -15,6 +17,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import com.sun.net.httpserver.HttpExchange
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
+import org.slf4j.LoggerFactory
 
 /**
  * INTERNAL API
@@ -23,6 +26,7 @@ import com.typesafe.config.ConfigFactory
  */
 @InternalApi
 final class MockedMcpServers private (mocks: Seq[MockMcpServer]) extends LocalMockServer {
+  private val log = LoggerFactory.getLogger(classOf[MockedMcpServers])
 
   /**
    * Application configuration that points each server name at its mock. It replaces the credentials that the service
@@ -93,7 +97,10 @@ final class MockedMcpServers private (mocks: Seq[MockMcpServer]) extends LocalMo
 
   private def resultText(tool: MockMcpServer.Tool, arguments: String): String =
     (tool.handler.apply(arguments): Any) match {
-      case null         => throw new IllegalStateException(s"The handler of the tool [${tool.name}] returned null")
+      case null => throw new IllegalStateException(s"The handler of the tool [${tool.name}] returned null")
+      case _: CompletionStage[_] =>
+        throw new IllegalStateException(
+          s"The handler of the tool [${tool.name}] returned a CompletionStage, return the result itself")
       case text: String => text
       case other        => JsonSupport.encodeToString(other)
     }
@@ -103,7 +110,9 @@ final class MockedMcpServers private (mocks: Seq[MockMcpServer]) extends LocalMo
     val (text, isError) =
       try (resultText(tool, mapper.writeValueAsString(arguments)), false)
       catch {
-        case NonFatal(e) => (Option(e.getMessage).getOrElse(e.toString), true)
+        case NonFatal(e) =>
+          log.warn("The handler of the tool [{}] of the mock server failed", tool.name, e)
+          (Option(e.getMessage).getOrElse(e.toString), true)
       }
     val content = result.putArray("content").addObject()
     content.put("type", "text")

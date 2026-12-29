@@ -1,0 +1,121 @@
+/*
+ * Copyright (C) 2021-2026 Lightbend Inc. <https://www.lightbend.com>
+ */
+
+package akka.javasdk.testkit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import akka.javasdk.JsonSupport;
+import akka.javasdk.testkit.impl.MockedMcpServers;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+public class MockedMcpServersTest {
+
+  private static final HttpClient client = HttpClient.newHttpClient();
+  private static MockedMcpServers servers;
+  private static URI uri;
+
+  @BeforeAll
+  public static void start() {
+    servers =
+        MockedMcpServers.start(
+            List.of(
+                MockMcpServer.named("weather")
+                    .withTool("echo", null, arguments -> arguments)
+                    .withTool("nothing", "Returns null", arguments -> null)
+                    .withTool(
+                        "later",
+                        "Returns a future",
+                        arguments -> CompletableFuture.completedFuture("late"))
+                    .withTool(
+                        "failing",
+                        "Fails without a message",
+                        arguments -> {
+                          throw new UnsupportedOperationException();
+                        })));
+    uri =
+        URI.create(servers.config().getString("akka.javasdk.agent.mcp-client.servers.weather.url"));
+  }
+
+  @AfterAll
+  public static void stop() {
+    servers.stop();
+  }
+
+  @Test
+  public void shouldAcceptANotificationWithoutAResponse() throws Exception {
+    var response = post("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+
+    assertThat(response.statusCode()).isEqualTo(202);
+    assertThat(response.body()).isEmpty();
+  }
+
+  @Test
+  public void shouldNotAllowGet() throws Exception {
+    var response =
+        client.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString());
+
+    assertThat(response.statusCode()).isEqualTo(405);
+  }
+
+  @Test
+  public void shouldListAToolWithoutADescription() throws Exception {
+    var tool = request("tools/list", "{}").path("result").path("tools").get(0);
+
+    assertThat(tool.path("description").asText()).isEmpty();
+  }
+
+  @Test
+  public void shouldPassAnEmptyObjectWhenTheCallHasNoArguments() throws Exception {
+    var result = call("echo");
+
+    assertThat(result.path("content").get(0).path("text").asText()).isEqualTo("{}");
+    assertThat(result.path("isError").asBoolean()).isFalse();
+  }
+
+  @Test
+  public void shouldReturnAnErrorResultForAResultThatIsNotAllowed() throws Exception {
+    assertError("nothing", "returned null");
+    assertError("later", "returned a CompletionStage");
+    assertError("failing", "UnsupportedOperationException");
+  }
+
+  @Test
+  public void shouldRejectAnUnknownTool() throws Exception {
+    var error = request("tools/call", "{\"name\":\"other\"}").path("error");
+
+    assertThat(error.path("code").asInt()).isEqualTo(-32602);
+  }
+
+  private void assertError(String tool, String text) throws Exception {
+    var result = call(tool);
+    assertThat(result.path("isError").asBoolean()).isTrue();
+    assertThat(result.path("content").get(0).path("text").asText()).contains(text);
+  }
+
+  private JsonNode call(String tool) throws Exception {
+    return request("tools/call", "{\"name\":\"" + tool + "\"}").path("result");
+  }
+
+  private JsonNode request(String method, String params) throws Exception {
+    var body =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}";
+    return JsonSupport.getObjectMapper().readTree(post(body).body());
+  }
+
+  private HttpResponse<String> post(String body) throws IOException, InterruptedException {
+    var request = HttpRequest.newBuilder(uri).POST(HttpRequest.BodyPublishers.ofString(body));
+    return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+  }
+}

@@ -1264,7 +1264,7 @@ public class TestKit {
       if (a2aMockServer != null) config = config.withFallback(a2aMockServer.config());
       if (mcpMockServer != null) config = config.withFallback(mcpMockServer.config());
       startRuntime(config);
-    } catch (RuntimeException e) {
+    } catch (Exception e) {
       stopRemoteMocks();
       throw e;
     }
