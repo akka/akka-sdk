@@ -162,9 +162,9 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   @Override
   public Optional<A2aTask> cancelTask(String taskId) { // <1>
     try {
-      componentClient.forWorkflow(taskId).method(ReportWorkflow::cancel).invoke();
+      var state = componentClient.forWorkflow(taskId).method(ReportWorkflow::cancel).invoke();
 
-      return getTask(taskId); // <2>
+      return Optional.of(toTask(taskId, state)); // <2>
     } catch (CommandException e) {
       return Optional.empty(); // <3>
     }

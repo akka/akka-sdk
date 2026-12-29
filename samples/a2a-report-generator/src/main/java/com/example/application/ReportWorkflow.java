@@ -123,7 +123,7 @@ public class ReportWorkflow extends Workflow<ReportState> {
   // end::publish[]
 
   // tag::cancel[]
-  public Effect<Done> cancel() {
+  public Effect<ReportState> cancel() {
     if (currentState() == null) {
       return effects().error("report not started");
     }
@@ -132,10 +132,12 @@ public class ReportWorkflow extends Workflow<ReportState> {
       return effects().error("report already ended"); // <1>
     }
 
+    var canceled = currentState().canceled(Instant.now());
+
     return effects()
-      .updateState(currentState().canceled(Instant.now())) // <2>
+      .updateState(canceled) // <2>
       .transitionTo(ReportWorkflow::publishCanceledStep)
-      .thenReply(done());
+      .thenReply(canceled);
   }
 
   @StepName("publish-canceled")
