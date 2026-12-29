@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import akka.http.javadsl.model.ContentTypes;
 import akka.http.javadsl.model.StatusCodes;
 import akka.javasdk.http.StrictResponse;
+import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
 import akka.util.ByteString;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,6 +27,16 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   private static final String CARD_PATH = "/a2a/report/.well-known/agent-card.json";
 
   private static final ObjectMapper mapper = new ObjectMapper();
+
+  @Override
+  protected TestKit.Settings testKitSettings() {
+    return TestKit.Settings.DEFAULT.withAdditionalConfig(
+      """
+      report.total-updates = 10
+      report.update-delay = 1s
+      """
+    );
+  }
 
   @Test
   public void serveAgentCard() throws Exception {
