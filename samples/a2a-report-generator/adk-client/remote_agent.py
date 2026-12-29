@@ -21,7 +21,9 @@ def event_text(event: Event) -> str:
 
 
 async def run(topic: str, card_url: str, token: str) -> int:
-    http_client = httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"})
+    http_client = httpx.AsyncClient(
+        headers={"Authorization": f"Bearer {token}"}, timeout=600
+    )
     agent = RemoteA2aAgent(
         name="report_generator",
         agent_card=card_url,
