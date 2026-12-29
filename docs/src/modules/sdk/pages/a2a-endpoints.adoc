@@ -6,7 +6,7 @@ image:ROOT:endpoint.png[Endpoint,width=100,float=left] An A2A endpoint makes you
 
 An A2A endpoint is a class that you write. It receives the messages for the agent and translates between A2A messages and your components. Akka does not expose components to A2A callers directly.
 
-Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. An endpoint can also stream the updates of a task. The endpoint does not support push notifications, canceling a task, listing tasks, messages to an existing task, or task history. The runtime rejects some messages with a task id and gives the others to the endpoint as new messages. See xref:sdk:a2a-endpoints.adoc#_messages_with_a_task_id[Messages with a task id]. `A2aUserMessage` does not have the task id.
+Akka serves the protocol. The service supports version 1.0 of the protocol with the JSON-RPC binding. A request for another version gets the JSON-RPC error `VersionNotSupportedError`. The endpoint answers a message with a message or with a task. The caller reads the current state of a task with `GetTask`. An endpoint can also stream the updates of a task. The endpoint does not support push notifications, canceling a task, listing tasks, or task history.
 
 == A2A endpoint class
 
@@ -39,7 +39,7 @@ A2A has no way for a caller to choose a skill. The endpoint gets all messages an
 
 === Messages
 
-`A2aUserMessage` is the message from the caller. It has the id of the message, the context id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
+`A2aUserMessage` is the message from the caller. It has the id of the message, the context id, an optional task id, the parts, and the metadata. A part has content of one kind: text, a JSON value, a file given by URL, or a file given by its content. A part can also have a media type, a file name, and metadata. `message.text()` joins the text parts.
 
 `A2aAgentMessage` is the message from the agent that answers the caller. It has the parts and the metadata of the answer. `A2aAgentMessage.text` and `A2aAgentMessage.data` create a message with one part. `A2aPart` has methods to create parts of each kind.
 
@@ -54,13 +54,14 @@ A task is work that continues after the endpoint answers the message. To start a
 ----
 include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=on-message]
 ----
-<1> The endpoint can also answer a message with an `A2aAgentMessage`.
-<2> The caller reads the task with this id.
-<3> A working task. Its status has the message "Started the report." The endpoint uses the same `toTask` method in `getTask`.
+<1> A message with a task id refers to a report that the endpoint already started. The endpoint does not start a second report. See xref:#_continuing_a_task[Continuing a task].
+<2> The endpoint can also answer a message with an `A2aAgentMessage`.
+<3> The caller reads the task with this id.
+<4> A working task. Its status has the message "Started the report." The endpoint uses the same `toTask` method in `getTask`.
 
 The endpoint sends the task to the caller as you return it. It does not wait for the task to finish. The caller polls the task until it ends, or follows the updates of the task on a stream.
 
-`A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state, the parts of an optional message, and the time the task got the status. A caller cannot continue a task in the state `INPUT_REQUIRED` or `AUTH_REQUIRED` with a message. The endpoint handles the reply as a new message, so `onMessage` can start a second task. An artifact is an output of the task. It has an id, an optional name, and parts.
+`A2aTask` has the task id, the context id, the status, the artifacts, and the metadata. The status has a state, the parts of an optional message, and the time the task got the status. A caller can continue a task with a message, for example to answer a task in the state `INPUT_REQUIRED`. See xref:#_continuing_a_task[Continuing a task]. An artifact is an output of the task. It has an id, an optional name, and parts.
 
 === Reading a task
 
@@ -78,21 +79,23 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 
 `getTask` receives only the task id. `contextId()` and `sessionId()` of `requestContext()` throw an `IllegalStateException` in `getTask`. Store the context id with the task, because the returned task needs it.
 
-Any caller that the ACL allows can read a task by its id. Use task ids that are hard to guess, for example random UUIDs.
+Any caller that the ACL allows can read a task by its id, and can send a message to a task by its id. Use task ids that are hard to guess, for example random UUIDs.
 
 An exception from `getTask` gives the caller an internal error without details.
 
-=== Messages with a task id
+=== Continuing a task
 
-When a message has a task id, the runtime calls `getTask` before `onMessage`. It makes these checks in this order:
+A caller continues a task when it sends a message with the id of the task. In `onMessage`, `message.taskId()` has this id. It is empty for a message that does not refer to a task. Check `message.taskId()` before you start a new task in `onMessage`, as `ReportA2aEndpoint` in xref:#_tasks[Tasks] does.
 
-. If `getTask` returns an empty result, the caller gets the JSON-RPC error `TaskNotFoundError`.
-. If the message has a context id that does not match the context id of the task, the caller gets the JSON-RPC error `Invalid params` (code `-32602`).
-. If the task is in a terminal state, the caller gets the JSON-RPC error `UnsupportedOperationError`.
+For a message with a task id, the runtime calls `getTask` before `onMessage`. It then checks for these cases, in this order. In each case, the caller gets a JSON-RPC error and the runtime does not call `onMessage`:
 
-If all checks pass, `onMessage` receives the message as a new message, with the context id of the task.
+. `getTask` returns an empty result. The error is `TaskNotFoundError` (`-32001`). An endpoint that does not override `getTask` gives this error for `SendMessage` with a task id. `SendStreamingMessage` gives `UnsupportedOperationError` (`-32004`) instead.
+. The message has a context id that differs from the context id of the task. The error is `Invalid params` (`-32602`).
+. The task is in a terminal state, for example `COMPLETED`. The error is `UnsupportedOperationError` (`-32004`).
 
-An endpoint that does not override `getTask` rejects all messages with a task id, because the default implementation returns an empty result.
+The caller can send the task id without a context id. `message.contextId()` then has the context id of the task.
+
+The task can still end after the check and before `onMessage`. Handle a message for an ended task in `onMessage`, for example by returning the task in its current state.
 
 === Streaming task updates
 
@@ -154,7 +157,7 @@ A caller groups the messages of a conversation with a context id. The caller cho
 
 `requestContext()` has these values:
 
-* `contextId()` is the context id of the message. For the first message of a conversation, the runtime generates one and sends it to the caller in the reply.
+* `contextId()` is the context id of the message. For the first message of a conversation, the runtime generates one and sends it to the caller in the reply. A message with a task id has the context id of the task.
 * `callerId()` is the identity of the caller. It is empty for an anonymous caller. Otherwise it has one of these values:
 ** `jwt:<iss>:<sub>` when the request has a JWT with a `sub` claim. `iss` is the `iss` claim, empty if the token has none. Both parts have `%`, `:` and the NUL character percent-encoded, so `:` only separates the parts. A JWT takes precedence over the calling service.
 ** `service:<name>` for a call from another service, with the name percent-encoded in the same way.

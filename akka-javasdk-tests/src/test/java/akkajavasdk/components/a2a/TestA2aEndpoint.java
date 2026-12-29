@@ -48,9 +48,14 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
 
   private static final Map<String, A2aTask> tasks = new ConcurrentHashMap<>();
   private static final Map<String, A2aTask> streamedTasks = new ConcurrentHashMap<>();
+  private static final Map<String, A2aTask> questionTasks = new ConcurrentHashMap<>();
 
   @Override
   public A2aResponse onMessage(A2aUserMessage message) {
+    if (message.taskId().isPresent()) {
+      return completeQuestionTask(message.taskId().get(), message);
+    }
+
     if (message.text().equals("fail")) {
       throw new IllegalStateException("the endpoint failed");
     }
@@ -64,6 +69,12 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
     if (message.text().equals("streamed task")) {
       var task = startedTask(message.contextId());
       streamedTasks.put(task.taskId(), task);
+      return task;
+    }
+
+    if (message.text().equals("question task")) {
+      var task = questionTask(message.contextId());
+      questionTasks.put(task.taskId(), task);
       return task;
     }
 
@@ -102,6 +113,10 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
       return Optional.of(streamedTasks.get(taskId));
     }
 
+    if (questionTasks.containsKey(taskId)) {
+      return Optional.of(questionTasks.get(taskId));
+    }
+
     return Optional.ofNullable(tasks.get(taskId))
         .map(
             task ->
@@ -131,6 +146,33 @@ public class TestA2aEndpoint extends AbstractA2aEndpoint {
         contextId,
         new A2aTask.Status(
             A2aTask.State.WORKING, List.of(A2aPart.text("working on it")), STARTED_AT));
+  }
+
+  private static A2aTask questionTask(String contextId) {
+    return A2aTask.of(
+        UUID.randomUUID().toString(),
+        contextId,
+        new A2aTask.Status(
+            A2aTask.State.INPUT_REQUIRED, List.of(A2aPart.text("which color?")), STARTED_AT));
+  }
+
+  private A2aTask completeQuestionTask(String taskId, A2aUserMessage reply) {
+    var text =
+        "reply="
+            + reply.text()
+            + "|message context="
+            + reply.contextId()
+            + "|request context="
+            + requestContext().contextId();
+    var artifact = new A2aTask.Artifact("a1", Optional.empty(), List.of(A2aPart.text(text)));
+
+    var question = questionTasks.get(taskId);
+    var completed =
+        A2aTask.of(taskId, question.contextId(), completedStatus())
+            .withArtifacts(List.of(artifact));
+
+    questionTasks.put(taskId, completed);
+    return completed;
   }
 
   private static A2aTask.Status completedStatus() {

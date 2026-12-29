@@ -49,20 +49,24 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   // tag::on-message[]
   @Override
   public A2aResponse onMessage(A2aUserMessage message) {
+    if (message.taskId().isPresent()) {
+      return A2aAgentMessage.text("The report is already running."); // <1>
+    }
+
     var topic = message.text();
 
     if (topic.isBlank()) {
-      return A2aAgentMessage.text("Send the topic of the report."); // <1>
+      return A2aAgentMessage.text("Send the topic of the report."); // <2>
     }
 
-    var taskId = UUID.randomUUID().toString(); // <2>
+    var taskId = UUID.randomUUID().toString(); // <3>
     var startedAt = Instant.now();
     componentClient
       .forWorkflow(taskId)
       .method(ReportWorkflow::start)
       .invoke(new ReportWorkflow.StartReport(topic, message.contextId(), startedAt));
 
-    return toTask(taskId, ReportState.started(topic, message.contextId(), startedAt)); // <3>
+    return toTask(taskId, ReportState.started(topic, message.contextId(), startedAt)); // <4>
   }
 
   // end::on-message[]

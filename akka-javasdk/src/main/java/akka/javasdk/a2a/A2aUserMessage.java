@@ -6,6 +6,8 @@ package akka.javasdk.a2a;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -13,13 +15,27 @@ import java.util.stream.Collectors;
  *
  * @param messageId set by the caller
  * @param contextId the context id of the conversation. The caller sets it to group the messages of
- *     a conversation. The runtime generates one for the first message, and sends it to the caller
- *     with an {@link A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link
- *     A2aTask#contextId()}.
+ *     a conversation. For a message with a task id, this is the context id of the task. The runtime
+ *     generates one for the first message, and sends it to the caller with an {@link
+ *     A2aAgentMessage}. With an {@link A2aTask}, the runtime sends {@link A2aTask#contextId()}.
+ * @param taskId the id of the task that the message continues, empty for a message that does not
+ *     refer to a task
  * @param metadata plain JSON values: strings, numbers, booleans, null, and maps and lists of those
  */
 public record A2aUserMessage(
-    String messageId, String contextId, List<A2aPart> parts, Map<String, Object> metadata) {
+    String messageId,
+    String contextId,
+    Optional<String> taskId,
+    List<A2aPart> parts,
+    Map<String, Object> metadata) {
+
+  public A2aUserMessage {
+    Objects.requireNonNull(messageId, "messageId");
+    Objects.requireNonNull(contextId, "contextId");
+    Objects.requireNonNull(taskId, "taskId");
+    Objects.requireNonNull(parts, "parts");
+    Objects.requireNonNull(metadata, "metadata");
+  }
 
   /**
    * @return The text of all text parts, joined with new lines. Empty if the message has no text

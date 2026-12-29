@@ -46,6 +46,18 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void answerMessageForARunningTaskWithAMessage() throws Exception {
+    var started = sendMessage("solar").get("result").get("task");
+    var taskId = started.get("id").asText();
+
+    for (var text : List.of("wind", " ")) {
+      var response = replyToTask(taskId, text);
+
+      assertThat(messageText(response)).isEqualTo("The report is already running.");
+    }
+  }
+
+  @Test
   public void generateContextIdForFirstMessage() throws Exception {
     var task = sendMessage("solar").get("result").get("task");
 
@@ -157,6 +169,26 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
 
   private JsonNode sendMessage(String text) throws Exception {
     return post(messageRequest("SendMessage", text));
+  }
+
+  private JsonNode replyToTask(String taskId, String text) throws Exception {
+    return post(
+      """
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "SendMessage",
+        "params": {
+          "message": {
+            "messageId": "m2",
+            "taskId": "%s",
+            "role": "ROLE_USER",
+            "parts": [{ "text": "%s" }]
+          }
+        }
+      }
+      """.formatted(taskId, text)
+    );
   }
 
   private JsonNode getTask(String taskId) throws Exception {
