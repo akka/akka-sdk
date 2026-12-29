@@ -92,6 +92,21 @@ public class MockedMcpServersTest {
   }
 
   @Test
+  public void shouldAnswerWithTheProtocolVersionOfTheClient() throws Exception {
+    var result = request("initialize", "{\"protocolVersion\":\"2025-06-18\"}").path("result");
+
+    assertThat(result.path("protocolVersion").asText()).isEqualTo("2025-06-18");
+    assertThat(result.path("serverInfo").path("name").asText()).isEqualTo("weather");
+  }
+
+  @Test
+  public void shouldRejectAnUnknownMethod() throws Exception {
+    var error = request("resources/list", "{}").path("error");
+
+    assertThat(error.path("code").asInt()).isEqualTo(-32601);
+  }
+
+  @Test
   public void shouldRejectAnUnknownTool() throws Exception {
     var error = request("tools/call", "{\"name\":\"other\"}").path("error");
 

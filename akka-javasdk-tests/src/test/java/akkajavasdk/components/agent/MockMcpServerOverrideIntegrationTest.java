@@ -22,11 +22,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 public class MockMcpServerOverrideIntegrationTest extends TestKitSupport {
 
   private static final AtomicInteger calls = new AtomicInteger();
+  private static final TestModelProvider model = new TestModelProvider();
 
   @Override
   protected TestKit.Settings testKitSettings() {
+    // the request only fails if the agent does not reach the mock
+    model.fixedResponse("ok");
     return TestKit.Settings.DEFAULT
-        .withModelProvider(RemoteMcpNamedTestAgent.class, new TestModelProvider())
+        .withModelProvider(RemoteMcpNamedTestAgent.class, model)
         .withMockedMcpServer(
             MockMcpServer.named("weather")
                 .withTool("forecast", "Forecast", arguments -> "" + calls.incrementAndGet()))
