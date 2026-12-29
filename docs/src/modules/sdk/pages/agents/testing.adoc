@@ -50,7 +50,7 @@ The handler can run concurrently, so state that it shares with the test must be 
 [#mocking_mcp_servers]
 == Mocking a remote MCP server
 
-To test an agent that uses xref:sdk:agents/extending.adoc#mcp_tools[tools of a remote MCP server] by name, register a `MockMcpServer` in the testkit settings. The testkit serves the tools of the mock and answers calls to them. It also sets the configuration for the server name, so `RemoteMcpTools.named("tools")` in the agent reaches the mock without other configuration.
+To test an agent that uses xref:sdk:agents/extending.adoc#mcp_tools[tools of a remote MCP server], register a `MockMcpServer` in the testkit settings. The testkit serves the tools of the mock, answers calls to them, and makes the agent reach the mock without other configuration.
 
 [source,java,indent=0]
 .{sample-base-url}/doc-snippets/src/test/java/com/example/application/RemoteMcpNamedServerAgentIntegrationTest.java[RemoteMcpNamedServerAgentIntegrationTest.java]
@@ -63,9 +63,25 @@ include::example$doc-snippets/src/test/java/com/example/application/RemoteMcpNam
 <4> The JSON schema of the arguments. A real model needs it to know which arguments to send. Leave it out for a tool without parameters, or when a `TestModelProvider` drives the model.
 <5> The handler maps the arguments of the call, as a JSON object, to the result. A `String` is the text of the result. The testkit serializes any other object, such as a record, to JSON with `JsonSupport`. The agent gets an error result if the handler throws, returns `null`, returns a `CompletionStage` or a `Future`, or returns an object that `JsonSupport` cannot serialize, such as a protobuf message.
 
-The mock replaces only a server that the agent uses by name. It does not replace a server of `RemoteMcpTools.fromServer` or `RemoteMcpTools.fromService`.
+Create the mock for the way the agent refers to the server:
 
-A test class that does not register a mock for a server uses the configuration of the service. If its `url` comes from an environment variable that is not set, an autonomous agent that uses the server stops the testkit from starting, also in a test of another component. Register a mock for the server, or set the variable in the test configuration.
+[cols="1,1"]
+|===
+| Agent | Mock
+
+| `RemoteMcpTools.named("tools")`
+| `MockMcpServer.named("tools")`
+
+| `RemoteMcpTools.fromService("weather-service")`
+| `MockMcpServer.forService("weather-service")`
+
+| `RemoteMcpTools.fromServer("https://weather.example.com/mcp")`
+| `MockMcpServer.forServer("https://weather.example.com/mcp")`
+|===
+
+For `forService` and `forServer`, the whole URL must match, but the case of letters does not matter. A mocked service does not check the xref:sdk:access-control.adoc[access control] of the real service.
+
+A test class that does not register a mock for a named server uses the configuration of the service. If its `url` comes from an environment variable that is not set, an autonomous agent that uses the server stops the testkit from starting, also in a test of another component. Register a mock for the server, or set the variable in the test configuration.
 
 The order of the fields and the format of numbers in the arguments can differ from what the model sent, so parse the arguments before you compare them.
 

@@ -115,6 +115,25 @@ public class MockedMcpServersTest {
   }
 
   @Test
+  public void shouldReplaceTheUrlOfAServiceAndOfAServer() {
+    var mocked =
+        MockedMcpServers.start(
+            List.of(
+                MockMcpServer.forService("Weather"),
+                MockMcpServer.forServer("https://example.com/Alerts/sse"),
+                MockMcpServer.named("by-url")));
+    try {
+      assertThat(mocked.urlFor("http://weather/mcp")).endsWith("/by-url/0/mcp");
+      assertThat(mocked.urlFor("HTTPS://EXAMPLE.COM/alerts/SSE")).endsWith("/by-url/1/mcp");
+      assertThat(mocked.urlFor("https://example.com/alerts/sse/"))
+          .isEqualTo("https://example.com/alerts/sse/");
+      assertThat(mocked.config().root().get("akka").toString()).doesNotContain("example.com");
+    } finally {
+      mocked.stop();
+    }
+  }
+
+  @Test
   public void shouldPassAnEmptyObjectWhenTheCallHasNoArguments() throws Exception {
     var result = call("echo");
 

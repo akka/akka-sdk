@@ -991,16 +991,16 @@ public class TestKit {
     }
 
     /**
-     * Mock a remote MCP server. The testkit serves its tools and answers calls to them, and
-     * configures the server name so that {@code RemoteMcpTools.named(name)} reaches the mock. A
-     * later mock with the same name replaces the earlier one.
+     * Mock a remote MCP server. The testkit serves its tools and answers calls to them, and makes
+     * the agents of the service reach the mock. A later mock of the same server replaces the
+     * earlier one.
      *
      * @param mock The mocked remote server.
      * @return The updated settings.
      */
     public Settings withMockedMcpServer(MockMcpServer mock) {
       var newMocks = new ArrayList<>(mcpMocks);
-      newMocks.removeIf(existing -> existing.name().equals(mock.name()));
+      newMocks.removeIf(existing -> existing.sameServer(mock));
       newMocks.add(mock);
       return new Settings(
           serviceName,
@@ -1345,6 +1345,11 @@ public class TestKit {
             @Override
             public boolean testMode() {
               return true;
+            }
+
+            @Override
+            public String mcpServerUrl(String url) {
+              return mcpMockServer == null ? url : mcpMockServer.urlFor(url);
             }
 
             @Override

@@ -12,19 +12,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
  * A mock of a remote MCP server for tests. Register it with {@link
  * TestKit.Settings#withMockedMcpServer(MockMcpServer)}.
  *
- * <p>The testkit serves the tools of the mock and answers calls to them. It also sets the
- * configuration of the server name, so {@code RemoteMcpTools.named(name)} in the service under test
- * reaches the mock, without any other configuration. For the name of the mock, the testkit replaces
- * the authentication that the configuration of the service has, as the mock is plain HTTP.
+ * <p>The testkit serves the tools of the mock and answers calls to them. Create the mock for the
+ * way the agent refers to the server:
  *
- * <p>The mock only replaces a server that the agent uses by name. It does not replace a server of
- * {@code RemoteMcpTools.fromServer} or {@code RemoteMcpTools.fromService}.
+ * <ul>
+ *   <li>{@link #named(String)} for {@code RemoteMcpTools.named}. The testkit sets the configuration
+ *       of the server name. It replaces the authentication that the service has for that name, as
+ *       the mock is plain HTTP.
+ *   <li>{@link #forService(String)} for {@code RemoteMcpTools.fromService}. The mock does not check
+ *       the access control of the other service.
+ *   <li>{@link #forServer(String)} for {@code RemoteMcpTools.fromServer}.
+ * </ul>
  *
  * <p>A tool handler receives the arguments of the call as a JSON object and returns the result. A
  * {@code String} is the text of the result. Any other object, such as a record, is serialized to
@@ -48,10 +53,12 @@ public final class MockMcpServer {
   private static final String NO_PARAMETERS_SCHEMA = "{\"type\":\"object\",\"properties\":{}}";
 
   private final String name;
+  private final String url;
   private final List<Tool> tools;
 
-  private MockMcpServer(String name, List<Tool> tools) {
+  private MockMcpServer(String name, String url, List<Tool> tools) {
     this.name = name;
+    this.url = url;
     this.tools = tools;
   }
 
@@ -59,10 +66,41 @@ public final class MockMcpServer {
    * @param name The name of the remote server, as in {@code RemoteMcpTools.named(name)}.
    */
   public static MockMcpServer named(String name) {
-    if (name == null || !name.matches("[A-Za-z0-9._-]+") || name.equals(".") || name.equals(".."))
+    requireName("name", name);
+    return new MockMcpServer(name, null, List.of());
+  }
+
+  /**
+   * A mock of the MCP endpoint of another Akka service.
+   *
+   * @param serviceName The name of the service, as in {@code
+   *     RemoteMcpTools.fromService(serviceName)}. The case of letters does not matter.
+   */
+  public static MockMcpServer forService(String serviceName) {
+    requireName("serviceName", serviceName);
+    return new MockMcpServer(serviceName, "http://" + serviceName + "/mcp", List.of());
+  }
+
+  /**
+   * A mock of the MCP server at a URL.
+   *
+   * @param serverUri The URL, as in {@code RemoteMcpTools.fromServer(serverUri)}. The whole URL
+   *     must match, but the case of letters does not matter.
+   */
+  public static MockMcpServer forServer(String serverUri) {
+    if (serverUri == null || !serverUri.matches("(?i)https?://\\S+"))
       throw new IllegalArgumentException(
-          "name must only have letters, digits, '.', '_' and '-', but was [" + name + "]");
-    return new MockMcpServer(name, List.of());
+          "serverUri must be an http or https URL, but was [" + serverUri + "]");
+    return new MockMcpServer(serverUri, serverUri, List.of());
+  }
+
+  private static void requireName(String parameter, String value) {
+    if (value == null
+        || !value.matches("[A-Za-z0-9._-]+")
+        || value.equals(".")
+        || value.equals(".."))
+      throw new IllegalArgumentException(
+          parameter + " must only have letters, digits, '.', '_' and '-', but was [" + value + "]");
   }
 
   /**
@@ -95,7 +133,7 @@ public final class MockMcpServer {
     var updated = new ArrayList<>(tools);
     updated.removeIf(tool -> tool.name().equals(name));
     updated.add(new Tool(name, description == null ? "" : description, inputSchema, handler));
-    return new MockMcpServer(this.name, Collections.unmodifiableList(updated));
+    return new MockMcpServer(this.name, url, Collections.unmodifiableList(updated));
   }
 
   private static void requireObjectSchema(String inputSchema) {
@@ -118,6 +156,20 @@ public final class MockMcpServer {
   @InternalApi
   public String name() {
     return name;
+  }
+
+  /** INTERNAL API: The URL that the mock replaces, empty for a mock of a server name. */
+  @InternalApi
+  public Optional<String> url() {
+    return Optional.ofNullable(url);
+  }
+
+  /** INTERNAL API */
+  @InternalApi
+  public boolean sameServer(MockMcpServer other) {
+    return url == null
+        ? other.url == null && name.equals(other.name)
+        : url.equalsIgnoreCase(other.url);
   }
 
   /** INTERNAL API */
