@@ -317,7 +317,7 @@ class A2aEndpointDescriptorFactorySpec
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) => {
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
+            override def onMessage(message: A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
               val parts = message.parts()
               parts.get(0).metadata().get("k") shouldBe "v"
               parts.get(1).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Data(
@@ -397,7 +397,7 @@ class A2aEndpointDescriptorFactorySpec
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
+            override def onMessage(message: A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage = {
               message.parts().get(0).content() shouldBe new akka.javasdk.a2a.A2aPart.Content.Raw("aGVsbG8=")
               akka.javasdk.a2a.A2aAgentMessage.of(akka.javasdk.a2a.A2aPart.raw("d29ybGQ=").withFilename("w.txt"))
             }
@@ -410,7 +410,7 @@ class A2aEndpointDescriptorFactorySpec
     }
 
     "take the text of the text parts of a message with other parts" in {
-      val message = new akka.javasdk.a2a.A2aUserMessage(
+      val message = new A2aUserMessage(
         "m1",
         "ctx-1",
         Optional.empty(),
@@ -424,11 +424,17 @@ class A2aEndpointDescriptorFactorySpec
       message.text() shouldBe "one\ntwo"
     }
 
-    "reject a user message with a null task id" in {
-      val exception = intercept[NullPointerException] {
-        new A2aUserMessage("m1", "ctx-1", null, util.List.of(A2aPart.text("a")), util.Map.of())
-      }
-      exception.getMessage shouldBe "taskId"
+    "reject null in a user message" in {
+      val noTask = Optional.empty[String]()
+      val parts = util.List.of(A2aPart.text("a"))
+      val metadata = util.Map.of[String, Object]()
+      def nullField(create: => Any): String = intercept[NullPointerException](create).getMessage
+
+      nullField(new A2aUserMessage(null, "ctx-1", noTask, parts, metadata)) shouldBe "messageId"
+      nullField(new A2aUserMessage("m1", null, noTask, parts, metadata)) shouldBe "contextId"
+      nullField(new A2aUserMessage("m1", "ctx-1", null, parts, metadata)) shouldBe "taskId"
+      nullField(new A2aUserMessage("m1", "ctx-1", noTask, null, metadata)) shouldBe "parts"
+      nullField(new A2aUserMessage("m1", "ctx-1", noTask, parts, null)) shouldBe "metadata"
     }
 
     "reject null in a part and in an agent message" in {
@@ -482,7 +488,7 @@ class A2aEndpointDescriptorFactorySpec
         classOf[TestA2aEndpoints.RootEndpoint],
         (_: A2aEndpointConstructionContext, _: A2aEndpointDescriptorFactory.CallContext) =>
           new TestA2aEndpoints.RootEndpoint {
-            override def onMessage(message: akka.javasdk.a2a.A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage =
+            override def onMessage(message: A2aUserMessage): akka.javasdk.a2a.A2aAgentMessage =
               akka.javasdk.a2a.A2aAgentMessage
                 .of(akka.javasdk.a2a.A2aPart.of(new akka.javasdk.a2a.A2aPart.Content.Unknown("future")))
           })
