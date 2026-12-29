@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test;
 public class MockedMcpServersTest {
 
   private static final HttpClient client = HttpClient.newHttpClient();
+  private static final String CITY_SCHEMA =
+      "{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}";
   private static MockedMcpServers servers;
   private static URI uri;
 
@@ -43,7 +45,8 @@ public class MockedMcpServersTest {
                         "Fails without a message",
                         arguments -> {
                           throw new UnsupportedOperationException();
-                        })));
+                        })
+                    .withTool("forecast", "Forecast", CITY_SCHEMA, arguments -> "sunny")));
     uri =
         URI.create(servers.config().getString("akka.javasdk.agent.mcp-client.servers.weather.url"));
   }
@@ -74,6 +77,26 @@ public class MockedMcpServersTest {
     var tool = request("tools/list", "{}").path("result").path("tools").get(0);
 
     assertThat(tool.path("description").asText()).isEmpty();
+  }
+
+  @Test
+  public void shouldListTheInputSchemaOfATool() throws Exception {
+    var tool = request("tools/list", "{}").path("result").path("tools").get(4);
+
+    assertThat(tool.path("inputSchema"))
+        .isEqualTo(JsonSupport.getObjectMapper().readTree(CITY_SCHEMA));
+  }
+
+  @Test
+  public void shouldConfigureANameWithADot() {
+    var dotted = MockedMcpServers.start(List.of(MockMcpServer.named("tools.v2")));
+    try {
+      assertThat(
+              dotted.config().getString("akka.javasdk.agent.mcp-client.servers.\"tools.v2\".url"))
+          .endsWith("/tools.v2/mcp");
+    } finally {
+      dotted.stop();
+    }
   }
 
   @Test

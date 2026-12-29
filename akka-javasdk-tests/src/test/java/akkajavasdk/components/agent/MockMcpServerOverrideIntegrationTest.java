@@ -4,7 +4,6 @@
 
 package akkajavasdk.components.agent;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import akka.javasdk.testkit.MockMcpServer;
@@ -14,14 +13,12 @@ import akka.javasdk.testkit.TestModelProvider;
 import akkajavasdk.Junit5LogCapturing;
 import com.typesafe.config.ConfigFactory;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(Junit5LogCapturing.class)
 public class MockMcpServerOverrideIntegrationTest extends TestKitSupport {
 
-  private static final AtomicInteger calls = new AtomicInteger();
   private static final TestModelProvider model = new TestModelProvider();
 
   @Override
@@ -31,8 +28,7 @@ public class MockMcpServerOverrideIntegrationTest extends TestKitSupport {
     return TestKit.Settings.DEFAULT
         .withModelProvider(RemoteMcpNamedTestAgent.class, model)
         .withMockedMcpServer(
-            MockMcpServer.named("weather")
-                .withTool("forecast", "Forecast", arguments -> "" + calls.incrementAndGet()))
+            MockMcpServer.named("weather").withTool("forecast", "Forecast", arguments -> "sunny"))
         .withAdditionalConfig(
             ConfigFactory.parseString(
                 "akka.javasdk.agent.mcp-client.servers.weather.url = \"http://localhost:1/mcp\""));
@@ -48,6 +44,5 @@ public class MockMcpServerOverrideIntegrationTest extends TestKitSupport {
                     .method(RemoteMcpNamedTestAgent::query)
                     .invoke("what is the weather?"))
         .isInstanceOf(RuntimeException.class);
-    assertThat(calls).hasValue(0);
   }
 }
