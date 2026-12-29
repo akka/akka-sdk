@@ -1,17 +1,21 @@
 package com.example.api;
 
+import akka.NotUsed;
 import akka.javasdk.CommandException;
 import akka.javasdk.a2a.A2aAgentMessage;
 import akka.javasdk.a2a.A2aPart;
 import akka.javasdk.a2a.A2aResponse;
 import akka.javasdk.a2a.A2aTask;
+import akka.javasdk.a2a.A2aTaskUpdate;
 import akka.javasdk.a2a.A2aUserMessage;
 import akka.javasdk.a2a.AbstractA2aEndpoint;
 import akka.javasdk.annotations.Acl;
 import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.a2a.A2aSkill;
 import akka.javasdk.client.ComponentClient;
+import akka.stream.javadsl.Source;
 import com.example.application.ReportWorkflow;
+import com.example.domain.ReportNotification;
 import com.example.domain.ReportState;
 import java.time.Instant;
 import java.util.List;
@@ -58,8 +62,7 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
       .method(ReportWorkflow::start)
       .invoke(new ReportWorkflow.StartReport(topic, message.contextId(), startedAt));
 
-    var status = new A2aTask.Status(A2aTask.State.WORKING, List.of(), startedAt); // <3>
-    return A2aTask.of(taskId, message.contextId(), status);
+    return toTask(taskId, ReportState.started(topic, message.contextId(), startedAt)); // <3>
   }
 
   // end::on-message[]
@@ -91,21 +94,57 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
 
   private static A2aTask toTask(String taskId, ReportState state) {
     if (state.report().isEmpty()) {
-      var status = new A2aTask.Status(
-        A2aTask.State.WORKING, // <2>
-        List.of(A2aPart.text(state.progress())),
-        state.progressedAt() // <3>
-      );
+      var status = workingStatus(state.progress(), state.progressedAt());
       return A2aTask.of(taskId, state.contextId(), status);
     }
 
-    var status = new A2aTask.Status(A2aTask.State.COMPLETED, List.of(), state.progressedAt());
-    var artifact = new A2aTask.Artifact( // <4>
-      "report",
-      Optional.of("Report"),
-      List.of(A2aPart.text(state.report().get()))
-    );
+    var status = completedStatus(state.progressedAt());
+    var artifact = reportArtifact(state.report().get());
     return A2aTask.of(taskId, state.contextId(), status).withArtifacts(List.of(artifact));
   }
+
+  private static A2aTask.Status workingStatus(String progress, Instant at) {
+    return new A2aTask.Status(
+      A2aTask.State.WORKING,
+      List.of(A2aPart.text(progress)), // <2>
+      at // <3>
+    );
+  }
+
+  private static A2aTask.Status completedStatus(Instant at) {
+    return new A2aTask.Status(A2aTask.State.COMPLETED, List.of(), at);
+  }
+
+  private static A2aTask.Artifact reportArtifact(String report) {
+    return new A2aTask.Artifact( // <4>
+      "report",
+      Optional.of("Report"),
+      List.of(A2aPart.text(report))
+    );
+  }
+
   // end::get-task[]
+
+  // tag::task-updates[]
+  @Override
+  public Source<A2aTaskUpdate, NotUsed> taskUpdates(String taskId) {
+    return componentClient
+      .forWorkflow(taskId)
+      .notificationStream(ReportWorkflow::updates) // <1>
+      .source()
+      .mapConcat(ReportA2aEndpoint::toTaskUpdates);
+  }
+
+  private static List<A2aTaskUpdate> toTaskUpdates(ReportNotification notification) {
+    return switch (notification) {
+      case ReportNotification.Progressed progressed -> List.of(
+        A2aTaskUpdate.status(workingStatus(progressed.progress(), progressed.at())) // <2>
+      );
+      case ReportNotification.Completed completed -> List.of(
+        A2aTaskUpdate.artifact(reportArtifact(completed.report())), // <3>
+        A2aTaskUpdate.status(completedStatus(completed.at())) // <4>
+      );
+    };
+  }
+  // end::task-updates[]
 }
