@@ -154,6 +154,20 @@ It is also possible to access endpoint request headers for custom authorization 
 
 == Testing MCP endpoints
 
-There are no specific test kit utilities for MCP. However, it is possible to manually construct endpoints and directly
-call the methods as well as use the testkit HTTP client together with handcrafted JSON-RPC MCP payloads to exercise
-MCP tools, prompts and resources.
+The test kit has a client for the MCP endpoints of your service. It sends the requests over HTTP, so the ACL and JWT rules of the endpoint apply. `testKit.getMcpEndpointClient` takes the endpoint class and returns an `McpEndpointClient`.
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/test/java/com/example/api/ExampleMcpEndpointTest.java[ExampleMcpEndpointTest.java]
+----
+include::example$doc-snippets/src/test/java/com/example/api/ExampleMcpEndpointTest.java[tag=mcp-client]
+----
+<1> A client for the endpoint. Requests appear to come from the internet.
+<2> Call a tool with its arguments by parameter name.
+<3> Parse the JSON of the result. Use `text()` for a tool that returns a `String`.
+<4> A tool that fails returns a result with `isError` set.
+
+The client also lists tools, resources, resource templates and prompts, reads a resource with `readResource`, and gets a prompt with `getPrompt`. For a tool that returns a list or an array, the result is an object with a `result` field.
+
+The client throws `McpClientException` when the service does not answer with a result. `errorCode()` has the JSON-RPC error code, for example for an unknown tool or a resource method that throws. `httpStatus()` has the HTTP status, for example when an ACL rejects the request.
+
+To test access control, pass a principal, such as `testKit.getMcpEndpointClient(ExampleMcpEndpoint.class, Principal.localService("other-service"))`. To send a JWT or another header, use `withHeader`.
