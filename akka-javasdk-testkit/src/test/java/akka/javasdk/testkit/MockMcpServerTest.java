@@ -43,10 +43,24 @@ public class MockMcpServerTest {
   public void shouldRejectAnInputSchemaThatIsNotAnObjectSchema() {
     var mock = MockMcpServer.named("weather");
 
-    for (var schema : new String[] {"not json", "{\"type\":\"string\"}", ""}) {
+    for (var schema :
+        new String[] {"not json", "{\"type\":\"string\"}", "{\"type\":\"object\"} x", "", null}) {
       assertThatThrownBy(() -> mock.withTool("forecast", "Forecast", schema, arguments -> ""))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("inputSchema");
     }
+  }
+
+  @Test
+  public void shouldRejectInvalidNamesAndArguments() {
+    for (var name : new String[] {null, "", "a b", "a/b", ".", ".."}) {
+      assertThatThrownBy(() -> MockMcpServer.named(name))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    var mock = MockMcpServer.named("weather");
+    assertThatThrownBy(() -> mock.withTool(" ", "Forecast", arguments -> ""))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> mock.withTool("forecast", "Forecast", null))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

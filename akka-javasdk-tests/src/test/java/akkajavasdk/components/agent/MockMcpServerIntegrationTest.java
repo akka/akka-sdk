@@ -24,6 +24,8 @@ public class MockMcpServerIntegrationTest extends TestKitSupport {
 
   private static final List<String> receivedArguments = new CopyOnWriteArrayList<>();
 
+  record Location(String city, int sensors) {}
+
   private final TestModelProvider model = new TestModelProvider();
 
   @Override
@@ -42,6 +44,7 @@ public class MockMcpServerIntegrationTest extends TestKitSupport {
                       receivedArguments.add(arguments);
                       return "sunny";
                     })
+                .withTool("location", "Where the station is", arguments -> new Location("Lund", 3))
                 .withTool(
                     "station-status",
                     "Status of the weather station",
@@ -70,15 +73,28 @@ public class MockMcpServerIntegrationTest extends TestKitSupport {
   }
 
   @Test
+  public void shouldSerializeAReturnedObjectToJson() {
+    model
+        .whenMessage(message -> message.contains("where"))
+        .reply(new ToolInvocationRequest("location", "{}"));
+    model
+        .whenToolResult(result -> result.name().equals("location"))
+        .thenReply(result -> new TestModelProvider.AiResponse(result.content()));
+
+    assertThat(ask("where is it?")).isEqualTo("{\"city\":\"Lund\",\"sensors\":3}");
+  }
+
+  @Test
   public void shouldReturnAnErrorResultWhenTheHandlerThrows() {
     model
         .whenMessage(message -> message.contains("station"))
         .reply(new ToolInvocationRequest("station-status", "{}"));
     model
         .whenToolResult(result -> result.name().equals("station-status"))
-        .thenReply(result -> new TestModelProvider.AiResponse(result.content()));
+        .thenReply(
+            result -> new TestModelProvider.AiResponse(result.isError() + ": " + result.content()));
 
-    assertThat(ask("is the station up?")).isEqualTo("station is offline");
+    assertThat(ask("is the station up?")).isEqualTo("true: station is offline");
   }
 
   private String ask(String question) {

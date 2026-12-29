@@ -8,6 +8,7 @@ import scala.jdk.CollectionConverters._
 import scala.util.control.NonFatal
 
 import akka.annotation.InternalApi
+import akka.javasdk.JsonSupport
 import akka.javasdk.testkit.MockMcpServer
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -27,7 +28,7 @@ final class MockedMcpServers private (mocks: Seq[MockMcpServer]) extends LocalMo
    * Application configuration that points each server name at its mock. It replaces the credentials that the service
    * has for the server, as the mock is plain HTTP and has no use for them.
    */
-  lazy val config: Config = {
+  val config: Config = {
     def key(m: MockMcpServer, setting: String) = s"akka.javasdk.agent.mcp-client.servers.\"${m.name}\".$setting"
     ConfigFactory.parseMap(
       mocks
@@ -90,12 +91,19 @@ final class MockedMcpServers private (mocks: Seq[MockMcpServer]) extends LocalMo
     }
   }
 
+  private def resultText(tool: MockMcpServer.Tool, arguments: String): String =
+    (tool.handler.apply(arguments): Any) match {
+      case null         => throw new IllegalStateException(s"The handler of the tool [${tool.name}] returned null")
+      case text: String => text
+      case other        => JsonSupport.encodeToString(other)
+    }
+
   private def callTool(result: ObjectNode, tool: MockMcpServer.Tool, params: JsonNode): Unit = {
     val arguments = Option(params.get("arguments")).getOrElse(mapper.createObjectNode())
     val (text, isError) =
-      try (tool.handler.apply(mapper.writeValueAsString(arguments)), false)
+      try (resultText(tool, mapper.writeValueAsString(arguments)), false)
       catch {
-        case NonFatal(e) => (String.valueOf(e.getMessage), true)
+        case NonFatal(e) => (Option(e.getMessage).getOrElse(e.toString), true)
       }
     val content = result.putArray("content").addObject()
     content.put("type", "text")

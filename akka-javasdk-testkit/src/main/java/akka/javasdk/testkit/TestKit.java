@@ -1251,17 +1251,18 @@ public class TestKit {
     if (started) throw new IllegalStateException("Testkit already started");
 
     eventingTestKitPort = availableEventingTestKitPort();
-    if (!settings.a2aMocks.isEmpty()) {
-      a2aMockServer = MockedA2aAgentsServer.start(settings.a2aMocks);
-    }
-    if (!settings.mcpMocks.isEmpty()) {
-      mcpMockServer = MockedMcpServers.start(settings.mcpMocks);
-    }
-    // A mock replaces the credentials of the service for the same name. withAdditionalConfig wins.
-    var config = settings.additionalConfig;
-    if (a2aMockServer != null) config = config.withFallback(a2aMockServer.config());
-    if (mcpMockServer != null) config = config.withFallback(mcpMockServer.config());
     try {
+      if (!settings.a2aMocks.isEmpty()) {
+        a2aMockServer = MockedA2aAgentsServer.start(settings.a2aMocks);
+      }
+      if (!settings.mcpMocks.isEmpty()) {
+        mcpMockServer = MockedMcpServers.start(settings.mcpMocks);
+      }
+      // A mock replaces the credentials of the service for the same name. withAdditionalConfig
+      // wins.
+      var config = settings.additionalConfig;
+      if (a2aMockServer != null) config = config.withFallback(a2aMockServer.config());
+      if (mcpMockServer != null) config = config.withFallback(mcpMockServer.config());
       startRuntime(config);
     } catch (RuntimeException e) {
       stopRemoteMocks();

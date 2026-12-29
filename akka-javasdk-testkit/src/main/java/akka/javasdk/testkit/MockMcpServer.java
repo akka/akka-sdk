@@ -6,6 +6,7 @@ package akka.javasdk.testkit;
 
 import akka.annotation.InternalApi;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
@@ -25,17 +26,19 @@ import java.util.function.Function;
  * <p>The mock only replaces a server that the agent uses by name. It does not replace a server of
  * {@code RemoteMcpTools.fromServer} or {@code RemoteMcpTools.fromService}.
  *
- * <p>A tool handler receives the arguments of the call as a JSON object and returns the text of the
- * result. When the handler throws, the mock returns an error result with the message of the
- * exception. The mock does not check the arguments against the input schema of the tool. Handlers
- * can run concurrently, so state that they share with the test must be thread-safe.
+ * <p>A tool handler receives the arguments of the call as a JSON object and returns the result. A
+ * {@code String} is the text of the result, any other object is serialized to JSON, with the
+ * serialization of {@link akka.javasdk.JsonSupport}. When the handler throws or returns {@code
+ * null}, the mock returns an error result with the message of the exception. The mock does not
+ * check the arguments against the input schema of the tool. Handlers can run concurrently, so state
+ * that they share with the test must be thread-safe.
  */
 public final class MockMcpServer {
 
   /** INTERNAL API: A tool of the mock. */
   @InternalApi
   public record Tool(
-      String name, String description, String inputSchema, Function<String, String> handler) {}
+      String name, String description, String inputSchema, Function<String, ?> handler) {}
 
   private static final String NO_PARAMETERS_SCHEMA = "{\"type\":\"object\",\"properties\":{}}";
 
@@ -51,7 +54,7 @@ public final class MockMcpServer {
    * @param name The name of the remote server, as in {@code RemoteMcpTools.named(name)}.
    */
   public static MockMcpServer named(String name) {
-    if (name == null || !name.matches("[A-Za-z0-9._-]+"))
+    if (name == null || !name.matches("[A-Za-z0-9._-]+") || name.equals(".") || name.equals(".."))
       throw new IllegalArgumentException(
           "name must only have letters, digits, '.', '_' and '-', but was [" + name + "]");
     return new MockMcpServer(name, List.of());
@@ -63,9 +66,9 @@ public final class MockMcpServer {
    *
    * @param name The name of the tool.
    * @param description The description of the tool, shown to the model.
-   * @param handler Maps the arguments of the call, as a JSON object, to the text of the result.
+   * @param handler Maps the arguments of the call, as a JSON object, to the result.
    */
-  public MockMcpServer withTool(String name, String description, Function<String, String> handler) {
+  public MockMcpServer withTool(String name, String description, Function<String, ?> handler) {
     return withTool(name, description, NO_PARAMETERS_SCHEMA, handler);
   }
 
@@ -76,12 +79,13 @@ public final class MockMcpServer {
    * @param name The name of the tool.
    * @param description The description of the tool, shown to the model.
    * @param inputSchema The JSON schema of the arguments, of type {@code object}.
-   * @param handler Maps the arguments of the call, as a JSON object, to the text of the result.
+   * @param handler Maps the arguments of the call, as a JSON object, to the result.
    */
   public MockMcpServer withTool(
-      String name, String description, String inputSchema, Function<String, String> handler) {
+      String name, String description, String inputSchema, Function<String, ?> handler) {
     if (name == null || name.isBlank())
       throw new IllegalArgumentException("name must not be empty");
+    if (handler == null) throw new IllegalArgumentException("handler must not be null");
     requireObjectSchema(inputSchema);
     var updated = new ArrayList<>(tools);
     updated.removeIf(tool -> tool.name().equals(name));
@@ -91,8 +95,13 @@ public final class MockMcpServer {
 
   private static void requireObjectSchema(String inputSchema) {
     var message = "inputSchema must be a JSON schema of type object, but was [" + inputSchema + "]";
+    if (inputSchema == null) throw new IllegalArgumentException(message);
     try {
-      JsonNode schema = new ObjectMapper().readTree(inputSchema);
+      JsonNode schema =
+          new ObjectMapper()
+              .reader()
+              .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+              .readTree(inputSchema);
       if (!schema.path("type").asText().equals("object"))
         throw new IllegalArgumentException(message);
     } catch (JsonProcessingException e) {
