@@ -1,13 +1,17 @@
 package com.example;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import akka.http.javadsl.model.ContentTypes;
 import akka.http.javadsl.model.StatusCodes;
+import akka.javasdk.CommandException;
 import akka.javasdk.http.StrictResponse;
 import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
 import akka.util.ByteString;
+import com.example.api.ReportA2aEndpoint;
+import com.example.application.ReportWorkflow;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -303,6 +307,31 @@ public class ReportA2aEndpointIntegrationTest extends TestKitSupport {
 
     assertThat(response.get("error").get("code").asInt()).isEqualTo(-32002);
     assertThat(getTask(taskId).get("result")).isEqualTo(canceled);
+  }
+
+  @Test
+  public void rejectCancelCommandOfAnEndedReport() throws Exception {
+    var events = stream(messageRequest("SendStreamingMessage", "solar"));
+    var taskId = events.getFirst().get("task").get("id").asText();
+    var workflow = componentClient.forWorkflow(taskId);
+    var ended = workflow.method(ReportWorkflow::get).invoke();
+
+    assertThatThrownBy(() -> workflow.method(ReportWorkflow::cancel).invoke())
+      .isInstanceOf(CommandException.class)
+      .hasMessage("report already ended");
+
+    assertThat(workflow.method(ReportWorkflow::get).invoke()).isEqualTo(ended);
+  }
+
+  @Test
+  public void returnNoTaskWhenTheReportRejectsTheCancel() throws Exception {
+    var taskId = startTaskAs("alice");
+    var canceled = post(taskRequest("CancelTask", taskId)).get("result");
+    assertThat(taskState(canceled)).isEqualTo("TASK_STATE_CANCELED");
+
+    var endpoint = new ReportA2aEndpoint(componentClient);
+
+    assertThat(endpoint.cancelTask(taskId)).isEmpty();
   }
 
   @Test
