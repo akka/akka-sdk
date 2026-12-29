@@ -244,7 +244,7 @@ You can cancel a workflow with a command handler, as `ReportWorkflow` does, or w
 | Get no update and stay open.
 |===
 
-The runtime queues a command that changes the workflow while a step is active. It handles the command when the workflow has no active step, for example when the workflow pauses. The command also waits when a step transitions directly to the next step. A cancel of a workflow with long steps therefore waits, and the call can time out. A workflow that does not pause handles the command only after it ends, which is too late to cancel. `ReportWorkflow` has short steps and pauses between them, so a cancel takes effect quickly.
+The runtime queues a command that changes the workflow while a step is active. It handles the command when the workflow has no active step, for example when the workflow pauses. The command also waits when a step transitions directly to the next step. A cancel of a workflow with long steps therefore waits, and the call can time out. The caller then gets an internal error (`-32603`), but the cancel can still take effect later. The caller checks the state of the task with `GetTask`. A workflow that does not pause handles the command only after it ends, which is too late to cancel. `ReportWorkflow` has short steps and pauses between them, so a cancel takes effect quickly.
 
 Neither way undoes work that a step already started in another system. Add compensation steps to the workflow to undo that work. See xref:sdk:workflows.adoc#_compensation[Compensation].
 
