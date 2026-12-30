@@ -12,6 +12,7 @@ import akka.javasdk.a2a.A2aTask;
 import akka.javasdk.a2a.A2aTaskUpdate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -59,8 +60,10 @@ public interface A2aEndpointClient {
   A2aTask cancelTask(String taskId);
 
   /**
-   * Follow the updates of a task. Returns when the stream closes, so the task must end, or wait for
-   * the caller, during the call.
+   * Follow the updates of a task. Returns when the stream closes: for a task in a terminal state,
+   * after an update with a terminal state, {@code INPUT_REQUIRED} or {@code AUTH_REQUIRED}, or when
+   * the source of the updates completes. A subscription to a task that already waits for the caller
+   * stays open until one of the last two happens.
    */
   Reply subscribeToTask(String taskId);
 
@@ -77,6 +80,13 @@ public interface A2aEndpointClient {
       Optional<String> contextId,
       Optional<String> taskId,
       Map<String, Object> metadata) {
+
+    public Message {
+      Objects.requireNonNull(parts, "parts");
+      Objects.requireNonNull(contextId, "contextId");
+      Objects.requireNonNull(taskId, "taskId");
+      Objects.requireNonNull(metadata, "metadata");
+    }
 
     /** A message with one text part. */
     public static Message text(String text) {

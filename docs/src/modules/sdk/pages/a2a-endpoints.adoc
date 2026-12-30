@@ -287,8 +287,8 @@ include::example$doc-snippets/src/test/java/com/example/api/ExampleA2aEndpointTe
 
 `sendMessage` returns a reply with the context id and the `A2aAgentMessage` or `A2aTask` of the endpoint. To continue the conversation or a task, send an `A2aEndpointClient.Message` with `withContextId` or `withTaskId`. The client also reads the Agent Card with `agentCard`, and calls `getTask` and `cancelTask`.
 
-`sendStreamingMessage` and `subscribeToTask` return after the stream closes, so the task must end, or wait for the caller, during the test. `updates()` of the reply has the updates of the task.
+`sendStreamingMessage` and `subscribeToTask` return after the stream closes. `updates()` of the reply has the updates of the task. For `sendStreamingMessage`, the task must end, or wait for the caller, during the test. For `subscribeToTask` on a running task, an update must end the task or make it wait for the caller, or the updates must complete. A subscription to a task that already waits for the caller stays open until then.
 
 The client throws `A2aClientException` when the service does not answer with a result. `errorCode()` has the JSON-RPC error code, for example for an unknown task. `httpStatus()` has the HTTP status, for example when an ACL rejects the request.
 
-To test access control, pass a principal, such as `testKit.getA2aEndpointClient(ExampleA2aEndpoint.class, Principal.localService("other-service"))`.
+To test access control, pass a principal to `getA2aEndpointClient`, such as `Principal.localService("other-service")`. To send a JWT or another header, use `withHeader`.

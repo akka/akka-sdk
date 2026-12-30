@@ -158,6 +158,25 @@ public class A2aEndpointClientTest extends TestKitSupport {
   }
 
   @Test
+  public void chunkedArtifactAndMetadataOfUpdates() {
+    var updates = secured().subscribeToTask("chunked").updates();
+
+    assertThat(updates)
+        .containsExactly(
+            SecuredA2aEndpoint.chunk("first", false, false),
+            SecuredA2aEndpoint.chunk("second", true, true),
+            new A2aTaskUpdate.StatusUpdate(
+                new A2aTask.Status(
+                    A2aTask.State.COMPLETED, List.of(), SecuredA2aEndpoint.CANCELED_AT),
+                Map.of("step", "done")));
+  }
+
+  @Test
+  public void errorInAStream() {
+    assertA2aError(() -> secured().subscribeToTask("broken"), 200, OptionalInt.of(-32603));
+  }
+
+  @Test
   public void cancelTask() {
     var canceled = secured().cancelTask("cancelable");
     assertThat(canceled.status().state()).isEqualTo(A2aTask.State.CANCELED);
