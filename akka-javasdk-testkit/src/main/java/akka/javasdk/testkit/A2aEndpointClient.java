@@ -23,6 +23,9 @@ import java.util.stream.Collectors;
  * <p>The methods throw {@link A2aClientException} when the service does not answer with a result,
  * for example for an unknown task or a request that an ACL rejects.
  *
+ * <p>A call fails with a timeout when the response, including a stream, takes longer than the
+ * request timeout of the testkit HTTP client, 30 seconds by default.
+ *
  * <p>Not for user extension, instances provided by the testkit.
  */
 @DoNotInherit
@@ -42,15 +45,14 @@ public interface A2aEndpointClient {
 
   Reply sendMessage(Message message);
 
-  /**
-   * Send a message with one text part and follow the answer. Returns when the stream closes, so a
-   * task must end, or wait for the caller, during the call.
-   */
+  /** Like {@link #sendStreamingMessage(Message)}, with one text part. */
   Reply sendStreamingMessage(String text);
 
   /**
-   * Send a message and follow the answer. Returns when the stream closes, so a task must end, or
-   * wait for the caller, during the call.
+   * Send a message and follow the answer. Returns when the stream closes: at once for an answer
+   * that is a message, or a task that is finished or waits for the caller. For another task, it
+   * returns after an update that finishes the task or makes it wait, or when the source of the
+   * updates completes.
    */
   Reply sendStreamingMessage(Message message);
 
@@ -60,10 +62,10 @@ public interface A2aEndpointClient {
   A2aTask cancelTask(String taskId);
 
   /**
-   * Follow the updates of a task. Returns when the stream closes: for a task in a terminal state,
-   * after an update with a terminal state, {@code INPUT_REQUIRED} or {@code AUTH_REQUIRED}, or when
-   * the source of the updates completes. A subscription to a task that already waits for the caller
-   * stays open until one of the last two happens.
+   * Follow the updates of a task. Returns when the stream closes: after an update with a terminal
+   * state, {@code INPUT_REQUIRED} or {@code AUTH_REQUIRED}, or when the source of the updates
+   * completes. This also applies to a task that already waits for the caller. The endpoint rejects
+   * a task in a terminal state, read it with {@link #getTask}.
    */
   Reply subscribeToTask(String taskId);
 

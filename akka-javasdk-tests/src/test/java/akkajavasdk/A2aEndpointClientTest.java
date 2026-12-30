@@ -69,6 +69,9 @@ public class A2aEndpointClientTest extends TestKitSupport {
                 List.of("test"),
                 List.of("Say hello")));
 
+    // the path of this endpoint has no leading slash and has a trailing slash
+    assertThat(secured().agentCard().url()).endsWith("/a2a/secured");
+
     var rootCard = root().agentCard();
     assertThat(rootCard.name()).isEqualTo("Root agent");
     assertThat(rootCard.provider()).isEmpty();
@@ -193,6 +196,21 @@ public class A2aEndpointClientTest extends TestKitSupport {
     assertA2aError(() -> root().sendStreamingMessage("hello"), 200, OptionalInt.of(-32004));
     assertA2aError(() -> a2a().sendMessage("fail"), 200, OptionalInt.of(-32603));
     assertA2aError(() -> a2a().sendStreamingMessage("fail"), 200, OptionalInt.of(-32603));
+  }
+
+  @Test
+  public void subscribeToAFinishedTask() {
+    var taskId = a2a().sendMessage("question task").task().taskId();
+    a2a().sendMessage(A2aEndpointClient.Message.text("blue").withTaskId(taskId));
+
+    assertA2aError(() -> a2a().subscribeToTask(taskId), 200, OptionalInt.of(-32004));
+  }
+
+  @Test
+  public void unknownContentCannotBeSent() {
+    var message = A2aEndpointClient.Message.of(A2aPart.of(new A2aPart.Content.Unknown("video")));
+    assertThatThrownBy(() -> a2a().sendMessage(message))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

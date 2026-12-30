@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @A2aEndpoint(
-    path = "/a2a/secured/",
+    path = "a2a/secured/",
     name = "Secured agent",
     description = "Only for services",
     version = "1.0.0")
