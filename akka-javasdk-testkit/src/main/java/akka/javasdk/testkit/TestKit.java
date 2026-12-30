@@ -23,6 +23,7 @@ import akka.javasdk.agent.AgentRegistry;
 import akka.javasdk.agent.ClassifierClient;
 import akka.javasdk.agent.ModelProvider;
 import akka.javasdk.annotations.Component;
+import akka.javasdk.annotations.mcp.McpEndpoint;
 import akka.javasdk.client.ComponentClient;
 import akka.javasdk.decision.DecisionModelClient;
 import akka.javasdk.decision.DecisionModelProvider;
@@ -41,6 +42,7 @@ import akka.javasdk.impl.timer.TimerSchedulerImpl;
 import akka.javasdk.keyvalueentity.KeyValueEntity;
 import akka.javasdk.ledger.LedgerClient;
 import akka.javasdk.testkit.EventingTestKit.IncomingMessages;
+import akka.javasdk.testkit.impl.McpEndpointClientImpl;
 import akka.javasdk.testkit.impl.MockedA2aAgentsServer;
 import akka.javasdk.testkit.impl.MockedGrpcServicesImpl;
 import akka.javasdk.testkit.impl.MockedHttpServicesImpl;
@@ -1161,6 +1163,8 @@ public class TestKit {
   private int eventingTestKitPort = -1;
   private Config applicationConfig;
   private String serviceName;
+  // the name that the runtime has in ACL checks
+  private String deploymentName;
   private Optional<InMemorySpanExporter> inMemorySpanExporter = Optional.empty();
 
   /** Create a new testkit for a service descriptor with the default settings. */
@@ -1257,6 +1261,9 @@ public class TestKit {
               if (settings.serviceName.isEmpty())
                 serviceName = userConfig.getString("akka.javasdk.dev-mode.service-name");
               else serviceName = settings.serviceName;
+              // getSettings runs more than once, the client needs the name that the runtime got
+              if (deploymentName == null)
+                deploymentName = serviceName + "-IT-" + System.currentTimeMillis();
 
               var grpcClientSelfConfigPrefix = "akka.javasdk.grpc.client." + serviceName;
               var defaultConfigMap =
@@ -1314,7 +1321,7 @@ public class TestKit {
                       runtimePort,
                       settings.aclEnabled,
                       false,
-                      serviceName + "-IT-" + System.currentTimeMillis(),
+                      deploymentName,
                       eventingSettings,
                       mockedEventingSettings,
                       new SpiTestSettings(true, true),
@@ -1676,6 +1683,43 @@ public class TestKit {
    */
   public HttpClient getSelfHttpClient() {
     return selfHttpClient;
+  }
+
+  /**
+   * Get a client for an MCP endpoint of this service. Requests will appear as coming from the
+   * internet from an ACL perspective.
+   *
+   * @param endpointClass The class annotated with {@code @McpEndpoint}
+   */
+  public McpEndpointClient getMcpEndpointClient(Class<?> endpointClass) {
+    var endpoint = endpointClass.getAnnotation(McpEndpoint.class);
+    if (endpoint == null)
+      throw new IllegalArgumentException(
+          "[" + endpointClass.getName() + "] is not annotated with @McpEndpoint");
+    var path = endpoint.path().startsWith("/") ? endpoint.path() : "/" + endpoint.path();
+    return McpEndpointClientImpl.apply(selfHttpClient, path);
+  }
+
+  /**
+   * Get a client for an MCP endpoint of this service but specify the client principal for the ACLs.
+   *
+   * @param endpointClass The class annotated with {@code @McpEndpoint}
+   * @param requestPrincipal A principal that any request from the returned client will have when
+   *     requests are handled in the endpoint.
+   */
+  public McpEndpointClient getMcpEndpointClient(
+      Class<?> endpointClass, Principal requestPrincipal) {
+    var client = getMcpEndpointClient(endpointClass);
+    if (requestPrincipal == Principal.INTERNET) {
+      return client;
+    } else if (requestPrincipal == Principal.SELF) {
+      return client.withHeader("impersonate-service", deploymentName);
+    } else if (requestPrincipal instanceof Principal.LocalService service) {
+      return client.withHeader("impersonate-service", service.getName());
+    } else {
+      throw new IllegalArgumentException(
+          "Specified principal [" + requestPrincipal + "] not supported by testkit");
+    }
   }
 
   public SseRouteTester getSelfSseRouteTester() {
