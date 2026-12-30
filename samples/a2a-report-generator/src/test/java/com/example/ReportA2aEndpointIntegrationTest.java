@@ -428,7 +428,8 @@ public class ReportA2aEndpointIntegrationTest extends ReportA2aIntegrationTestSu
     var taskId = waiting.get("id").asText();
     var firstEvent = new CountDownLatch(1);
 
-    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+    var executor = Executors.newVirtualThreadPerTaskExecutor();
+    try {
       var openStream = executor.submit(() -> subscribeToTask(taskId, firstEvent));
       assertThat(firstEvent.await(30, TimeUnit.SECONDS)).isTrue();
 
@@ -457,6 +458,9 @@ public class ReportA2aEndpointIntegrationTest extends ReportA2aIntegrationTestSu
       );
       assertThat(statusText(progress.getFirst())).isEqualTo("Finished part 4 of 10.");
       assertThat(statusText(progress.getLast())).isEqualTo("Finished part 10 of 10.");
+    } finally {
+      // interrupts the reader of a stream that is still open
+      executor.shutdownNow();
     }
   }
 
