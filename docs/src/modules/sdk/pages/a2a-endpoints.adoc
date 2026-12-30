@@ -273,8 +273,22 @@ An A2A endpoint that is open to the internet without a `@JWT` only gets anonymou
 
 == Testing A2A endpoints
 
-There are no specific testkit utilities for A2A. Extend `TestKitSupport` and use the testkit HTTP client to fetch the Agent Card and to send JSON-RPC `SendMessage`, `GetTask`, `CancelTask`, `SendStreamingMessage`, and `SubscribeToTask` requests with the `A2A-Version: 1.0` header. The testkit runs the same runtime code that serves the endpoint in production.
+The test kit has a client for the A2A endpoints of your service. It sends the requests over HTTP, so the ACL and JWT rules of the endpoint apply. `testKit.getA2aEndpointClient` takes the endpoint class and returns an `A2aEndpointClient`.
 
-The response to `SendStreamingMessage` and `SubscribeToTask` is a stream of server-sent events. Each event has a JSON-RPC response in its `data` field. The testkit HTTP client returns the response after the stream closes, so the task must end during the test.
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/test/java/com/example/api/ExampleA2aEndpointTest.java[ExampleA2aEndpointTest.java]
+----
+include::example$doc-snippets/src/test/java/com/example/api/ExampleA2aEndpointTest.java[tag=a2a-client]
+----
+<1> A client for the endpoint. Requests appear to come from the internet.
+<2> The endpoint has a `@JWT`, so send a bearer token.
+<3> Send a message with one text part.
+<4> The text of the message of the agent.
 
-The testkit client sends no JWT. To test an endpoint with `@JWT`, add an `Authorization` header with a bearer token to the request.
+`sendMessage` returns a reply with the context id and the `A2aAgentMessage` or `A2aTask` of the endpoint. To continue the conversation or a task, send an `A2aEndpointClient.Message` with `withContextId` or `withTaskId`. The client also reads the Agent Card with `agentCard`, and calls `getTask` and `cancelTask`.
+
+`sendStreamingMessage` and `subscribeToTask` return after the stream closes. `task()` of the reply is the task from the start of the stream, and `updates()` has the updates that follow it. The stream of a running task closes after an update that finishes the task or makes it wait for the caller, or when the updates complete. `subscribeToTask` rejects a finished task, so read it with `getTask`. A call fails with a timeout when the stream stays open longer than 30 seconds by default. To change the limit, set `akka.http.server.request-timeout` as a JVM system property.
+
+The client throws `A2aClientException` when the service does not answer with a result. `errorCode()` has the JSON-RPC error code, for example for an unknown task. `httpStatus()` has the HTTP status, for example when an ACL rejects the request.
+
+To test access control, pass a principal to `getA2aEndpointClient`, such as `Principal.localService("other-service")`. To send a JWT or another header, use `withHeader`.
