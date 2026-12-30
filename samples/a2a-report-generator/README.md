@@ -1,6 +1,13 @@
 # A2A report generator
 
-This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task for about 5 minutes and publishes its progress. The caller follows the updates of the task on a stream, or polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
+This sample is an A2A (Agent2Agent protocol) agent that generates a report about a topic. The agent answers a topic with a task. A workflow runs the task and publishes its progress. The caller follows the updates of the task on a stream, or polls the task with `GetTask`. Two Python clients in `adk-client` call the agent.
+
+The text of the first message selects the type of the report:
+
+- **Short report**: runs to the end without a question. The text is the topic, for example `solar energy`. A short report has 20 progress updates (`short-updates`) and takes about 1 minute.
+- **Long report**: makes some progress, asks the caller for input, and continues with the answer. The text starts with `Long report:`, in upper or lower case, for example `Long report: solar energy`. A long report has 100 progress updates (`long-updates`) and takes about 5 minutes, without the wait for the answer. It asks its question after 10 updates (`question-after`), which is about 30 seconds.
+
+The time between two updates is 3 seconds (`update-delay`). All settings are in the `report` section of `src/main/resources/application.conf`.
 
 To understand the Akka concepts behind this example, see [Development Process](https://doc.akka.io/concepts/development-process.html) in the documentation.
 
@@ -30,11 +37,13 @@ To start your service locally, run:
 mvn compile exec:java
 ```
 
-A report has 100 progress updates with 3 seconds between them. `src/main/resources/application.conf` has both values. To run a shorter report, override them:
+To run shorter reports, override the settings:
 
 ```shell
-mvn compile exec:java -Dreport.total-updates=10 -Dreport.update-delay=1s
+mvn compile exec:java -Dreport.short-updates=10 -Dreport.long-updates=10 -Dreport.question-after=3 -Dreport.update-delay=1s
 ```
+
+The times in the next sections are for the default settings.
 
 ### Create tokens
 
@@ -118,7 +127,7 @@ Read the task id from the first event of the stream:
 TASK_ID=$(grep -o '"task":{"id":"[^"]*"' /tmp/a2a-stream.txt | cut -d '"' -f 6)
 ```
 
-Reconnect before the task ends:
+The task ends about 1 minute after its start. Reconnect before it ends:
 
 ```shell
 curl -N http://localhost:9000/a2a/report \
@@ -135,16 +144,18 @@ curl -N http://localhost:9000/a2a/report \
 
 The field in `result` shows the kind of each event. The agent sends these events:
 
-1. `task`: the complete task in its current state. Its status has only the latest progress, for example `Finished part 5 of 100.` The agent does not send the earlier updates again. `artifacts` is empty until the report is ready.
+1. `task`: the complete task in its current state. Its status has only the latest progress, for example `Finished part 5 of 20.` The agent does not send the earlier updates again. `artifacts` is empty until the report is ready.
 2. `statusUpdate`: one event for each new progress update.
 3. `artifactUpdate`: the report.
 4. `statusUpdate`: the status `TASK_STATE_COMPLETED`. Then the stream closes.
 
 If the task has already ended, the agent answers with the error `-32004`. Call `GetTask` to read the report.
 
-### Cancel a task
+### Answer a question of the agent
 
-Start a task and keep its stream open. `tee` prints the stream and saves it to a file:
+A long report asks a question before it continues. The caller sends the answer in a message with the task id.
+
+Start a long report. `tee` prints the stream and saves it to a file:
 
 ```shell
 curl -sN http://localhost:9000/a2a/report \
@@ -159,19 +170,80 @@ curl -sN http://localhost:9000/a2a/report \
       "message": {
         "messageId": "m3",
         "role": "ROLE_USER",
+        "parts": [{ "text": "Long report: tidal energy" }]
+      }
+    }
+  }' | tee /tmp/a2a-stream.txt
+```
+
+After about 30 seconds, the agent sends a `statusUpdate` with the status `TASK_STATE_INPUT_REQUIRED` and the question. Then the stream closes, and the task waits for the answer.
+
+Read the task id from the first event of the stream:
+
+```shell
+TASK_ID=$(grep -o '"task":{"id":"[^"]*"' /tmp/a2a-stream.txt | cut -d '"' -f 6)
+```
+
+Send the answer with the task id:
+
+```shell
+curl -N http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "SendStreamingMessage",
+    "params": {
+      "message": {
+        "messageId": "m4",
+        "taskId": "'"$TASK_ID"'",
+        "role": "ROLE_USER",
+        "parts": [{ "text": "the costs" }]
+      }
+    }
+  }'
+```
+
+The agent sends the task with the status `TASK_STATE_WORKING`, and the stream follows the report to the status `TASK_STATE_COMPLETED`. The report has the line `Focus: the costs`.
+
+Only the first answer counts. For a second answer, the agent sends the current task and does not change the report. After the task has ended, the agent answers with the error `-32004`.
+
+The task waits 10 minutes for an answer (`input-timeout`). Without an answer, its status changes to `TASK_STATE_FAILED` with the message `No input received.`
+
+### Cancel a task
+
+You need two terminals. Open the second terminal and run the commands in [Create tokens](#create-tokens) again to set `A2A_TOKEN`.
+
+In the first terminal, start a task and keep its stream open. `tee` prints the stream and saves it to a file:
+
+```shell
+curl -sN http://localhost:9000/a2a/report \
+  -H "Authorization: Bearer $A2A_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "SendStreamingMessage",
+    "params": {
+      "message": {
+        "messageId": "m5",
+        "role": "ROLE_USER",
         "parts": [{ "text": "wave energy" }]
       }
     }
   }' | tee /tmp/a2a-stream.txt
 ```
 
-Open a second terminal. Run the commands in [Create tokens](#create-tokens) again to set `A2A_TOKEN`. Then read the task id from the first event of the stream:
+In the second terminal, read the task id from the first event of the stream:
 
 ```shell
 TASK_ID=$(grep -o '"task":{"id":"[^"]*"' /tmp/a2a-stream.txt | cut -d '"' -f 6)
 ```
 
-Cancel the task:
+The task ends about 1 minute after its start. Cancel it before it ends:
 
 ```shell
 curl http://localhost:9000/a2a/report \
@@ -192,7 +264,7 @@ Send `CancelTask` again. The agent answers with the error `-32002`, because the 
 
 ### Read a task as another caller
 
-`alice` started the task, so only `alice` can read it. `TASK_ID` comes from the section [Reconnect to a task](#reconnect-to-a-task).
+`alice` started the task, so only `alice` can read it. `TASK_ID` is the id of the last task that you read in the sections above.
 
 Read the task with the token of `bob`:
 
@@ -221,7 +293,13 @@ Run both clients from the `adk-client` folder. Each client takes the topic of th
 uv run protocol_client.py "solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json
 ```
 
-`remote_agent.py` runs a `RemoteA2aAgent` in the `Runner` of the Google Agent Development Kit (ADK). It prints the events of the agent. `RemoteA2aAgent` emits an event for the task, for each status update, and for the report. The last event has no text and marks the completed task.
+When the task asks for input, `protocol_client.py` prints the question and reads one line from the terminal. It sends the line as the answer and follows the task again. It asks again after a blank line. Press Ctrl+D to stop without an answer. The client then prints the task id and exits with code 1. Start a long report to get the question:
+
+```shell
+uv run protocol_client.py "Long report: solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json
+```
+
+`remote_agent.py` runs a `RemoteA2aAgent` in the `Runner` of the Google Agent Development Kit (ADK). It prints the events of the agent. `RemoteA2aAgent` emits an event for the task, for each status update, and for the report. The last event has no text and marks the completed task. `remote_agent.py` does not answer questions, so use it with a short report.
 
 ```shell
 uv run remote_agent.py "solar energy" http://localhost:9000/a2a/report/.well-known/agent-card.json

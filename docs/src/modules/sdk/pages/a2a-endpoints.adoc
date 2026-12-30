@@ -54,10 +54,11 @@ A task is work that continues after the endpoint answers the message. To start a
 ----
 include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=on-message]
 ----
-<1> A message with a task id refers to a report that the endpoint already started. The endpoint does not start a second report. It returns the task in its current state. See xref:#_continuing_a_task[Continuing a task].
-<2> The endpoint can also answer a message with an `A2aAgentMessage`.
-<3> The caller reads the task with this id.
-<4> A working task. Its status has the message "Started the report." The endpoint uses the same `toTask` method in `getTask`.
+<1> A message with a task id refers to a report that the endpoint already started. The endpoint does not start a second report. See xref:#_continuing_a_task[Continuing a task].
+<2> The text of the message selects the type of the report. A text that starts with `Long report:` starts a long report, which asks the caller for input. See xref:#_asking_the_caller_for_input[Asking the caller for input].
+<3> The endpoint can also answer a message with an `A2aAgentMessage`.
+<4> The caller reads the task with this id.
+<5> A working task. Its status has the message "Started the report." The endpoint uses the same `toTask` method in `getTask`.
 
 The endpoint stores the caller as the owner of the task. See xref:#task-owner[Checking the owner of a task].
 
@@ -75,7 +76,7 @@ The runtime does not store tasks. When a caller sends `GetTask`, the runtime cal
 include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=get-task]
 ----
 <1> An empty result gives the caller the JSON-RPC error `TaskNotFoundError`. The task ids are UUIDs, so the endpoint does not call the workflow with another id. The result is also empty for a caller that is not the owner of the task. The default implementation of `getTask` returns an empty result.
-<2> The progress of the workflow is the message of the status.
+<2> The progress of the workflow is the message of the status. When the report waits for input, the message is the question. When the report failed, the message is the reason of the failure.
 <3> The workflow stores the time of each status. Do not use the time of the `GetTask` call.
 <4> The report is the artifact of the completed task.
 
@@ -97,10 +98,43 @@ For a message with a task id, the runtime calls `getTask` before `onMessage`. It
 
 The caller can send the task id without a context id. `message.contextId()` then has the context id of the task.
 
-`onMessage` gets messages for a task in any state that is not terminal, also for a task in the state `WORKING`. Check the state of the task in `onMessage` before you use the message:
+`onMessage` gets messages for a task in any state that is not terminal, also for a task in the state `WORKING`. The task can change or end after the check of the runtime and before `onMessage`. A caller can also send several messages for one task at the same time, or send the same message again. The runtime calls `onMessage` for each one. For a message that the task does not expect, return the task in its current state.
 
-* The task can change or end after the check of the runtime and before `onMessage`. For a message that the task does not expect, return the task in its current state, as `ReportA2aEndpoint` does.
-* A caller can send several messages for one task at the same time, or send the same message again. The runtime calls `onMessage` for each one. Make sure that a repeated answer has no effect. For example, let the workflow accept an answer only while it waits for one.
+==== Asking the caller for input
+
+A task can stop, ask the caller for input, and continue with the answer. A long report of `ReportA2aEndpoint` does this:
+
+. The caller sends the text `Long report: solar energy`. The task is in the state `WORKING`.
+. After some progress, the task goes to the state `INPUT_REQUIRED`. The message of the status is the question.
+. The caller sends the answer in a message with the task id.
+. The task goes back to the state `WORKING` and continues with the answer.
+
+The workflow pauses while it waits for the answer. See xref:sdk:workflows.adoc#_pausing_workflow[Pausing workflow].
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[ReportWorkflow.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[tag=input]
+----
+<1> This step saves the question and the status `WAITING_FOR_INPUT`. The endpoint maps this status to `INPUT_REQUIRED`.
+<2> The next step publishes the question before the workflow pauses. The workflow handles an answer only after this step. The stream that the caller opens with the answer then does not get the old `INPUT_REQUIRED` update.
+<3> The pause has a timeout. Without an answer, the timeout handler saves the status `FAILED`, and the task goes to the state `FAILED`.
+<4> The workflow checks its status in the command handler, so only the first of several answers counts.
+<5> The command handler saves the answer and the status `WORKING`, and replies with the saved state.
+
+`onMessage` calls this method for a message with a task id:
+
+[source,java,indent=0]
+.{sample-base-url}/a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[ReportA2aEndpoint.java]
+----
+include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEndpoint.java[tag=continue-task]
+----
+<1> A message without text is not an answer. The caller gets the task in its current state.
+<2> The endpoint sends the answer to the workflow and does not check the state of the task first.
+<3> The endpoint creates the task from the state in the reply to `provideInput`.
+<4> The workflow rejects the answer when the report does not wait for input. The caller gets the task in its current state.
+
+The `INPUT_REQUIRED` update closes the stream of the caller. The caller sends the answer with `SendStreamingMessage` to follow the task again.
 
 [#task-owner]
 === Checking the owner of a task
@@ -157,7 +191,7 @@ include::example$a2a-report-generator/src/main/java/com/example/api/ReportA2aEnd
 <2> The endpoint subscribes to the xref:sdk:workflows.adoc#_notification[notifications of the workflow].
 <3> A status update. It has the message and the time from the state of the workflow.
 <4> An update with the complete report as an artifact.
-<5> The status `COMPLETED` is the last update of a completed report. The last update of a canceled report is the status `CANCELED`.
+<5> The status `COMPLETED` is the last update of a completed report. The last update of a failed report is the status `FAILED`, and the last update of a canceled report is the status `CANCELED`.
 
 A caller opens a stream with one of these calls:
 
@@ -172,7 +206,7 @@ IMPORTANT: In a deployed service, a stream ends after 60 seconds unless its rout
 
 A workflow publishes no notification when you call `terminate()`, or when it reaches a xref:sdk:workflows.adoc#_timeouts[global workflow timeout] without a timeout handler. The caller then gets no terminal status. To send a terminal status when a caller cancels a task, see xref:#_canceling_a_task[Canceling a task].
 
-The SDK starts the updates and then reads the current task with `getTask`. A change between the two can reach the caller twice: in the current task and as an update. The first updates can also be older than the current task, so the status can go back for a short time. An older update with the state `INPUT_REQUIRED` or `AUTH_REQUIRED` closes the stream although the task still runs. The caller then calls `SubscribeToTask` again.
+The SDK starts the updates and then reads the current task with `getTask`. A change between the two can reach the caller twice: in the current task and as an update. The first updates can also be older than the current task, so the status can go back for a short time. On a stream of `SubscribeToTask`, an older update with the state `INPUT_REQUIRED` or `AUTH_REQUIRED` can close the stream although the task still runs. The caller then calls `SubscribeToTask` again. For a stream that the caller opens with an answer, see xref:#_asking_the_caller_for_input[Asking the caller for input].
 
 Akka does not guarantee the delivery of every xref:sdk:workflows.adoc#_notification[workflow notification]. The caller reads the correct state of the task with `GetTask`.
 
@@ -215,7 +249,7 @@ The workflow handles the cancel in a command handler. It saves the new status in
 ----
 include::example$a2a-report-generator/src/main/java/com/example/application/ReportWorkflow.java[tag=cancel]
 ----
-<1> The workflow does not cancel a report that has already ended.
+<1> The workflow cancels a report that is working or that waits for input. It does not cancel a report that has already ended.
 <2> The command handler saves the status `CANCELED` and the time of the status, and replies with the saved state.
 <3> The step publishes the cancel from the saved state. An open stream gets the status `CANCELED` and closes.
 

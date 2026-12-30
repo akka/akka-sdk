@@ -68,14 +68,23 @@ async def poll_task(client: Client, task_id: str) -> TaskState:
             return task.status.state
 
 
-async def send_topic(client: Client, topic: str) -> int:
-    """Return the exit code of a call with the topic of a report."""
-    request = SendMessageRequest(message=new_text_message(topic, role=Role.ROLE_USER))
-    task_id = None
+def read_answer() -> str:
+    """Return the first line from the terminal that is not blank."""
+    while True:
+        answer = input("Your answer: ")
+        if answer.strip():
+            return answer
+
+
+async def send_text(
+    client: Client, text: str, task_id: str | None = None
+) -> tuple[str | None, TaskState | None]:
+    """Return the id and the last state of the task. Both are None without a task."""
+    message = new_text_message(text, task_id=task_id, role=Role.ROLE_USER)
     state = None
 
     try:
-        async for response in client.send_message(request):
+        async for response in client.send_message(SendMessageRequest(message=message)):
             if response.HasField("task"):
                 task_id = response.task.id
                 state = response.task.status.state
@@ -93,11 +102,27 @@ async def send_topic(client: Client, topic: str) -> int:
             raise
         print(f"Stream failed: {error!r}", file=sys.stderr)
 
+    if task_id is not None and state not in FINAL_STATES:
+        state = await poll_task(client, task_id)
+
+    return task_id, state
+
+
+async def send_topic(client: Client, topic: str) -> int:
+    """Return the exit code of a call with the topic of a report."""
+    task_id, state = await send_text(client, topic)
+
     if task_id is None:
         return await get_unknown_task(client)
 
-    if state not in FINAL_STATES:
-        state = await poll_task(client, task_id)
+    while state == TaskState.TASK_STATE_INPUT_REQUIRED:
+        try:
+            answer = read_answer()
+        except EOFError:
+            print(f"\nNo answer for task {task_id}", file=sys.stderr)
+            return 1
+
+        _, state = await send_text(client, answer, task_id)
 
     return 1 if state in FAILED_STATES else 0
 
