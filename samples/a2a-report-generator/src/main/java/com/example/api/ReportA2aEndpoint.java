@@ -153,24 +153,24 @@ public class ReportA2aEndpoint extends AbstractA2aEndpoint {
   private static A2aTask toTask(String taskId, ReportState state) {
     return switch (state.status()) {
       case WORKING -> {
-        var status = workingStatus(state.progress(), state.progressedAt());
+        var status = workingStatus(state.statusMessage(), state.statusAt());
         yield A2aTask.of(taskId, state.contextId(), status);
       }
       case WAITING_FOR_INPUT -> {
-        var status = inputRequiredStatus(state.progress(), state.progressedAt());
+        var status = inputRequiredStatus(state.statusMessage(), state.statusAt());
         yield A2aTask.of(taskId, state.contextId(), status);
       }
       case COMPLETED -> {
-        var status = completedStatus(state.progressedAt());
+        var status = completedStatus(state.statusAt());
         var artifact = reportArtifact(state.report().orElseThrow());
         yield A2aTask.of(taskId, state.contextId(), status).withArtifacts(List.of(artifact));
       }
       case FAILED -> {
-        var status = failedStatus(state.progress(), state.progressedAt());
+        var status = failedStatus(state.statusMessage(), state.statusAt());
         yield A2aTask.of(taskId, state.contextId(), status);
       }
       case CANCELED -> {
-        var status = canceledStatus(state.progressedAt());
+        var status = canceledStatus(state.statusAt());
         yield A2aTask.of(taskId, state.contextId(), status);
       }
     };

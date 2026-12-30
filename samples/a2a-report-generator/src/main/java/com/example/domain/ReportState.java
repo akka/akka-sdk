@@ -10,8 +10,8 @@ public record ReportState(
   String contextId,
   Status status,
   int updateCount,
-  String progress,
-  Instant progressedAt,
+  String statusMessage,
+  Instant statusAt,
   Optional<String> input,
   Optional<String> report
 ) {
@@ -102,7 +102,7 @@ public record ReportState(
       contextId,
       Status.COMPLETED,
       updateCount,
-      progress,
+      statusMessage,
       at,
       input,
       Optional.of(newReport)
@@ -132,7 +132,7 @@ public record ReportState(
       contextId,
       Status.CANCELED,
       updateCount,
-      progress,
+      statusMessage,
       at,
       input,
       report

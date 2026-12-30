@@ -92,8 +92,8 @@ public class ReportWorkflow extends Workflow<ReportState> {
   private StepEffect publishProgressStep() {
     notificationPublisher.publish(
       new ReportNotification.Progressed(
-        currentState().progress(),
-        currentState().progressedAt()
+        currentState().statusMessage(),
+        currentState().statusAt()
       )
     );
 
@@ -120,9 +120,9 @@ public class ReportWorkflow extends Workflow<ReportState> {
 
   @StepName("publish-question")
   private StepEffect publishQuestionStep() {
-    var question = currentState().progress();
+    var question = currentState().statusMessage();
     notificationPublisher.publish( // <2>
-      new ReportNotification.InputRequired(question, currentState().progressedAt())
+      new ReportNotification.InputRequired(question, currentState().statusAt())
     );
 
     return stepEffects()
@@ -158,9 +158,9 @@ public class ReportWorkflow extends Workflow<ReportState> {
 
   @StepName("publish-failed")
   private StepEffect publishFailedStep() {
-    var reason = currentState().progress();
+    var reason = currentState().statusMessage();
     notificationPublisher.publish(
-      new ReportNotification.Failed(reason, currentState().progressedAt())
+      new ReportNotification.Failed(reason, currentState().statusAt())
     );
 
     return stepEffects().thenEnd();
@@ -182,7 +182,7 @@ public class ReportWorkflow extends Workflow<ReportState> {
   private StepEffect publishReportStep() {
     var report = currentState().report().orElseThrow();
     notificationPublisher.publish( // <2>
-      new ReportNotification.Completed(report, currentState().progressedAt())
+      new ReportNotification.Completed(report, currentState().statusAt())
     );
 
     return stepEffects().thenEnd();
@@ -218,7 +218,7 @@ public class ReportWorkflow extends Workflow<ReportState> {
   @StepName("publish-canceled")
   private StepEffect publishCanceledStep() {
     notificationPublisher.publish( // <3>
-      new ReportNotification.Canceled(currentState().progressedAt())
+      new ReportNotification.Canceled(currentState().statusAt())
     );
 
     return stepEffects().thenEnd();
