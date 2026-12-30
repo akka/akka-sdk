@@ -107,10 +107,16 @@ public class A2aEndpointClientTest extends TestKitSupport {
         };
     var message = A2aEndpointClient.Message.of(parts).withMetadata(Map.of("source", "test"));
 
-    var answer = secured().sendMessage(message).message();
+    var reply = secured().sendMessage(message);
+    var answer = reply.message();
 
     assertThat(answer.parts()).containsExactly(parts);
     assertThat(answer.metadata()).isEqualTo(Map.of("source", "test"));
+
+    var twoTexts =
+        A2aEndpointClient.Message.of(
+            A2aPart.text("first"), A2aPart.data(1), A2aPart.text("second"));
+    assertThat(secured().sendMessage(twoTexts).text()).isEqualTo("first\nsecond");
   }
 
   @Test

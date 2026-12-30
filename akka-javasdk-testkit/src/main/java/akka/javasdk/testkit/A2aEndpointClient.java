@@ -26,9 +26,10 @@ import java.util.stream.Collectors;
  * <p>The service and the testkit HTTP client limit the time of a call. By default, a call without a
  * stream that takes longer than 20 seconds gets an {@link A2aClientException} with the HTTP status
  * 503. A stream that stays open longer than 30 seconds fails with a {@link
- * java.util.concurrent.TimeoutException}. To change the limits, set {@code
- * akka.http.server.request-timeout} as a JVM system property. The test configuration does not
- * change them.
+ * java.util.concurrent.TimeoutException}, and the events received so far are lost. The methods do
+ * not declare this checked exception, so catch {@code Exception} to handle it. To change the
+ * limits, set {@code akka.http.server.request-timeout} as a JVM system property. The test
+ * configuration does not change them.
  *
  * <p>Not for user extension, instances provided by the testkit.
  */
@@ -123,7 +124,7 @@ public interface A2aEndpointClient {
    *
    * @param contextId The context id of the conversation. Send it with the next message.
    * @param response A message or a task. For a stream, this is the first event, so a task has the
-   *     status from before the updates. The last status update has the final status.
+   *     status from before the updates. The last status update, if any, has the latest status.
    * @param updates The updates of the task that followed it in a stream, in order. Empty for a call
    *     that does not stream.
    */
