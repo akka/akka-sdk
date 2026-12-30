@@ -505,6 +505,9 @@ class SdkRunner private (
   /** The TestKit runs the service in test mode. */
   def testMode: Boolean = false
 
+  /** The TestKit replaces the URL of a mocked MCP server. */
+  def mcpServerUrl(url: String): String = url
+
   override lazy val getSettings: SpiSettings =
     extractSpiSettings(applicationConfig, testMode)
 
@@ -537,7 +540,8 @@ class SdkRunner private (
         grpcMockLookup,
         startContext.inMemorySpanExporter,
         startContext.httpEndpointBound,
-        startContext.remoteClientCredentials)
+        startContext.remoteClientCredentials,
+        mcpServerUrl)
       Future.successful(app.spiComponents)
     } catch {
       case NonFatal(ex) =>
@@ -714,7 +718,8 @@ private final class Sdk(
     grpcMockLookup: GrpcClientProviderImpl.ClientKey => Option[AkkaGrpcClient],
     inMemorySpanExporter: Option[InMemorySpanExporter],
     httpEndpointBound: Future[InetSocketAddress],
-    remoteClientCredentials: SpiRemoteClientCredentials) {
+    remoteClientCredentials: SpiRemoteClientCredentials,
+    mcpServerUrl: String => String) {
 
   import Sdk._
 
@@ -1364,7 +1369,7 @@ private final class Sdk(
             agentGuardrails.withToolGuardrails(
               FunctionTools.descriptorsFor(autonomousAgentClass) ++ toolClasses.flatMap(FunctionTools.descriptorsFor))
           val spiMcpDescriptors =
-            AgentImpl.toSpiMcpEndpoints(agentDefinition.mcpTools.asScala.toSeq, agentGuardrails)
+            AgentImpl.toSpiMcpEndpoints(agentDefinition.mcpTools.asScala.toSeq, agentGuardrails, mcpServerUrl)
 
           // Build SPI capabilities from SDK capabilities
           val spiCapabilities = agentCapabilityConverter.toSpiCapabilities(agentDefinition.capabilities)
@@ -1449,6 +1454,7 @@ private final class Sdk(
             applicationConfig,
             eventLogClient,
             agentRegistry,
+            mcpServerUrl,
             system)
         }
 

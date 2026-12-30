@@ -499,7 +499,8 @@ private[impl] object AgentImpl {
   @nowarn("msg=deprecated")
   private[impl] def toSpiMcpEndpoints(
       remoteMcpTools: Seq[RemoteMcpTools],
-      guardrails: AgentGuardrails): Seq[SpiAgent.McpToolEndpointDescriptor] =
+      guardrails: AgentGuardrails,
+      mcpServerUrl: String => String = identity): Seq[SpiAgent.McpToolEndpointDescriptor] =
     remoteMcpTools.map {
       case remoteMcp: RemoteMcpToolsImpl =>
         val additionalClientHeaders = remoteMcp.additionalClientHeaders.map(_.asInstanceOf[HttpHeader])
@@ -514,7 +515,7 @@ private[impl] object AgentImpl {
         remoteMcp.address match {
           case RemoteMcpToolsImpl.Url(url) =>
             new SpiAgent.McpToolEndpointDescriptor(
-              mcpEndpoint = url,
+              mcpEndpoint = mcpServerUrl(url),
               additionalClientHeaders = additionalClientHeaders,
               toolNameFilter = toolNameFilter,
               toolInterceptor = toolInterceptor,
@@ -897,6 +898,7 @@ private[impl] final class AgentImpl(
     config: Config,
     eventLogClient: EventLogClient,
     agentRegistry: AgentRegistry,
+    mcpServerUrl: String => String,
     _system: ActorSystem[_])
     extends SpiAgent {
   import AgentImpl._
@@ -1098,7 +1100,7 @@ private[impl] final class AgentImpl(
     AgentImpl.toSpiContentLoader(javaContentLoader, sdkExecutionContext)
 
   private def toSpiMcpEndpoints(remoteMcpTools: Seq[RemoteMcpTools]): Seq[SpiAgent.McpToolEndpointDescriptor] =
-    AgentImpl.toSpiMcpEndpoints(remoteMcpTools, guardrails)
+    AgentImpl.toSpiMcpEndpoints(remoteMcpTools, guardrails, mcpServerUrl)
 
   private def deriveSessionMemoryClient(
       memoryProvider: MemoryProvider,

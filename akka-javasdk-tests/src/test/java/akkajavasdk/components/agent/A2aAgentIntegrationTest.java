@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import akka.javasdk.agent.ToolCallGuardrail;
 import akka.javasdk.testkit.MockA2aAgent;
+import akka.javasdk.testkit.MockMcpServer;
 import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
 import akka.javasdk.testkit.TestModelProvider;
@@ -53,7 +54,9 @@ public class A2aAgentIntegrationTest extends TestKitSupport {
         .withModelProvider(A2aClaimsLegacyGuardedTestAgent.class, testModelProvider)
         .withModelProvider(A2aClaimsStreamingTestAgent.class, testModelProvider)
         .withModelProvider(A2aNotConfiguredTestAgent.class, testModelProvider)
-        .withMockedA2aAgent(CLAIMS);
+        .withMockedA2aAgent(CLAIMS)
+        // both kinds of mocks add their configuration
+        .withMockedMcpServer(MockMcpServer.named("unused"));
   }
 
   @AfterEach
