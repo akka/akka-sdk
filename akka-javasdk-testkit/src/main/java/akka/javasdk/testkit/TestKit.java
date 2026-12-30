@@ -23,6 +23,7 @@ import akka.javasdk.agent.AgentRegistry;
 import akka.javasdk.agent.ClassifierClient;
 import akka.javasdk.agent.ModelProvider;
 import akka.javasdk.annotations.Component;
+import akka.javasdk.annotations.a2a.A2aEndpoint;
 import akka.javasdk.annotations.mcp.McpEndpoint;
 import akka.javasdk.client.ComponentClient;
 import akka.javasdk.decision.DecisionModelClient;
@@ -42,6 +43,7 @@ import akka.javasdk.impl.timer.TimerSchedulerImpl;
 import akka.javasdk.keyvalueentity.KeyValueEntity;
 import akka.javasdk.ledger.LedgerClient;
 import akka.javasdk.testkit.EventingTestKit.IncomingMessages;
+import akka.javasdk.testkit.impl.A2aEndpointClientImpl;
 import akka.javasdk.testkit.impl.McpEndpointClientImpl;
 import akka.javasdk.testkit.impl.MockedA2aAgentsServer;
 import akka.javasdk.testkit.impl.MockedGrpcServicesImpl;
@@ -1710,15 +1712,51 @@ public class TestKit {
   public McpEndpointClient getMcpEndpointClient(
       Class<?> endpointClass, Principal requestPrincipal) {
     var client = getMcpEndpointClient(endpointClass);
-    if (requestPrincipal == Principal.INTERNET) {
-      return client;
-    } else if (requestPrincipal == Principal.SELF) {
-      return client.withHeader("impersonate-service", deploymentName);
-    } else if (requestPrincipal instanceof Principal.LocalService service) {
-      return client.withHeader("impersonate-service", service.getName());
+    return impersonatedService(requestPrincipal)
+        .map(service -> client.withHeader("impersonate-service", service))
+        .orElse(client);
+  }
+
+  /**
+   * Get a client for an A2A endpoint of this service. Requests will appear as coming from the
+   * internet from an ACL perspective.
+   *
+   * @param endpointClass The class annotated with {@code @A2aEndpoint}
+   */
+  public A2aEndpointClient getA2aEndpointClient(Class<?> endpointClass) {
+    var endpoint = endpointClass.getAnnotation(A2aEndpoint.class);
+    if (endpoint == null)
+      throw new IllegalArgumentException(
+          "[" + endpointClass.getName() + "] is not annotated with @A2aEndpoint");
+    return A2aEndpointClientImpl.apply(selfHttpClient, endpoint.path());
+  }
+
+  /**
+   * Get a client for an A2A endpoint of this service but specify the client principal for the ACLs.
+   *
+   * @param endpointClass The class annotated with {@code @A2aEndpoint}
+   * @param requestPrincipal A principal that any request from the returned client will have when
+   *     requests are handled in the endpoint.
+   */
+  public A2aEndpointClient getA2aEndpointClient(
+      Class<?> endpointClass, Principal requestPrincipal) {
+    var client = getA2aEndpointClient(endpointClass);
+    return impersonatedService(requestPrincipal)
+        .map(service -> client.withHeader("impersonate-service", service))
+        .orElse(client);
+  }
+
+  /** The service that a request impersonates to have the principal, empty for the internet. */
+  private Optional<String> impersonatedService(Principal principal) {
+    if (principal == Principal.INTERNET) {
+      return Optional.empty();
+    } else if (principal == Principal.SELF) {
+      return Optional.of(deploymentName);
+    } else if (principal instanceof Principal.LocalService service) {
+      return Optional.of(service.getName());
     } else {
       throw new IllegalArgumentException(
-          "Specified principal [" + requestPrincipal + "] not supported by testkit");
+          "Specified principal [" + principal + "] not supported by testkit");
     }
   }
 
