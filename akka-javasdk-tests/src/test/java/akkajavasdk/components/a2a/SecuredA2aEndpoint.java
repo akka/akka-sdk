@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @A2aEndpoint(
     path = "a2a/secured/",
@@ -33,8 +34,12 @@ public class SecuredA2aEndpoint extends AbstractA2aEndpoint {
   @Override
   public A2aAgentMessage onMessage(A2aUserMessage message) {
     if (message.text().equals("header")) {
-      return A2aAgentMessage.text(
-          requestContext().requestHeader("X-Test").map(header -> header.value()).orElse("none"));
+      var values =
+          requestContext().allRequestHeaders().stream()
+              .filter(header -> header.lowercaseName().equals("x-test"))
+              .map(header -> header.value())
+              .collect(Collectors.joining(","));
+      return A2aAgentMessage.text(values.isEmpty() ? "none" : values);
     }
     return new A2aAgentMessage(message.parts(), message.metadata());
   }
@@ -54,7 +59,8 @@ public class SecuredA2aEndpoint extends AbstractA2aEndpoint {
     return Source.from(
         List.of(
             chunk("first", false, false),
-            chunk("second", true, true),
+            chunk("second", true, false),
+            chunk("third", true, true),
             new A2aTaskUpdate.StatusUpdate(completed, Map.of("step", "done"))));
   }
 

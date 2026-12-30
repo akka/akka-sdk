@@ -167,7 +167,8 @@ public class A2aEndpointClientTest extends TestKitSupport {
     assertThat(updates)
         .containsExactly(
             SecuredA2aEndpoint.chunk("first", false, false),
-            SecuredA2aEndpoint.chunk("second", true, true),
+            SecuredA2aEndpoint.chunk("second", true, false),
+            SecuredA2aEndpoint.chunk("third", true, true),
             new A2aTaskUpdate.StatusUpdate(
                 new A2aTask.Status(
                     A2aTask.State.COMPLETED, List.of(), SecuredA2aEndpoint.CANCELED_AT),
@@ -227,6 +228,8 @@ public class A2aEndpointClientTest extends TestKitSupport {
         () -> testKit.getA2aEndpointClient(SecuredA2aEndpoint.class).sendStreamingMessage("hello"),
         403,
         OptionalInt.empty());
+    assertThatThrownBy(() -> secured(Principal.INTERNET).sendStreamingMessage("hello"))
+        .hasMessageContaining("HTTP status 403");
   }
 
   @Test
@@ -238,7 +241,7 @@ public class A2aEndpointClientTest extends TestKitSupport {
     assertThat(client.sendMessage("header").text()).isEqualTo("none");
     // replaces the protocol version of the client
     assertA2aError(
-        () -> client.withHeader("a2a-version", "0.3").sendMessage("hello"),
+        () -> client.withHeader("A2A-Version", "0.3").sendMessage("hello"),
         200,
         OptionalInt.of(-32009));
   }
