@@ -239,6 +239,7 @@ public class A2aEndpointClientTest extends TestKitSupport {
 
     assertThat(withHeader.sendMessage("header").text()).isEqualTo("second");
     assertThat(client.sendMessage("header").text()).isEqualTo("none");
+    assertThat(client.sendMessage("version").text()).isEqualTo("1.0");
     // replaces the protocol version of the client
     assertA2aError(
         () -> client.withHeader("A2A-Version", "0.3").sendMessage("hello"),

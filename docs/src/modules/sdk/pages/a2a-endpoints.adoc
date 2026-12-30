@@ -287,7 +287,7 @@ include::example$doc-snippets/src/test/java/com/example/api/ExampleA2aEndpointTe
 
 `sendMessage` returns a reply with the context id and the `A2aAgentMessage` or `A2aTask` of the endpoint. To continue the conversation or a task, send an `A2aEndpointClient.Message` with `withContextId` or `withTaskId`. The client also reads the Agent Card with `agentCard`, and calls `getTask` and `cancelTask`.
 
-`sendStreamingMessage` and `subscribeToTask` return after the stream closes. `updates()` of the reply has the updates of the task. The stream of a running task closes after an update that finishes the task or makes it wait for the caller, or when the updates complete. `subscribeToTask` rejects a finished task, so read it with `getTask`. A call fails with a timeout when the stream stays open longer than 30 seconds by default.
+`sendStreamingMessage` and `subscribeToTask` return after the stream closes. `task()` of the reply is the task from the start of the stream, and `updates()` has the updates that follow it. The stream of a running task closes after an update that finishes the task or makes it wait for the caller, or when the updates complete. `subscribeToTask` rejects a finished task, so read it with `getTask`. A call fails with a timeout when the stream stays open longer than 30 seconds by default. To change the limit, set `akka.http.server.request-timeout` as a JVM system property.
 
 The client throws `A2aClientException` when the service does not answer with a result. `errorCode()` has the JSON-RPC error code, for example for an unknown task. `httpStatus()` has the HTTP status, for example when an ACL rejects the request.
 

@@ -23,10 +23,12 @@ import java.util.stream.Collectors;
  * <p>The methods throw {@link A2aClientException} when the service does not answer with a result,
  * for example for an unknown task or a request that an ACL rejects.
  *
- * <p>The service and the testkit HTTP client limit the time of a call, with the {@code
- * akka.http.server.request-timeout} setting. By default, a call without a stream that takes longer
- * than 20 seconds gets an {@link A2aClientException} with the HTTP status 503. A stream that stays
- * open longer than 30 seconds fails with a {@link java.util.concurrent.TimeoutException}.
+ * <p>The service and the testkit HTTP client limit the time of a call. By default, a call without a
+ * stream that takes longer than 20 seconds gets an {@link A2aClientException} with the HTTP status
+ * 503. A stream that stays open longer than 30 seconds fails with a {@link
+ * java.util.concurrent.TimeoutException}. To change the limits, set {@code
+ * akka.http.server.request-timeout} as a JVM system property. The test configuration does not
+ * change them.
  *
  * <p>Not for user extension, instances provided by the testkit.
  */
@@ -120,7 +122,8 @@ public interface A2aEndpointClient {
    * The answer of the endpoint.
    *
    * @param contextId The context id of the conversation. Send it with the next message.
-   * @param response A message or a task.
+   * @param response A message or a task. For a stream, this is the first event, so a task has the
+   *     status from before the updates. The last status update has the final status.
    * @param updates The updates of the task that followed it in a stream, in order. Empty for a call
    *     that does not stream.
    */

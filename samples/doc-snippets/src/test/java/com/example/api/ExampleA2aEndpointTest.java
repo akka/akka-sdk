@@ -6,6 +6,7 @@ import akka.javasdk.testkit.TestKit;
 import akka.javasdk.testkit.TestKitSupport;
 import akka.javasdk.testkit.TestModelProvider;
 import com.example.application.WeatherAgent;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
@@ -37,9 +38,9 @@ public class ExampleA2aEndpointTest extends TestKitSupport {
     var claims = "{\"iss\":\"my-issuer\",\"sub\":\"" + subject + "\"}";
     return (
       "Bearer " +
-      encoder.encodeToString(header.getBytes()) +
+      encoder.encodeToString(header.getBytes(StandardCharsets.UTF_8)) +
       "." +
-      encoder.encodeToString(claims.getBytes())
+      encoder.encodeToString(claims.getBytes(StandardCharsets.UTF_8))
     );
   }
 }

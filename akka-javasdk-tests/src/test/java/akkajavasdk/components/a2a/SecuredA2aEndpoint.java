@@ -34,14 +34,21 @@ public class SecuredA2aEndpoint extends AbstractA2aEndpoint {
   @Override
   public A2aAgentMessage onMessage(A2aUserMessage message) {
     if (message.text().equals("header")) {
-      var values =
-          requestContext().allRequestHeaders().stream()
-              .filter(header -> header.lowercaseName().equals("x-test"))
-              .map(header -> header.value())
-              .collect(Collectors.joining(","));
-      return A2aAgentMessage.text(values.isEmpty() ? "none" : values);
+      return A2aAgentMessage.text(headerValues("x-test"));
+    }
+    if (message.text().equals("version")) {
+      return A2aAgentMessage.text(headerValues("a2a-version"));
     }
     return new A2aAgentMessage(message.parts(), message.metadata());
+  }
+
+  private String headerValues(String lowercaseName) {
+    var values =
+        requestContext().allRequestHeaders().stream()
+            .filter(header -> header.lowercaseName().equals(lowercaseName))
+            .map(header -> header.value())
+            .collect(Collectors.joining(","));
+    return values.isEmpty() ? "none" : values;
   }
 
   @Override
