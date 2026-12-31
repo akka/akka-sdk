@@ -260,6 +260,23 @@ class HttpEndpointDescriptorFactorySpec extends AnyWordSpec with Matchers {
       denied.methodOptions.acl.get.deny.collect { case p: ServiceNamePattern => p.pattern } shouldBe empty
     }
 
+    "parse ACL rules for services in other projects" in {
+      val descriptor =
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointOtherProjectAcls], _ => null)
+
+      descriptor.componentOptions.aclOpt.get.allow.collect { case p: ServiceNamePattern =>
+        p.pattern -> p.project
+      } shouldBe Seq("frontend" -> Some("other-project"))
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointInvalidAclProject], _ => null)
+      }.getMessage shouldBe AclDescriptorFactory.invalidProjectUsage
+
+      intercept[IllegalArgumentException] {
+        HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointInvalidAclProjectScope], _ => null)
+      }.getMessage shouldBe AclDescriptorFactory.invalidProjectScopeUsage
+    }
+
     "throw error if annotations are not valid" in {
       assertThrows[IllegalArgumentException] {
         HttpEndpointDescriptorFactory(classOf[http.TestEndpoints.TestEndpointInvalidAcl], _ => null)

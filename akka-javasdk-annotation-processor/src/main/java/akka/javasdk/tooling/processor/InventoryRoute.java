@@ -23,7 +23,7 @@ record InventoryRoute(
   record Acl(boolean denyAll, List<Matcher> allow, List<Matcher> deny, int denyCode) {}
 
   /** An ACL matcher, where the key is {@code principal}, {@code spiffe} or {@code service}. */
-  record Matcher(String key, String value, boolean parentProject) {}
+  record Matcher(String key, String value, Optional<String> project, boolean parentProject) {}
 
   /** The effective JWT rule of a route. */
   record Jwt(boolean bearerToken, List<String> issuers, List<Claim> staticClaims) {}

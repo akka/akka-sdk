@@ -146,6 +146,27 @@ public class GrpcEndpointTest extends TestKitSupport {
   }
 
   @Test
+  public void shouldAllowGrpcCallFromServiceInOtherProject() {
+    var request = TestGrpcServiceOuterClass.In.newBuilder().setData("Hello world").build();
+
+    // the testkit sends <project>/<service> for a service that is not local
+    var allowed =
+        getGrpcEndpointClient(
+            TestGrpcServiceClient.class, Principal.service("other-service", "other-project"));
+    assertThat(allowed.aclServiceInProject(request).getData()).isEqualTo(request.getData());
+
+    var wrongProject =
+        getGrpcEndpointClient(
+            TestGrpcServiceClient.class, Principal.service("other-service", "another-project"));
+    expectFailWith(wrongProject.aclServiceInProject(), "PERMISSION_DENIED");
+
+    // a local service is not in the other project
+    var localService =
+        getGrpcEndpointClient(TestGrpcServiceClient.class, Principal.localService("other-service"));
+    expectFailWith(localService.aclServiceInProject(), "PERMISSION_DENIED");
+  }
+
+  @Test
   public void shouldInheritDenyCode() {
     var testClient = getGrpcEndpointClient(TestGrpcServiceClient.class, Principal.INTERNET);
 

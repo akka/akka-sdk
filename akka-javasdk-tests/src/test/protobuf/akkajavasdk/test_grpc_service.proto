@@ -29,6 +29,7 @@ service TestGrpcService {
   rpc CustomStatus(In) returns (Out) {};
   rpc AclPublic(In) returns (Out) {};
   rpc AclService(In) returns (Out) {};
+  rpc AclServiceInProject(In) returns (Out) {};
   rpc AclInheritedDenyCode(In) returns (Out) {};
   rpc AclOverrideDenyCode(In) returns (Out) {};
   rpc AclDefaultDenyCode(In) returns (Out) {};

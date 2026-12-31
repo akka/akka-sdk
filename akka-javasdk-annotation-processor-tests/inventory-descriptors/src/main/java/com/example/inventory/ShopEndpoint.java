@@ -26,7 +26,10 @@ public class ShopEndpoint extends BaseShopEndpoint {
 
   @Post("/items/{id}")
   @Acl(
-      allow = @Acl.Matcher(service = "billing"),
+      allow = {
+        @Acl.Matcher(service = "billing"),
+        @Acl.Matcher(service = "payments", project = "payments-project")
+      },
       deny = @Acl.Matcher(spiffe = "spiffe://acme.com/blocked/**"),
       denyCode = 404)
   @JWT(

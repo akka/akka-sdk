@@ -42,7 +42,7 @@ private[akka] final class HttpRequestContextImpl(
   def request: HttpRequest = context.httpRequest
 
   override def getPrincipals: Principals =
-    PrincipalsImpl(context.principal.source, context.principal.callerService.filter(_.local).map(_.service))
+    PrincipalsImpl(context.principal.source, context.principal.callerService)
 
   override def getJwtClaims: JwtClaims =
     context.jwt match {

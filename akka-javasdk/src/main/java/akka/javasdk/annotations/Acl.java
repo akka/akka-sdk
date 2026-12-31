@@ -67,13 +67,35 @@ public @interface Acl {
     /**
      * Match a service principal.
      *
-     * <p>This matches a service in the same project. For a service that is part of a platform
-     * service, it matches a service in the same platform service. Use {@link #scope()} to match a
-     * service in the project that the platform service is enabled in.
+     * <p>This matches a service in the same project, unless you set {@link #project()}. For a
+     * service that is part of a platform service, it matches a service in the same platform
+     * service. Use {@link #scope()} to match a service in the project that the platform service is
+     * enabled in.
      *
-     * <p>Supports glob matching, that is, * means all services in this project.
+     * <p>Supports glob matching, that is, * means all services in this project, or in the projects
+     * that {@link #project()} matches.
      */
     String service() default "";
+
+    /**
+     * The ID of the project of the service matched by {@link #service()}. Only used together with
+     * {@link #service()}.
+     *
+     * <p>If not set, the matcher matches only services in the same project. If set, it matches
+     * services in the matching projects in the same region, which can include the same project.
+     *
+     * <p>Supports glob matching, that is, * means all projects. For example, {@code service = "*",
+     * project = "*"} matches all services in all projects.
+     *
+     * <p>The network policies of both projects must also allow the request.
+     *
+     * <p>You cannot use it together with {@link Scope#PARENT_PROJECT}. In a platform service, it
+     * does not match services in the project that the platform service is enabled in, use {@link
+     * Scope#PARENT_PROJECT} for those.
+     *
+     * <p>In dev mode and in the test kit, the local project has the ID {@code local}.
+     */
+    String project() default "";
 
     /**
      * Match a calling component by its SPIFFE identity, allowing component-level rules such as all

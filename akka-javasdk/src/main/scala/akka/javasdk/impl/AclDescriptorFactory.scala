@@ -31,6 +31,12 @@ private[impl] object AclDescriptorFactory {
   val invalidScopeUsage: String =
     "Invalid annotation usage. Matcher has 'scope' defined without 'service'."
 
+  val invalidProjectUsage: String =
+    "Invalid annotation usage. Matcher has 'project' defined without 'service'."
+
+  val invalidProjectScopeUsage: String =
+    "Invalid annotation usage. Matcher cannot have both 'project' and scope PARENT_PROJECT."
+
   def validateMatcher(matcher: Acl.Matcher): Unit = {
     val definedCount =
       (if (matcher.principal() != Acl.Principal.UNSPECIFIED) 1 else 0) +
@@ -46,6 +52,10 @@ private[impl] object AclDescriptorFactory {
         s"Invalid SPIFFE ACL pattern [${matcher.spiffe()}]: `**` is only allowed as the final token (matches everything below)")
     if (matcher.scope() != Acl.Scope.LOCAL && matcher.service().isEmpty)
       throw new IllegalArgumentException(invalidScopeUsage)
+    if (matcher.project().nonEmpty && matcher.service().isEmpty)
+      throw new IllegalArgumentException(invalidProjectUsage)
+    if (matcher.project().nonEmpty && matcher.scope() == Acl.Scope.PARENT_PROJECT)
+      throw new IllegalArgumentException(invalidProjectScopeUsage)
   }
 
   /** True if the class, or one of its methods, has an @Acl matcher with scope PARENT_PROJECT. */
@@ -96,7 +106,8 @@ private[impl] object AclDescriptorFactory {
           if (m.spiffe().nonEmpty) new SpiffePattern(m.spiffe())
           else
             m.scope match {
-              case Acl.Scope.LOCAL          => new ServiceNamePattern(m.service())
+              case Acl.Scope.LOCAL =>
+                new ServiceNamePattern(m.service(), Option(m.project()).filter(_.nonEmpty))
               case Acl.Scope.PARENT_PROJECT => new ProjectServiceNamePattern(m.service())
             }
       }

@@ -92,6 +92,20 @@ include::example$doc-snippets/src/main/java/com/example/acl/UserEndpoint.java[ta
 ----
 
 
+== Services in other projects
+
+By default, a `service` matcher matches only services in the same project. To match a service in another project in the same region, also set `project` to the ID of that project:
+
+[source,java,indent=0]
+.{sample-base-url}/doc-snippets/src/main/java/com/example/acl/UserEndpoint.java[UserEndpoint.java]
+----
+include::example$doc-snippets/src/main/java/com/example/acl/UserEndpoint.java[tag=other-project]
+----
+
+Both `service` and `project` support `*`. For example, `service = "*", project = "*"` matches all services in all projects.
+
+The xref:operations:projects/network-policies.adoc[network policies] of both projects must also allow the request.
+
 == Component-level access with SPIFFE
 
 WARNING: Component-level access control is part of the Governance feature set. Its behavior and API might change between releases without notice.
@@ -199,9 +213,11 @@ include::example$doc-snippets/src/main/java/com/example/acl/UserEndpoint.java[ta
 
 You can access the current Principals through method `RequestContext.getPrincipals()`
 
-If the request came from another service, the `Principals.getLocalService()` method will return a non-empty
-`Optional` containing the name of the service that made the request. Akka guarantees that this field will only be
-present from an authenticated principal, it cannot be spoofed.
+If the request came from another service in the same project, the `Principals.getLocalService()` method will return a
+non-empty `Optional` containing the name of the service that made the request. The `Principals.getService()` method also
+includes services in other projects. It returns a `Principal.Service` with the name of the service, the ID of its
+project, and an `isLocal()` flag. Akka guarantees that these values are only present from an authenticated principal,
+they cannot be spoofed.
 
 Further, you can use `Principals.isInternet`, `Principals.isSelf` or `Principals.isBackoffice` to verify if the request
 was made from the Internet, from the current service or from the Backoffice API respectively. Backoffice requests are
@@ -274,6 +290,8 @@ coming from the shopping cart service, you can add the header `impersonate-servi
 curl -i localhost:9000/payments/{cart-id}/check-transaction \
   --header "impersonate-service: shopping-cart"
 ----
+
+To pretend that a call comes from a service in another project, use the format `<project>/<service>` in the header. In local development, the ID of the local project is `local`.
 
 Note that in local development, the services do not actually authenticate with each other, they only pass their identity in a header. It is assumed in local development that a client can be trusted to set that header correctly.
 

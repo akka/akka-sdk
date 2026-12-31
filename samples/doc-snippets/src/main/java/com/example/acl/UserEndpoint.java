@@ -80,6 +80,16 @@ public class UserEndpoint extends AbstractHttpEndpoint { // <1>
   @Acl(allow = {})
   // end::block-traffic[]
   public void example5() {}
+
+  // tag::other-project[]
+  @Acl(
+    allow = @Acl.Matcher(
+      service = "shopping-cart",
+      project = "f6bbc0ab-a42b-4a0b-9a48-2e0b1a3c5d7e"
+    )
+  )
+  // end::other-project[]
+  public void example6() {}
   // tag::endpoint-class[]
 }
 // end::endpoint-class[]
