@@ -82,12 +82,7 @@ public class UserEndpoint extends AbstractHttpEndpoint { // <1>
   public void example5() {}
 
   // tag::other-project[]
-  @Acl(
-    allow = @Acl.Matcher(
-      service = "shopping-cart",
-      project = "f6bbc0ab-a42b-4a0b-9a48-2e0b1a3c5d7e"
-    )
-  )
+  @Acl(allow = @Acl.Matcher(service = "shopping-cart", project = "${CART_PROJECT_ID}"))
   // end::other-project[]
   public void example6() {}
   // tag::endpoint-class[]

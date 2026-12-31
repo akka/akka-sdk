@@ -523,7 +523,7 @@ object McpEndpointDescriptorFactory {
       prompts = prompts,
       tools = tools.sortBy(_.toolDescription.name),
       componentOptions = new ComponentOptions(
-        deriveAclOptions(Option(mcpEndpointClass.getAnnotation(classOf[Acl]))),
+        deriveAclOptions(Option(mcpEndpointClass.getAnnotation(classOf[Acl])), mcpEndpointClass.getName),
         deriveJWTOptions(Option(mcpEndpointClass.getAnnotation(classOf[JWT])), mcpEndpointClass.getCanonicalName)),
       provided = false)
   }

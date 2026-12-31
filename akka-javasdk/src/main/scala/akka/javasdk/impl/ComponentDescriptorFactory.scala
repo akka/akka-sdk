@@ -316,7 +316,7 @@ private[impl] object ComponentDescriptorFactory {
     } else if (hasStreamPublication(clazz)) {
       val streamAnn = clazz.getAnnotation(classOf[ServiceStream])
       // only class-level @Acl maps onto the per-stream ACL; the runtime reads denyCode as a gRPC code
-      val acl = AclDescriptorFactory.deriveAclOptions(clazz.annotationOption[Acl], isGrpc = true)
+      val acl = AclDescriptorFactory.deriveAclOptions(clazz.annotationOption[Acl], clazz.getName, isGrpc = true)
       Some(new ConsumerDestination.ServiceStreamDestination(streamAnn.id(), acl))
     } else {
       None

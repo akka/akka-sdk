@@ -79,7 +79,10 @@ object GrpcEndpointDescriptorFactory {
 
     val componentOptions =
       new ComponentOptions(
-        deriveAclOptions(Option(grpcEndpointClass.getAnnotation(classOf[Acl])), isGrpc = true),
+        deriveAclOptions(
+          Option(grpcEndpointClass.getAnnotation(classOf[Acl])),
+          grpcEndpointClass.getName,
+          isGrpc = true),
         deriveJWTOptions(Option(grpcEndpointClass.getAnnotation(classOf[JWT])), grpcEndpointClass.getCanonicalName))
 
     val methodOptions: Map[String, MethodOptions] = grpcEndpointClass.getMethods
@@ -87,7 +90,7 @@ object GrpcEndpointDescriptorFactory {
       .map { m =>
         // capitalize 1st letter to make sure they match the method names used in gRPC requests
         m.getName.capitalize -> new MethodOptions(
-          deriveAclOptions(Option(m.getAnnotation(classOf[Acl])), isGrpc = true),
+          deriveAclOptions(Option(m.getAnnotation(classOf[Acl])), m.toString, isGrpc = true),
           deriveJWTOptions(Option(m.getAnnotation(classOf[JWT])), grpcEndpointClass.getCanonicalName))
       }
       .toMap
